@@ -10,21 +10,27 @@ from __future__ import annotations
 import difflib
 import json
 import re
+from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 
+from pipeline.battle.seats import partner_slots
 from pipeline.battle.state import decode_status
 from pipeline.exec.navigator import beaten_unknown
 from pipeline.names import norm_words
 from pipeline.nuzlocke.families import families as build_families
 from pipeline.nuzlocke.ledger import EXEMPT_CATCH, RUN_OVER, UNUSABLE_GIFT
-from pipeline.nuzlocke.rules import LIFTED, NO_TRAINER_ITEMS, Rules, _beat, badge_count, cap_lifted, league_victory
-from pipeline.nuzlocke.rules import level_cap as _level_cap
-from pipeline.nuzlocke.rules import segment_index, unbeaten_low
+from pipeline.nuzlocke import rules as _rules
+from pipeline.nuzlocke.rules import LIFTED, NO_TRAINER_ITEMS, Rules, _beat, cap_lifted, league_victory
+from pipeline.nuzlocke.rules import cap_segment, live_segments, segment_index, team_applies, trusted
+from pipeline.nuzlocke.rules import unbeaten_low, unsure_cap
+from pipeline.rom.extract.encounters import real_tables
 from pipeline.rom.extract.story import METHOD_HM, METHOD_ROD, _time_tables, old_slug, slug, time_of_day
 from pipeline.rom.field_moves import field_move_badges
 from pipeline.run.ask import TEST_TAG
 from pipeline.run.context import active_run
+from pipeline.state.bag import bag_counts, pick_id  # noqa: F401 - bag_counts: the MCP layer takes it from here
+from pipeline.state.slots import is_number
 
 EVENT_ONLY = "event-only: not reachable in normal play"
 METHODS = ("land", "water", "hidden", "old_rod", "good_rod", "super_rod", "rock_smash")
@@ -45,7 +51,8 @@ class Extracted:
     def _load(self, name):
         if name not in self._c:
             try:
-                self._c[name] = json.loads((self.dir / f"{name}.json").read_text())
+                doc = json.loads((self.dir / f"{name}.json").read_text())
+                self._c[name] = real_tables(doc) if name in ("areas", "encounters") else doc
             except (OSError, ValueError):
                 self._c[name] = None
         return self._c[name]
@@ -77,6 +84,16 @@ class Extracted:
             except (OSError, ValueError):
                 self._c["mechanics#"] = {}
         return self._c["mechanics#"]
+
+    @property
+    def vanilla(self) -> bool:
+        """Whether the ROM is on the vanilla engine (profile.json beside extracted/); False without one."""
+        if "vanilla#" not in self._c:
+            try:
+                self._c["vanilla#"] = json.loads((self.dir.parent / "profile.json").read_text()).get("layout") == "vanilla"
+            except (OSError, ValueError):
+                self._c["vanilla#"] = False
+        return self._c["vanilla#"]
 
     @property
     def time_of_day(self) -> dict | None:
@@ -137,7 +154,24 @@ class Extracted:
 
     @property
     def bosses(self) -> list[dict]:
-        return (self._load("bosses") or {}).get("bosses") or []
+        """bosses.json's; a rival whose name the ROM leaves blank (the player types it) or "???" is named "Rival",
+        with the ROM's as `rom_name`."""
+        if "bosses#" not in self._c:
+            self._c["bosses#"] = [{**b, "name": "Rival", "rom_name": b.get("name") or ""} if b.get("kind") == "rival" and not re.search(r"\w", b.get("name") or "")
+                                  else b for b in (self._load("bosses") or {}).get("bosses") or []]
+        return self._c["bosses#"]
+
+    @property
+    def battle_triggers(self) -> dict[tuple, list]:
+        """{(map, trainer id): [[x, y], ...]}: the tiles whose step trigger starts that trainer's battle (triggers.json)."""
+        if "battle_triggers#" not in self._c:
+            out = self._c["battle_triggers#"] = {}
+            for m, recs in (self._load("triggers") or {}).items():
+                for r in recs:
+                    for t in {t for g in (r.get("battle") or {}).get("trainers") or [] for t in g}:
+                        if r["at"] not in out.setdefault((m, t), []):
+                            out[m, t].append(r["at"])
+        return self._c["battle_triggers#"]
 
     @property
     def segments(self) -> list[dict]:
@@ -227,11 +261,21 @@ def _unknown(kind, query, suggestions) -> dict:
     return {"error": f"unknown {kind}: {query!r}", "did_you_mean": suggestions}
 
 
+def badge_count(state, ledger=None) -> int | None:
+    """rules.badge_count for the look tools: None, not 0, while the game reads badges and the log holds none yet (a
+    run started from a save, before an action records them). The read itself is still not trusted (D-133)."""
+    if ledger is not None and ledger.badges == 0 and getattr(state, "badges", None):
+        return None
+    return _rules.badge_count(state, ledger)
+
+
 def _put_cap(out: dict, cap, rules, state, ex, ledger=None) -> None:
     """`level_cap` into a lookup answer; null + unknown when caps are on but the cap cannot be told (badges
     unreadable, or which league boss is next); null + level_cap_lifted in the league run (D-339)."""
     if cap is not None:
         out["level_cap"] = cap
+        if unsure := _unsure(ex, rules, badge_count(state, ledger), ledger, state):
+            out["level_cap_unsure"] = unsure
     elif lifted(ex, rules, badge_count(state, ledger), ledger):
         out["level_cap"], out["level_cap_lifted"] = None, LIFTED
     elif state is not None and ex.segments and (rules is None or rules.level_cap_enabled):
@@ -239,9 +283,18 @@ def _put_cap(out: dict, cap, rules, state, ex, ledger=None) -> None:
         out.setdefault("unknown", []).append("level_cap")
 
 
-def level_cap(ex: Extracted, rules: Rules | None, badges: int | None, ledger=None, owned=None) -> int | None:
-    return _level_cap(ex.segments, rules, badges, ex.bosses, getattr(ledger, "trainer_battles", None),
-                      getattr(ledger, "trainer_begun", None), owned)
+def _cap_segment(ex, rules, badges, ledger, state) -> dict | None:
+    return cap_segment(live_segments(getattr(ex, "segments", None), state, badges), rules, badges,
+                       getattr(ex, "bosses", None), getattr(ledger, "trainer_battles", None), getattr(ledger, "trainer_begun", None),
+                       getattr(state, "badges", None))
+
+
+def level_cap(ex: Extracted, rules: Rules | None, badges: int | None, ledger=None, state=None) -> int | None:
+    return (_cap_segment(ex, rules, badges, ledger, state) or {}).get("cap")
+
+
+def _unsure(ex, rules, badges, ledger, state) -> dict | None:
+    return unsure_cap(_cap_segment(ex, rules, badges, ledger, state))
 
 
 def lifted(ex: Extracted, rules: Rules | None, badges: int | None, ledger=None) -> bool:
@@ -572,9 +625,18 @@ def area_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
 
     out["gifts"] = [hide_note(g, {k: g[k] for k in ("species", "species_name", "level", "map", "choice", "starter")
                                   if k in g}) for g in a.get("gifts") or []]
-    out["statics"] = [hide_note(g, {k: g.get(k) for k in ("species", "species_name", "level", "map")})
+    out["statics"] = [hide_note(g, {**{k: g.get(k) for k in ("species", "species_name", "level", "map")},
+                                    **({"starting_boosts": _static_boosts(g["start_boosts"])} if "start_boosts" in g else {})})
                       for g in a.get("statics") or []]
     out["trainers"] = _area_trainers(ex, a, state, mn)
+    steps: dict = {}        # once per tile, not on each of a rival's variants there
+    for name, rows in out["trainers"].items():
+        for r in rows:
+            for xy in r.pop("step_triggers", ()):
+                if xy not in steps.setdefault(name, []):
+                    steps[name].append(xy)
+    if steps:
+        out["step_triggers"] = steps
     run = getattr(active_run(), "run_id", None)
     _put_notes(out, [_wiki_text(ln, run) for i in ex.ids_of(aid) for ln in wiki_lines(ex, i)])
     return out
@@ -638,6 +700,13 @@ def _names_boss(b, text: str) -> bool:
     return bool(topic) and any(re.search(pat(i), topic[1], re.I) for i in ids)
 
 
+def _static_boosts(rows: list | None) -> str:
+    """A scripted wild battle's starting stat stages in words."""
+    return "unknown" if rows is None else "; ".join(
+        {1: "", 3: "a second wild Pokémon in the battle: "}.get(r["battler"], "a Pokémon of yours: ")
+        + _boost_words(r["boosts"]) for r in rows)
+
+
 def _area_trainers(ex, a, state, mn) -> dict[str, list[dict]]:
     """The trainer_battle events on the area's maps (script_events.json) joined with trainers.json, by map name
     ("Name (group.num)" when several maps share that name). `beaten` is the game's trainer flag
@@ -657,13 +726,16 @@ def _area_trainers(ex, a, state, mn) -> dict[str, list[dict]]:
                 tiles.append([e["x"], e["y"]])
     trs = {t.get("id"): t for t in ex._load("trainers") or []}
     tags = {b.get("trainer"): b["variant"] for b in ex.bosses if b.get("variant")}
+    boss_names = {b.get("trainer"): b["name"] for b in ex.bosses}
     name_of = {m: mn.get(m) or e.get("map_name") or m for (_, m, *_), (e, _) in seen.items()}
     shared = {n for n in name_of.values() if sum(v == n for v in name_of.values()) > 1}
     out: dict = {}
     for (tid, m, *_), (e, tiles) in sorted(seen.items(), key=lambda kv: (kv[0][1], (kv[1][1] or [[0, 0]])[0][::-1])):
         t = trs.get(tid)
-        row: dict = {"name": " ".join(n for n in (t.get("class_name"), t.get("name")) if n) if t
+        row: dict = {"name": " ".join(n for n in (t.get("class_name"), boss_names.get(tid, t.get("name"))) if n) if t
                      else e.get("trainer_name") or f"trainer {tid}", "at": tiles}
+        if steps := ex.battle_triggers.get((m, tid)) or (tiles if e.get("source") == "coord" else []):
+            row["step_triggers"] = steps        # area_info lists them once per map
         if not tiles:       # a map script starts the battle: no tile in the data
             row["at_unknown"] = True
         if t and t.get("double"):
@@ -676,7 +748,8 @@ def _area_trainers(ex, a, state, mn) -> dict[str, list[dict]]:
             if beaten["beaten"] is None:
                 beaten["beaten_unknown"] = beaten_unknown(state, tid)
         if beaten.get("beaten") is not True:
-            row["team"] = [f"{p['species_name']} Lv{p['level']}" for p in t.get("party") or []] if t else "unknown"
+            row["team"] = boost_lines([f"{p['species_name']} Lv{p['level']}" for p in t.get("party") or []], t) \
+                if t else "unknown"
         row.update(beaten)
         # one name, several maps: the key names the "group.num" travel_to takes
         out.setdefault(f"{name_of[m]} ({m})" if name_of[m] in shared else name_of[m], []).append(row)
@@ -717,11 +790,12 @@ def species_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = N
     if sid is None:
         return _unknown("species", name, sugg)
     sp = ex.species[sid]
+    own = (getattr(state, "ability_overrides", None) or {}).get(sid)     # a game setting replaces the first ability
     fam = ex.families(rules)
     root = fam.get(sid, sid)
     members = sorted(s for s, f in fam.items() if f == root)
     out: dict = {"id": sid, "name": sp["name"], "types": sp.get("types"), "base": sp.get("base"),
-                 "abilities": sp.get("abilities"), "catch_rate": sp.get("catch_rate"),
+                 "abilities": [own, *(sp.get("abilities") or [])[1:]] if own else sp.get("abilities"), "catch_rate": sp.get("catch_rate"),
                  "family": {"id": root, "name": ex.sname(root),
                             "members": [{"id": s, "name": ex.sname(s), "evolutions": [
                                 {"method": e.get("method_name"), "param": e.get("param"),
@@ -729,7 +803,7 @@ def species_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = N
                                  **({"conditions": e["conditions"]} if e.get("conditions") else {})}
                                 for e in ex.species[s].get("evolutions") or []]} for s in members]}}
     badges = badge_count(state, ledger)
-    cap = level_cap(ex, rules, badges, ledger, getattr(state, "badges", None)) \
+    cap = level_cap(ex, rules, badges, ledger, state) \
         if (ledger is not None or state is not None) else None
     ls = ex.learnsets.get(str(sid)) or {}
     out["level_up"] = [{"level": lv, "move": mv} for lv, _id, mv in ls.get("level_up") or []
@@ -759,50 +833,138 @@ def _variant_tags(tag: dict | None) -> dict:
     return {k: tag[t] for k, t in (("for_starter", "starter"), ("player_gender", "player_gender")) if tag.get(t)}
 
 
-def ability_one_of(ex, species_id) -> dict:
+def ability_one_of(ex, species_id, own=None) -> dict:
     """What a trainer mon with no set ability may have: slot 0 or 1, never the hidden slot (species.json).
-    A species.json written before `hidden_ability` existed cannot tell the hidden slot: the list is flagged."""
+    A species.json written before `hidden_ability` existed cannot tell the hidden slot: the list is flagged.
+    `own`: what a game setting puts in slot 0."""
     sp = ex.species.get(species_id) or {}
-    names = [a for a in sp.get("abilities") or [] if a]
+    names = [a for a in [own or next(iter(sp.get("abilities") or []), None), *(sp.get("abilities") or [])[1:]] if a]
     if "hidden_ability" not in sp:
         return {"ability_one_of": names, "may_include_hidden": True}
     return {"ability_one_of": [a for a in names if a != sp["hidden_ability"]]}
 
 
 def _boss_at(ex, trainer, mn) -> list[dict]:
-    """Where the boss stands: its trainer_battle event(s) in script_events.json (a rival may stand in several
-    places); empty when the data has none."""
+    """Where the boss's battle starts: its trainer_battle event(s) in script_events.json (a rival may stand in several
+    places), `step_trigger` on a tile that starts it when stepped on (triggers.json's too); empty when the data has none."""
     ev = ex._load("script_events") or []
     ev = ev if isinstance(ev, list) else ev.get("events", [])
     seen: dict = {}
     for e in ev:
         if e.get("type") == "trainer_battle" and trainer is not None and e.get("trainer") == trainer:
             seen.setdefault((e.get("map"), e.get("x"), e.get("y")), e)
-    rows = [{"map": m, "map_name": mn.get(m) or e.get("map_name") or m, "x": x, "y": y}
+    for (m, t), tiles in ex.battle_triggers.items():
+        for x, y in tiles if t == trainer else ():
+            seen.setdefault((m, x, y), {"source": "coord"})
+    return [{"map": m, "map_name": mn.get(m) or e.get("map_name") or m, "x": x, "y": y,
+             **({"step_trigger": True} if e.get("source") == "coord" else {})}
             for (m, x, y), e in seen.items()]
-    return rows
 
 
 TEAM_NOTE = ("`team` is the trainer's party list (its team sheet), not the order it sends them out; in a double "
              "battle the first two are not necessarily the two leads")
 
 
-def _boss_view(ex, b, rules=None) -> dict:
+def _boost_words(boosts: dict) -> str:
+    return ", ".join(f"{STAT_NAMES[k]} +{v}" for k, v in boosts.items())
+
+
+def starting_boosts(tr: dict | None, vanilla: bool = False) -> tuple[list[dict | None], str]:
+    """(the stat stages each of a trainer's Pokémon starts the battle with, in party order (None: not sure of them);
+    the same in words), from trainers.json's start_boosts. `vanilla`: an engine without such a command."""
+    party = (tr or {}).get("party") or []
+    rows = (tr or {}).get("start_boosts", ...)
+    if rows is ... and vanilla:
+        rows = []
+    if rows is ...:
+        return [None] * len(party), "not extracted for this ROM: a foe may start with raised stats"
+    if rows is None:
+        return [None] * len(party), "unknown: a foe may start with raised stats"
+    if not rows:
+        return [{} for _ in party], "none"
+    # battlers: 0 and 2 the player's side, 1 and 3 the foe's
+    said = "; ".join((f"the {'first' if r['battler'] == 1 else 'second'} foe sent out" if r["battler"] % 2 else
+                      f"your {'first' if r['battler'] == 0 else 'second'} Pokémon")
+                     + f" starts with {_boost_words(r['boosts'])}" for r in rows)
+    if not any(r["battler"] % 2 for r in rows):
+        return [{} for _ in party], said
+    if len(party) == 1:
+        return [next((r["boosts"] for r in rows if r["battler"] == 1), {})], said
+    return [None] * len(party), said + " (which Pokémon that is, is not in the data)"
+
+
+def boost_lines(lines: list[str], tr: dict | None) -> list[str]:
+    """A team's lines with what each Pokémon starts the battle with; a trainer without any keeps them as they are."""
+    if not (tr or {}).get("start_boosts"):
+        return lines + (["starting stat boosts unknown"] if tr and tr.get("start_boosts", ()) is None else [])
+    each, said = starting_boosts(tr)
+    if None in each or not any(each):
+        return lines + [said]
+    return [ln + (f" (starts with {_boost_words(b)})" if b else "")
+            for ln, b in zip(lines, each)]
+
+
+def _trainer_row(ex, tid) -> dict | None:
+    return next((t for t in ex._load("trainers") or [] if t.get("id") == tid), None)
+
+
+def _team_lines(team: list[dict] | None, tr: dict | None = None) -> list[str]:
+    """A team in one line per Pokémon: "Dewgong Lv65 @ Leftovers: Surf, Ice Beam", with `tr`'s starting boosts."""
+    return boost_lines([f"{t['species_name']} Lv{t['level']}" + (f" @ {t['item_name']}" if t.get("item_name") else "")
+                        + (": " + ", ".join(m for m in t["move_names"] if m) if any(t.get("move_names") or ()) else "")
+                        for t in team or []], tr)
+
+
+def _pick(b, state) -> dict:
+    """When the boss's script picks this team, and whether that holds now (null: not read)."""
+    return {"when": b["when"], "applies": team_applies(b, state)} if "when" in b else {}
+
+
+def _flag_notes(ex, sheets) -> dict:
+    """{flag: whose script sets it} for the flags that pick between these teams."""
+    scripts: dict = {}
+    for e in ex._load("script_events") or [] if any(b.get("when") for b in sheets) else ():
+        if e.get("type") == "trainer_battle":
+            scripts.setdefault(e.get("script"), set()).add(e.get("trainer"))
+    name = {b.get("trainer"): b["name"] for b in ex.bosses}
+    setters = (ex._load("flag_setters") or {}).get("setters") or {} if scripts else {}
+    out = {}
+    for f in dict.fromkeys(c["flag"] for b in sheets for p in b.get("when") or [] for c in p if "flag" in c):
+        who = sorted({name[t] for r in setters.get(str(f)) or [] for t in scripts.get(r.get("script"), ()) if t in name})
+        if who:
+            out[str(f)] = f"set in the script of the battle with {' / '.join(who)}"
+    return {"flags": out} if out else {}
+
+
+def _sheet_ability(ex, t, state) -> dict:
+    """A trainer mon's ability: the game reads it by slot, as for any Pokémon, so a setting that replaces slot 0 holds."""
+    own = (getattr(state, "ability_overrides", None) or {}).get(t.get("species"))
+    if not t.get("ability_name"):
+        return ability_one_of(ex, t.get("species"), own)
+    first = next(iter((ex.species.get(t.get("species")) or {}).get("abilities") or []), None)
+    return {"ability": own if own and t["ability_name"] == first else t["ability_name"]}
+
+
+def _boss_view(ex, b, rules=None, state=None) -> dict:
     mn = _map_names(ex)
-    tr = next((t for t in ex._load("trainers") or [] if t.get("id") == b.get("trainer")), None)
+    tr = _trainer_row(ex, b.get("trainer"))
+    each, starts = starting_boosts(tr, ex.vanilla)
+    each += [None] * (len(b.get("team") or []) - len(each))
     no_items = rules is not None and not rules.trainer_items
     out = {"id": b["id"], "name": b["name"], "class": b.get("class_name"), "kind": b.get("kind"),
            "segment": b.get("segment"), "cap": b.get("cap"),
+           **({"rematch": b["rematch"]} if "rematch" in b else {}), **_pick(b, state),
            "maps": [mn.get(m) or m for m in b.get("maps") or []],
            "at": (at := _boss_at(ex, b.get("trainer"), mn)), **({} if at else {"at_unknown": True}),
            **({"items": [], "items_note": NO_TRAINER_ITEMS} if no_items else
               {"items": [i["item_name"] for i in tr.get("items") or [] if i.get("item_name")] if tr else "unknown"}),
            "team": [{"species": t["species_name"], "species_id": t.get("species"), "level": t["level"], "moves": t.get("move_names"),
                      "item": t.get("item_name"),
-                     **({"ability": t["ability_name"]} if t.get("ability_name")
-                        else ability_one_of(ex, t.get("species"))),
+                     **_sheet_ability(ex, t, state),
                      **{k: t[k] for k in ("ability_basis", "nature") if t.get(k)},
-                     "ivs": t.get("ivs")} for t in b.get("team") or []], "team_note": TEAM_NOTE,
+                     **({"starting_boosts": up} if up else {}),
+                     "ivs": t.get("ivs")} for t, up in zip(b.get("team") or [], each)],
+           "starting_boosts": starts, "team_note": TEAM_NOTE,
            **_variant_tags(b.get("variant"))}
     areas = dict.fromkeys(a for m in b.get("maps") or [] if (a := ex.map_area.get(m)))
     run = getattr(active_run(), "run_id", None)
@@ -816,23 +978,64 @@ def _fight_key(b) -> tuple:
     return _norm(b["name"]), b.get("segment"), tuple(sorted(b.get("maps") or []))
 
 
-def _fight_view(ex, sheets, rest=(), rules=None) -> dict:
+def _others(ex, rest, said=None, state=None) -> dict:
+    """The name's other teams, each in full (compact lines) with what it is. `said`: {id: what} of the fights whose
+    place in the run is known (`_fights`)."""
+    mn = _map_names(ex)
+
+    def what(b) -> str:
+        if b.get("rematch"):        # without `when` no script condition says so (story.py goes by the level then)
+            return "rematch: " + ("only after this boss's first fight" if "when" in b else
+                                  "judged by its level, above every team of this boss's first fight")
+        if "rematch" in b:
+            return "not known whether it can come up in this boss's first fight"
+        if not b.get("segment"):
+            return "not known when it is fought"
+        return (said or {}).get(b["id"], "another fight")
+    return {"other_teams": [{"id": b["id"], "segment": b.get("segment"), "what": what(b),
+                             **(_pick(b, state) if not b.get("rematch") else {}),
+                             "maps": [mn.get(m) or m for m in b.get("maps") or []],
+                             **_variant_tags(b.get("variant")), "team": _team_lines(b.get("team"), _trainer_row(ex, b.get("trainer")))}
+                            for b in rest]} if rest else {}
+
+
+def _same_fight(ex, boss) -> list[dict]:
+    """Every team of a boss's fight: its key's (D-289) and those its segment's script picks between."""
+    ids = next(({t["boss"] for t in s.get("teams") or []} for s in ex.segments if s.get("id") == boss.get("segment")), set())
+    ids = ids if boss["id"] in ids else set()
+    return [b for b in ex.bosses if b["id"] == boss["id"] or b["id"] in ids or
+            boss.get("segment") and _fight_key(b) == _fight_key(boss)]
+
+
+def _fight_view(ex, sheets, rest=(), rules=None, state=None, said=None) -> dict:
     """One fight (D-289): a single sheet flat as boss_info always gave it, several in `sheets`; `rest` (the name's
-    other entries) as compact `other_ids`. Which variant applies is the player's call: no pick by the run's starter."""
-    other = {"other_ids": [{"id": b["id"], "segment": b.get("segment")} for b in rest]} if rest else {}
+    other entries) as compact `other_teams`. No sheet is left out, by the run's starter or by `applies`."""
+    other = _others(ex, rest, said, state)
     if len(sheets) == 1:
-        return {**_boss_view(ex, sheets[0], rules), **other}
-    return {"name": sheets[0]["name"], "segment": sheets[0].get("segment"),
-            "sheets": [_boss_view(ex, b, rules) for b in sheets],
-            "note": "several team sheets for this one fight (variants, e.g. by the player's starter): which one "
-                    "you face is the player's call", **other}
+        return {**_boss_view(ex, sheets[0], rules, state), **_flag_notes(ex, sheets), **other}
+    views = [_boss_view(ex, b, rules, state) for b in sheets]
+    shared = {}                 # what every sheet says alike is said once
+    for k in ("team_note", "notes", "notes_left_out"):
+        if all(k in v and v[k] == views[0][k] for v in views):
+            shared[k] = views[0][k]
+            for v in views:
+                del v[k]
+    note = ("several teams for this one fight: the game picks one by `when` at the moment you talk to the boss; `applies` "
+            "is that read now (null: not read) and changes as the flags do. Plan against every team here"
+            if any("when" in b for b in sheets) else
+            "several team sheets for this one fight (variants, e.g. by the player's starter): which one "
+            "you face is the player's call")
+    return {"name": sheets[0]["name"], "segment": sheets[0].get("segment"), "sheets": views, "note": note,
+            **_flag_notes(ex, sheets), **shared, **other}
 
 
-def _upcoming_fight(ex, ledger, state, hits, rules=None) -> dict:
-    """A name's upcoming fight (D-289), the name's fights in segment order, then bosses.json order within a segment
-    (the order the story reaches them). With a run's battle log: the (k+1)-th, k = the won battles naming the boss
-    at any badge count (a rival's extracted segment need not match the badge count it is fought at). No log: the
-    earliest not behind the current segment."""
+def _fights(ex, ledger, state, hits) -> tuple[list[dict] | None, dict]:
+    """(a name's upcoming fight (D-289), None when all are behind the run; {id: what} of every fight).
+    The name's fights go in segment order, then bosses.json order within a segment (the order the story reaches them).
+    A fight is beaten when the game's trainer flag of one of its teams says so; flags unread: when the run's log has its
+    trainer id won, then by the count of won battles that name the boss without an id (a rival renamed "Rival": by the
+    text his ROM name gives; a battle that may have been his leaves the rest not known). No log either: a fight of an
+    earlier segment is passed over, not known beaten. Upcoming: the first unbeaten one after the last beaten."""
     segs = ex.segments
     order = {s.get("id"): i for i, s in enumerate(segs)}
     fights: dict = {}
@@ -840,39 +1043,93 @@ def _upcoming_fight(ex, ledger, state, hits, rules=None) -> dict:
         if b.get("segment"):
             fights.setdefault(_fight_key(b), []).append(b)
     keys = sorted(fights, key=lambda k: order.get(k[1], len(segs)))      # stable: keeps the json order
+    badges = badge_count(state, ledger)
+    flag = getattr(trusted(state, badges), "trainer_beaten", None) or (lambda tid: None)
     battles = getattr(ledger, "trainer_battles", None)
-    if battles is not None:
-        k = sum(1 for _, t, o, *_ in battles if o == "won" and t and any(_beat(b, t) for b in hits))
-        keys = keys[k:]
-    else:
-        badges = badge_count(state, ledger)
-        cur = segment_index(segs, badges, ex.bosses) if badges is not None else 0
-        cur = min(badges, len(segs)) if cur is None else cur
-        keys = [key for key in keys if order.get(key[1], len(segs)) >= cur]
-    if keys:
-        return _fight_view(ex, fights[keys[0]], [b for b in hits if b not in fights[keys[0]]], rules)
+    ids = [b for b in getattr(ledger, "trainer_begun", None) or [] if b.get("outcome") == "won" and b.get("trainer_id") is not None]
+    won = {b["trainer_id"] for b in ids}
+    anon = Counter(t for _, t, o, *_ in battles or () if o == "won" and t) - Counter(b.get("trainer") for b in ids)
+
+    def text(b) -> str:         # the battle text the ROM's class and name give
+        return " ".join(f"{b.get('class_name') or ''} {b.get('rom_name', b.get('name')) or ''}".casefold().split())
+    blank = [b for b in hits if "rom_name" in b]
+    others = {text(x) for x in ex._load("trainers") or [] if x.get("party") and x.get("id") not in {b.get("trainer") for b in blank}} if blank else set()
+    # a text another trainer shares, or his class with a name no trainer has (the one the player typed?)
+    unsure = any((s := " ".join(t.casefold().split())) == text(b) and s in others or s != text(b) and s not in others
+                 and s not in map(text, blank) and s.startswith(f"{b.get('class_name') or ''} ".casefold())
+                 for t in anon for b in blank)
+    wins = {n: sum(c for t, c in anon.items() if any(
+        (" ".join(t.casefold().split()) == text(b) and text(b) not in others) if "rom_name" in b else _beat(b, t)
+        for b in hits if b.get("rom_name", b["name"]) == n)) for n in {b.get("rom_name", b["name"]) for b in hits}}
+    cur = segment_index(segs, badges, ex.bosses) if badges is not None else 0
+    cur = min(badges, len(segs)) if cur is None else cur
+    said, left, last = {}, [], -1
+    for i, key in enumerate(keys):
+        read = [flag(b["trainer"]) if b.get("trainer") is not None else None for b in fights[key]]
+        beaten = True in read or None in read and any(b.get("trainer") in won for b in fights[key])
+        name = fights[key][0].get("rom_name", fights[key][0]["name"])
+        if not beaten and None in read and wins[name] > 0:
+            beaten, wins[name] = True, wins[name] - 1
+        if beaten:
+            said[key], last = "beaten", i
+        elif battles is None and None in read and order.get(key[1], len(segs)) < cur:
+            said[key] = "in an earlier segment (not known whether it was beaten)"
+        else:
+            left.append((i, key))
+            if unsure and None in read:
+                said[key] = "not known whether it was beaten"
+    now = next((key for i, key in left if i > last), left[0][1] if left else None)
+    for i, key in left:
+        said.setdefault(key, "upcoming fight" if key == now else "later fight" if i > last else "not beaten, though a later one is")
+    return _same_fight(ex, fights[now][0]) if left else None, {b["id"]: said[key] for key, bs in fights.items() for b in bs}
+
+
+def _upcoming_fight(ex, ledger, state, hits, rules=None) -> dict:
+    """A name's upcoming fight in full and its other teams."""
+    sheets, said = _fights(ex, ledger, state, hits)
+    now = trusted(state, badge_count(state, ledger))
+    if sheets:
+        what = said.get(sheets[0]["id"], "")
+        return {**_fight_view(ex, sheets, [b for b in hits if b not in sheets], rules, now, said),
+                **({"beaten_unknown": f"{what}: a won battle in the run's log may have been this rival's"}
+                   if what.startswith("not known") else {})}
     return {"name": hits[0]["name"], "note": f"every fight of {hits[0]['name']} is behind the run (beaten or an "
-                                             "earlier segment): open one by id",
-            "other_ids": [{"id": b["id"], "segment": b.get("segment")} for b in hits]}
+                                             "earlier segment)", **_others(ex, hits, said, now)}
 
 
 def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, name_or_id=None) -> dict:
-    """A boss by exact id (that one sheet) or by name: every sheet of the name's upcoming fight (D-289)."""
+    """A boss by exact id (that sheet, the name's other teams beside it) or by name: every sheet of the name's
+    upcoming fight (D-289). `cap` is the boss's own segment cap, `level_cap` the one in force."""
+    out = _boss_info(ex, ledger, state, rules, name_or_id)
+    if "error" not in out:
+        _put_cap(out, _cap(ex, ledger, state, rules), rules, state, ex, ledger)
+    return out
+
+
+def _boss_info(ex, ledger, state, rules, name_or_id) -> dict:
     bosses = ex.bosses
+
+    def _one(b) -> dict:        # the one sheet asked for in full, and every other team of the name
+        same = _same_fight(ex, b)
+        rest = [x for x in bosses if x is not b and (x in same or x["name"] == b["name"])]
+        n = badge_count(state, ledger)      # nothing read: no fight is called earlier or later
+        said = {} if n is None and ledger is None else _fights(ex, ledger, state, [b, *rest])[1]
+        said, now = said | {x["id"]: "same fight" for x in same}, trusted(state, n)
+        return {**_boss_view(ex, b, rules, now), **_flag_notes(ex, same), **_others(ex, rest, said, now)}
     by_id = {b["id"]: b for b in bosses}
     name_or_id = name_or_id if name_or_id in by_id else ex.old_ids.get(name_or_id, name_or_id)
     if name_or_id in by_id:
-        return _boss_view(ex, by_id[name_or_id], rules)
+        return _one(by_id[name_or_id])
     q = _norm(name_or_id)
     same_id = [b for b in bosses if _norm(b["id"]) == q]     # "MAY-529", "may 529": an id in another spelling
     if len(same_id) == 1:
-        return _boss_view(ex, same_id[0], rules)
+        return _one(same_id[0])
     hits = [b for b in bosses if _norm(b["name"]) == q or _norm(b["id"]) == q]
     # every fight of that name stays (no starter or gender picks one): which one applies is the player's call
     if any(b.get("segment") for b in hits):
         return _upcoming_fight(ex, ledger, state, hits, rules)
     if len(hits) == 1:
-        return _boss_view(ex, hits[0], rules)
+        return _one(hits[0])
     if len(hits) > 1:
         mn = _map_names(ex)
         return {"error": f"{name_or_id!r} matches several bosses; pass an id",
@@ -880,7 +1137,7 @@ def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
                 "matches": [{"id": b["id"], "name": b["name"], "class": b.get("class_name"),
                              "segment": b.get("segment"), "kind": b.get("kind"),
                              "maps": [mn.get(m) or m for m in b.get("maps") or []],
-                             "team": [f"{t['species_name']} Lv{t['level']}" for t in b.get("team") or []],
+                             "team": _team_lines(b.get("team"), _trainer_row(ex, b.get("trainer"))),
                              **_variant_tags(b.get("variant"))}
                             for b in hits], "team_note": TEAM_NOTE}
     trs = {f"{slug(t['name'])}-{t['id']}": t for t in ex._load("trainers") or [] if t.get("party") and t.get("name")}
@@ -889,12 +1146,14 @@ def boss_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         t = trs[picks[0]]
         return {**_boss_view(ex, {"id": picks[0], "kind": "trainer", "trainer": t["id"], "name": t["name"],
                                   "class_name": t.get("class_name"), "maps": t.get("maps") or [], "segment": None,
-                                  "cap": None, "team": t["party"]}, rules), "boss": False}
+                                  "cap": None, "team": t["party"]}, rules, state), "boss": False}
     if picks:
         mn = _map_names(ex)
         return {"error": f"{name_or_id!r} matches several trainers; pass an id", "did_you_mean": picks,
                 "matches": [{"id": k, "segment": None, "kind": "trainer", "boss": False,
-                             "maps": [mn.get(m) or m for m in trs[k].get("maps") or []]} for k in picks]}
+                             "class": trs[k].get("class_name"),
+                             "maps": [mn.get(m) or m for m in trs[k].get("maps") or []],
+                             "team": _team_lines(trs[k]["party"], trs[k])} for k in picks], "team_note": TEAM_NOTE}
     ids = {b["id"]: b["name"] for b in bosses}
     pool = list(ids) + [b["name"] for b in bosses]
     return _unknown("boss", name_or_id, difflib.get_close_matches(str(name_or_id).lower(), pool, n=5, cutoff=0.5))
@@ -906,25 +1165,29 @@ def next_boss(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
             ex.segments, ex.bosses, getattr(ledger, "trainer_begun", None))):
         return {"status": "won", "completed": True, "badges": badge_count(None, ledger), "segment": None, "cap": None}
     badges = badge_count(state, ledger)
-    if badges is None and state is not None:      # read, but the badges cannot be: no guess at the boss
+    if badges is None and state is not None:      # no count to go by: no guess at the boss
+        why = ("the game reads badges the run's log has not recorded yet (an action records them)"
+               if getattr(state, "badges", None) else "the badges cannot be read")
+        error = f"{why}, so the next boss is unknown; use boss_info by name"
         if lifted(ex, rules, None, ledger):
             return {"badges": None, "segment": None, "cap": None, "cap_lifted": LIFTED, "unknown": ["badges", "segment"],
-                    "error": "the badges cannot be read, so the next boss is unknown; use boss_info by name"}
-        return {"badges": None, "segment": None, "cap": None, "unknown": ["badges", "segment", "cap"],
-                "error": "the badges cannot be read, so the next boss is unknown; use boss_info by name"}
+                    "error": error}
+        return {"badges": None, "segment": None, "cap": None, "unknown": ["badges", "segment", "cap"], "error": error}
     assumed = badges is None
     n = badges or 0
-    segs = ex.segments
+    segs = live_segments(ex.segments, state, n)
     if n >= len(segs) or not segs:
         return {"error": "no further boss (all gyms beaten)", "badges": n, "did_you_mean": []}
     battles = getattr(ledger, "trainer_battles", None)
     owned = getattr(state, "badges", None)
     i = unbeaten_low(segs, segment_index(segs, n, ex.bosses, battles), n, owned)
-    cap = level_cap(ex, rules, n, ledger, owned)     # known past the last badge with level_cap.league "champion"
+    cap = level_cap(ex, rules, n, ledger, state)     # known past the last badge with level_cap.league "champion"
     up = {"cap_lifted": LIFTED} if lifted(ex, rules, n, ledger) else {}
+    if cap is not None and (unsure := _unsure(ex, rules, n, ledger, state)):
+        up["cap_unsure"] = unsure
     if i is None:       # past the last badge without proof of which league boss was beaten
         return {"badges": n, "segment": None, "cap": cap, **up,
-                "unknown": ["segment"] + (["cap"] if cap is None and not up else []),
+                "unknown": ["segment"] + (["cap"] if cap is None and "cap_lifted" not in up else []),
                 "error": "past the last badge the run's log cannot tell which league boss is next; use boss_info "
                          "by name", "did_you_mean": [s.get("boss") for s in segs[n:] if s.get("boss")]}
     seg = segs[i]
@@ -935,35 +1198,49 @@ def next_boss(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         out["assumed_badges"] = 0
     if boss is None:
         return {**out, "error": f"segment {seg.get('id')} has no boss", "did_you_mean": []}
-    out["boss"] = _fight_view(ex, [b for b in ex.bosses if b is boss or _fight_key(b) == _fight_key(boss)], rules=rules)
+    sheets = _same_fight(ex, boss)
+    rest = [b for b in ex.bosses if _norm(b["name"]) == _norm(boss["name"]) and b not in sheets]
+    out["boss"] = _fight_view(ex, sheets, rest, rules, trusted(state, n))
     return out
 
 
 # -- items ----------------------------------------------------------------------------------------
-def _find_item(ex, name):
+def _find_item(ex, name, bag=None):
+    """(id, []) or (None, suggestions). A name two items share means the one `bag` (bag_counts) holds; with neither in
+    it, or the bag unread, no guess: the suggestions carry the ids."""
     if isinstance(name, int) or str(name).isdigit():
         iid = int(name)
         if iid in ex.items:
             return iid, []
-    return _find(name, {i: v.get("name", "") for i, v in ex.items.items()})
+    iid, sugg = _find(name, {i: v.get("name", "") for i, v in ex.items.items()})
+    if iid is None and isinstance(sugg, _Ambiguous):
+        held = [i for i, v in ex.items.items() if (bag or {}).get(i) and f"{v.get('name', '')} ({i})" in sugg]
+        if held:
+            return pick_id(held, bag), []
+    return iid, sugg
 
 
-def _in_bag(bag: dict, name: str) -> int:
-    return sum(v for k, v in bag.items() if _norm(k) == _norm(name))
+def _namesakes(ex, iid) -> dict:
+    """`same_name`: the ids of the other items that have this one's name; {} when none has."""
+    name = ex.items[iid].get("name")
+    ids = [i for i, v in ex.items.items() if name and i != iid and v.get("name") == name]
+    return {"same_name": ids} if ids else {}
 
 
 def find_item(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, name=None, flag_set=None,
               bag: dict | None = None, gen=None) -> dict:
-    iid, sugg = _find_item(ex, name)
+    iid, sugg = _find_item(ex, name, bag)
     if iid is None:
         return _unknown("item", name, sugg)
     it = ex.items[iid]
-    out: dict = {"id": iid, "name": it["name"], "price": it.get("price"), "shops": [], "item_balls": [],
+    out: dict = {"id": iid, "name": it["name"], "price": it.get("price"), **_namesakes(ex, iid), "shops": [], "item_balls": [],
                  "hidden": [], "gifts": []}
-    dst = {"shop": "shops", "item_ball": "item_balls", "hidden_item": "hidden", "gift_item": "gifts"}
+    dst = {"shop": "shops", "item_ball": "item_balls", "hidden_item": "hidden", "gift_item": "gifts",
+           "obstacle_item": "obstacles"}
     mn = _map_names(ex)
     for s in it.get("sources") or []:
-        row = {k: s.get(k) for k in ("area_id", "map_name", "x", "y", "segment", "flag", "condition", "badge", "quantity")
+        row = {k: s.get(k) for k in ("area_id", "map_name", "x", "y", "segment", "flag", "condition", "badge", "badges_needed",
+                                 "quantity", "obstacle", "one_of_several")
                if s.get(k) is not None}
         if mn.get(s.get("map")):        # the name travel_to takes ("Rustboro City: Mart"), not only the town's
             row["map_name"] = mn[s["map"]]
@@ -974,13 +1251,14 @@ def find_item(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
                 row["taken"] = bool(flag_set(s["flag"]))
             except Exception:  # noqa: BLE001 - flags unreadable: leave it out
                 pass
-        out[dst.get(s.get("type"), "gifts")].append(row)
-    for k in ("shops", "item_balls", "hidden", "gifts"):
+        out.setdefault(dst.get(s.get("type"), "gifts"), []).append(row)
+    kinds = [k for k in dst.values() if k in out]
+    for k in kinds:
         out[k] = _label(ex, out[k], "area_id")
-    if not any(out[k] for k in ("shops", "item_balls", "hidden", "gifts")):
+    if not any(out[k] for k in kinds):
         out["note"] = "no known source in the ROM data"
     if bag is not None:
-        out["in_bag"] = _in_bag(bag, it["name"])
+        out["in_bag"] = bag.get(iid, 0)
     return out
 
 
@@ -1034,11 +1312,12 @@ def holdable_info(rec: dict) -> tuple[bool | str, str]:
 def item_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, name=None,
               bag: dict | None = None, gen: int | None = None, ball_gens: dict | None = None) -> dict:
     """`ball_gens`: {ball: gen} for balls whose rule this ROM sets apart from `gen` (mechanics.rules_for)."""
-    iid, sugg = _find_item(ex, name)
+    iid, sugg = _find_item(ex, name, bag)
     if iid is None:
         return _unknown("item", name, sugg)
     it = dict(ex.items[iid])
     it["id"] = iid
+    it.update(_namesakes(ex, iid))
     it.pop("sources", None)
     rule = _ball_rule(it, gen if gen is not None else 9, ball_gens)
     if rule:
@@ -1047,7 +1326,7 @@ def item_info(ex: Extracted, ledger=None, state=None, rules: Rules | None = None
         it["ball"] = rule
     it["holdable"], it["holdable_basis"] = holdable_info(it)
     if bag is not None:
-        it["in_bag"] = _in_bag(bag, it["name"])
+        it["in_bag"] = bag.get(iid, 0)
     return it
 
 
@@ -1126,19 +1405,6 @@ def effect_line(it: dict, state=None, ledger=None, hm_badges: dict[str, int] | N
     return "; ".join(p for p in parts if p)
 
 
-def bag_counts(contents) -> dict[str, int] | None:
-    """{item name: total quantity} over every discovered pocket of a `read_bag` result; None when none is."""
-    if not isinstance(contents, dict):
-        return None
-    rows = [r for v in contents.values() if isinstance(v, list) for r in v]
-    if not any(isinstance(v, list) for v in contents.values()):
-        return None
-    out: dict[str, int] = {}
-    for r in rows:
-        out[r["name"]] = out.get(r["name"], 0) + r["qty"]
-    return out
-
-
 def bag(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, pocket=None,
         contents=None, flags=None) -> dict:
     """Pockets by name with items (name, qty, effect). `contents` is `read_bag`'s result, `flags` is
@@ -1215,7 +1481,8 @@ def _mon_view(ex, mon, ledger, rules, cap, state, tables, detail: bool = True) -
             out["hatch"] = f"egg, about {(mon.friendship + 1) * 255} steps to hatch"
     out.update(hp=mon.hp, max_hp=mon.max_hp, status=status_name(mon.status))
     out["nature"] = NATURES[mon.nature % 25]
-    out["ability"] = _ability(rec, mon.ability_slot)
+    out["ability"] = (mon.ability_slot == 0 and (getattr(state, "ability_overrides", None) or {}).get(mon.species)) \
+        or _ability(rec, mon.ability_slot)
     held = ex.items.get(mon.held_item) if mon.held_item else None
     out["held_item"] = ({"id": mon.held_item, "name": held["name"], "effect": effect_line(held, state, ledger, ex.hm_badges)}
                         if held else ({"id": mon.held_item, "name": f"item {mon.held_item}"} if mon.held_item else None))
@@ -1228,11 +1495,16 @@ def _mon_view(ex, mon, ledger, rules, cap, state, tables, detail: bool = True) -
     standing: dict = {}
     if ledger is not None:
         standing["dead"] = ledger.key(mon) in ledger.dead
+        # as engine._is_dead: 0 HP counts as dead, unread HP (None) and an Egg do not
+        if not standing["dead"] and mon.hp is not None and mon.hp <= 0 and not mon.is_egg:
+            standing.update(dead=True, dead_note="at 0 HP, so it counts as dead; the run's log holds no death for it")
         got = ledger.party_mons.get(ledger.key(mon))
         if got:
             area = got.get("area_key")
             standing["obtained"] = {"via": got.get("via"),
                                     "area": (ex.areas.get(area) or {}).get("name", area) if area else None}
+            if "via" not in got and ledger.battle_open:
+                standing["obtained"]["note"] = "just caught: the log takes the catch when its battle ends"
     if cap is not None and mon.level and not mon.is_egg:
         standing["over_cap"] = mon.level > cap
         standing["level_cap"] = cap
@@ -1244,7 +1516,11 @@ def _mon_view(ex, mon, ledger, rules, cap, state, tables, detail: bool = True) -
 def _cap(ex, ledger, state, rules):
     if ledger is None and state is None:
         return None
-    return level_cap(ex, rules, badge_count(state, ledger), ledger, getattr(state, "badges", None))
+    return level_cap(ex, rules, badge_count(state, ledger), ledger, state)
+
+
+def _partner(state, ledger) -> set[int]:
+    return partner_slots(getattr(state, "battle_format", None), state.party, ledger, getattr(state, "party_order", "team"))
 
 
 def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tables=None) -> dict:
@@ -1252,9 +1528,13 @@ def team(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, tab
     if state is None or getattr(state, "party", None) is None:
         return dict(NO_EMULATOR)
     cap = _cap(ex, ledger, state, rules)
-    party = [dict(slot=i, **_mon_view(ex, m, ledger, rules, cap, state, tables))
-             for i, m in enumerate(state.party)]
+    partner = _partner(state, ledger)       # not ours: no standing (cap, dead, obtained)
+    party = [{"slot": i, "partner": True, **_mon_view(ex, m, None, rules, None, state, tables)} if i in partner else
+             dict(slot=i, **_mon_view(ex, m, ledger, rules, cap, state, tables)) for i, m in enumerate(state.party)]
     out: dict = {"party": party}
+    from pipeline.state.reader import party_note
+    if note := party_note(state):
+        out["party_note"] = note
     if warnings := unusable_warnings(ex, ledger, state, rules):
         out["warnings"] = warnings
     if getattr(ledger, "run_over", False):
@@ -1282,7 +1562,7 @@ def graveyard_index(rules: Rules | None, names: list[str]) -> int | None:
     if not names:
         return None
     want = getattr(rules, "graveyard_box", "last") if rules is not None else "last"
-    if isinstance(want, int) or (isinstance(want, str) and want.strip().isdigit()):
+    if isinstance(want, int) or is_number(want):
         i = int(want) - 1
         return i if 0 <= i < len(names) else len(names) - 1
     if isinstance(want, str) and _norm(want) != "last":
@@ -1308,7 +1588,7 @@ def pc(ex: Extracted, ledger=None, state=None, rules: Rules | None = None, box=N
     heals = (ex.mechanics.get("pc_heals_on_withdraw") or {}).get("heals") is True
     pick = None
     if box is not None:
-        if isinstance(box, int) or str(box).strip().isdigit():
+        if isinstance(box, int) or is_number(box):
             pick = int(box)
             if not 0 <= pick < len(boxes):
                 return _unknown("box", box, [f"0..{len(boxes) - 1} (counted from 0)"])
@@ -1347,15 +1627,16 @@ def bag_block(contents) -> dict | None:
 def team_block(ex: Extracted, state, ledger=None) -> list | None:
     if state is None or getattr(state, "party", None) is None:
         return None
-    out = []
-    for m in state.party:
+    out, partner = [], _partner(state, ledger)
+    for i, m in enumerate(state.party):
         if isinstance(m, dict):
             out.append({"bad_checksum": True})
             continue
         out.append({"nickname": m.nickname, "species": (ex.species.get(m.species) or {}).get("name"),
                     "level": m.level, "hp": m.hp, "max_hp": m.max_hp, "status": status_name(m.status),
-                    "dead": bool(ledger is not None and ledger.key(m) in ledger.dead),
-                    "unusable": bool(ledger is not None and ledger.key(m) in ledger.unusable)})
+                    **({"partner": True} if i in partner else {
+                        "dead": bool(ledger is not None and ledger.key(m) in ledger.dead),
+                        "unusable": bool(ledger is not None and ledger.key(m) in ledger.unusable)})})
     return out
 
 

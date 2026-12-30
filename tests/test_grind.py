@@ -1,9 +1,13 @@
 """grind against a scripted battle game: the player's lead and move, the cap, and every hand-back (D-175)."""
+import json
 from copy import deepcopy
 from fractions import Fraction
 from types import SimpleNamespace as NS
 
-from pipeline.exec.grind import GrindMixin, exp_bonus, exp_estimate
+import pytest
+
+from pipeline.exec.grind import GrindMixin, exp_bonus, exp_estimate, exp_gen, exp_species
+from pipeline.paths import rom_dir
 from tests.test_nuzlocke_engine import env, make_engine, st  # noqa: F401 - env is a fixture
 
 SPECIES = {"1": {"growth_rate": "medium_fast", "exp_yield": 64}, "2": {"growth_rate": "medium_fast", "exp_yield": 64}}
@@ -542,6 +546,18 @@ def test_the_engine_is_asked_again_before_every_battle(env):
     assert r["reason"] == "fainted_member" and r["battles"] == 1 and "Wingull (slot 1)" in r["hint"]
 
 
+def test_the_move_slot_may_be_text():
+    g = Sim([mon(1, level=9, exp=729)])
+    assert g.grind(move="1", target_level=10, cap=15)["reason"] == "target_reached"
+    assert {a["move"] for a in g.actions() if "move" in a} == {1}
+
+
+@pytest.mark.parametrize("move", ["0", "4", "99", "-1", "1.5", "", "\u00b2", "\uff11"])
+def test_a_bad_move_slot_as_text_is_refused_before_any_battle(move):
+    g = Sim([mon(1, level=9, exp=729)])                    # slot 0 holds no damaging move
+    assert g.grind(move=move, target_level=10, cap=15)["reason"] == "bad_move" and g.calls == []
+
+
 def test_battles_on_an_unused_area_are_refused_before_any_press(env):
     g = Sim([mon(1)])
     r = g.grind(move=2, target_level=12, cap=15, check=_engine_check(make_engine(env), g))
@@ -656,6 +672,94 @@ def test_exp_estimate_matches_the_logged_gains():
     # a cap not proven in the logs, or no exp_cap record: no halving, and the boost under the cap is assumed
     assert exp_estimate(54, 8, 19, gen=9, cap=19, exp_cap=sea) == 36      # halved it would be 18
     assert exp_estimate(39, 3, 10, gen=9, shared=True, cap=15) == 10
+
+
+def test_heart_and_soul_gains_never_pass_the_estimate():
+    """Read from the logs of two Heart & Soul runs (exp setting x1): (yield, foe level, trainer, sent in
+    alone or by the Exp. Share, gain); a setting of x2 doubles the gain."""
+    p = json.loads((rom_dir("pokemon-hns-79ee6df0") / "profile.json").read_text())
+    cap, gen = p["mechanics"]["exp_cap"], exp_gen(p)
+    for yield_, foe, trainer, shared, got in [
+            (52, 2, False, False, 14), (64, 5, True, False, 67), (65, 20, False, False, 123), (65, 20, False, True, 51),
+            (172, 21, False, True, 144)]:
+        top = exp_estimate(yield_, foe, 11, gen=gen, shared=shared, bonus=Fraction(3, 2) if trainer else 1, cap=16, exp_cap=cap)
+        assert 2 * got <= top <= 4 * got, (yield_, foe, top)
+    assert exp_estimate(65, 20, 11, gen=gen, exp_cap={**cap, "setting_max": 1}) == 65 * 20 // 7
+
+
+def test_a_fractional_exp_setting_is_rounded_up_never_cut():
+    assert [exp_estimate(65, 20, 11, gen=4, exp_cap={"setting_max": x}) for x in (1, 1.5, 2)] == [185, 278, 370]
+
+
+def test_the_exp_setting_read_now_replaces_the_highest_one():
+    """A Lv 30 foe of yield 184 in a trainer battle, by Heart & Soul's rules: 184 * 30 // 7 * 1.5 = 1182 at x1."""
+    p = json.loads((rom_dir("pokemon-hns-79ee6df0") / "profile.json").read_text())
+    est = lambda y, lv, b=1, **k: exp_estimate(y, lv, 30, gen=exp_gen(p), bonus=b, cap=33, exp_cap=p["mechanics"]["exp_cap"], **k)  # noqa: E731
+    assert [est(184, 30, Fraction(3, 2), setting=x) for x in (None, 0, 1, 1.5, 2)] == [2364, 0, 1182, 1773, 2364]
+    assert est(184, 30, Fraction(3, 2)) == 2364
+    assert est(65, 20, setting=1.5) == 278                  # 277.5
+    assert exp_estimate(65, 20, 11, gen=4) == 185           # a ROM with no exp setting
+
+
+@pytest.mark.parametrize("setting, over", [(None, True), (2, True), (1.5, False), (1, False), (0, False)])
+def test_grinds_cap_stop_follows_the_exp_setting_of_the_state(setting, over):
+    """341 exp short of Lv 11 (cap 10); the foe (yield 64, Lv 20) gives 182 at x1, 273 at x1.5 and 364 at x2."""
+    lead = mon(1, level=9, exp=11 ** 3 - 341)
+    lead.held_item, lead.ot_id, lead.friendship = 0, 7, 70
+    g = Sim([lead], gain=1, foe_level=20)
+    g.profile = NS(rom_id="t", mechanics={"exp_gen": 4, "exp_cap": {"below_cap_boost": False, "setting_max": 2}})
+    read = g._state
+    g._state = lambda: NS(**{**vars(read()), "player_id": 7, "exp_setting": setting})
+    assert (g.grind(move=2, target_level=10, cap=10, max_battles=1)["reason"] == "cap_limit") is over
+
+
+DITTO, GOLEM, PIDGEY = 132, 76, 16
+
+
+def _battler(species, pers, ability="Sturdy", moves=(33,), transformed=False):
+    return NS(species_id=species, personality=pers, ability=ability, moves=[{"id": m} for m in moves],
+              volatile={"transformed": transformed})
+
+
+class CopyTables:
+    def move(self, i): return NS(effect_name="EFFECT_TRANSFORM" if i == 144 else "EFFECT_HIT")
+    def species(self, i): return NS(abilities=[7, 0] if i == DITTO else [1, 0])
+    def ability(self, i): return NS(name={7: "Imposter"}.get(i, "Keen Eye"))
+
+
+@pytest.mark.parametrize("moves, battlers, want", [
+    ((144,), [_battler(GOLEM, 1), _battler(DITTO, 9, "Limber", (144,))], {DITTO, GOLEM}),
+    ((33,), [_battler(GOLEM, 1), _battler(DITTO, 9, "Imposter")], {DITTO, GOLEM}),
+    ((144,), [_battler(PIDGEY, 1), _battler(GOLEM, 9, transformed=True)], {GOLEM}),       # copied before our switch
+    ((144,), [_battler(GOLEM, 1), _battler(PIDGEY, 8), None, _battler(DITTO, 9, "Limber", (144,))], {DITTO, GOLEM, PIDGEY}),
+    ((144,), [], {DITTO, GOLEM}), ((33,), [], {DITTO, GOLEM})],
+    ids=["transform", "imposter", "transformed", "double", "unread", "unread-imposter"])
+def test_a_foe_that_copies_can_pay_as_what_it_copied(moves, battlers, want):
+    ditto = NS(species=DITTO, personality=9, moves=list(moves))
+    assert exp_species(ditto, battlers, CopyTables(), [NS(species=GOLEM)]) == want
+    pidgey = NS(species=PIDGEY, personality=8, moves=[33])
+    assert exp_species(pidgey, [_battler(GOLEM, 1), _battler(PIDGEY, 8, "Keen Eye")], CopyTables(), []) == {PIDGEY}
+
+
+def test_grinds_cap_stop_counts_a_transformed_ditto_as_what_it_copied(monkeypatch):
+    """Lv 10 Ditto as our Golem (yield 248), Heart & Soul's formula at setting x2: 708 exp, not Ditto's 288."""
+    import pipeline.exec.grind as grind_mod
+    g = GrindMixin()
+    g.client, g.battle = None, NS(tables=CopyTables())
+    g.profile = NS(mechanics={"exp_gen": 4, "exp_cap": {"below_cap_boost": False, "setting_max": 2}})
+    g._species = lambda: {str(GOLEM): {"exp_yield": 248, "growth_rate": "medium_fast"}, str(DITTO): {"exp_yield": 101},
+                          str(PIDGEY): {"exp_yield": 50}}
+    g._item_table, g._read_bag = lambda: {"1": {}}, lambda: {}
+    lead = NS(species=GOLEM, personality=1, level=16, exp=17 ** 3 - 500, nickname="Atlas", held_item=0, ot_id=7, friendship=70)
+    for on, over in (([_battler(GOLEM, 1), _battler(GOLEM, 9, transformed=True)], True), ([], True),
+                     ([_battler(PIDGEY, 1), _battler(DITTO, 9, "Limber")], False)):
+        monkeypatch.setattr(grind_mod, "read_battlers", lambda *a, on=on: on)
+        assert g._would_pass([lead], NS(species=DITTO, personality=9, level=10, moves=[33]), 16, player_id=7)[0] is over
+
+
+def test_exp_gen_is_the_mechanics_gen_unless_the_profile_names_another():
+    assert [exp_gen(p) for p in ({"mechanics": {"gen": 9}}, {"mechanics": {"gen": 9, "exp_gen": 4}}, {"layout": "vanilla"},
+                                 {"layout": "expansion"})] == [9, 4, 3, None]
 
 
 def test_exp_estimate_matches_every_logged_catch():
@@ -932,3 +1036,28 @@ def test_the_lead_the_game_boxed_stops_grind_and_its_move_slot_is_never_used_by_
     g = OwnMode([mon(1, level=9, exp=729), mon(2, level=30)], gain=10)
     g.falls = 1
     assert g.grind(move=2, target_level=12, cap=40)["reason"] == "fainted_member"
+
+
+def test_a_repel_that_blocks_every_wild_pokemon_ends_grind_with_find_encounters_words():
+    g = Sim([mon(1)])
+    g.find_encounter = lambda *a, **k: {"status": "failed", "reason": "repel_blocks", "steps": 0,
+                                        "hint": "a repel is active for 50 more steps"}
+    r = g.grind(move=2, cap=15)
+    assert (r["status"], r["reason"], r["find_encounter"], r["battles"]) == ("failed", "repel_blocks", "repel_blocks", 0)
+    assert r["hint"] == "a repel is active for 50 more steps" and "battle_turn" not in g.names()
+
+
+def test_a_future_sight_that_lands_this_turn_counts_as_a_loss():
+    from pipeline.exec.grind import danger_hint, one_shot
+    m = mon(1, hp=20, mx=40)
+    late = lambda **kw: {"theirs": [{"move": "Tackle", "maxPct": 20.0, "critMaxPct": 30.0}], "mine": [],  # noqa: E731
+                         "delayed_hit": {"move": "Future Sight", "turns": 1, **kw}}
+    assert not one_shot(late(maxPct=10.0, critMaxPct=15.0), m)                   # 12 + 6 of 20
+    both = late(maxPct=15.0, critMaxPct=20.0)                                     # 12 + 8
+    assert one_shot(both, m) and "Tackle can KO M1" in danger_hint(both, m, None)
+    assert "with the foe's Future Sight that lands this turn" in danger_hint(both, m, None)
+    alone = late(maxPct=50.0)
+    assert one_shot(alone, m) and "the foe's Future Sight that lands this turn alone can KO M1" in danger_hint(alone, m, None)
+    dark = late(damage="unknown", why="x")
+    assert one_shot(dark, m) and "cannot tell the damage of the foe's Future Sight" in danger_hint(dark, m, None)
+    assert not one_shot(late(damage="unknown", turns=2), m) and not one_shot(late(maxPct=90.0, turns=2), m)

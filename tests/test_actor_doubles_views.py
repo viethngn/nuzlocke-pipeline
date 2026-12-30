@@ -1,5 +1,8 @@
 """Task 6: get_state's battle block and battle_preview in a double battle (read-only; nothing pressed)."""
+from dataclasses import replace
 from types import SimpleNamespace as NS
+
+import pytest
 
 from pipeline.battle.actor import BattleActor
 from pipeline.nuzlocke.ledger import RunLedger
@@ -246,3 +249,70 @@ def test_both_seats_unread_take_party_moves_and_battle_turn_accepts_the_right_or
     r = a.battle_turn({"orders": [{"pos": "left", "move": 0, "target": "foe_right"},
                                   {"pos": "right", "move": 0, "target": "foe_left"}]})
     assert r.get("reason") != "illegal_action", r
+
+
+def _traps(ids=(), **symbols):
+    """The volatiles by battler after _ram_traps in a double battle where the lead knows Ingrain (or not)."""
+    from pipeline.rom.profile import Symbol
+    f, a = mk({"n": {"ctrls": {0: "act"}, "text": "What will\nGALE do?"}}, "n")
+    a.profile.symbols.pop("gStatuses3", None)
+    if symbols:
+        a.profile.symbols["gStatuses3"] = Symbol(0x100, 16, ["t"])
+        read = a.client.read
+        a.client.read = lambda ad, n: (symbols["words"][(ad - 0x100) // 4].to_bytes(4, "little") if 0x100 <= ad < 0x110
+                                       else read(ad, n))
+    tm = a.tables.move
+    a.tables.move = lambda i: replace(tm(i), effect_name="EFFECT_INGRAIN") if i in ids else tm(i)
+    return [(b.volatile.get("ingrain", "absent"), b.volatile.get("sky_dropped", "absent")) for b in a._field().battlers]
+
+
+def test_doubles_read_the_traps_of_every_seat():
+    """u32 gStatuses3[MAX_BATTLERS_COUNT] (exp193 include/battle.h:1084): ROOTED 1 << 10, SKY_DROPPED 1 << 31."""
+    assert _traps(words=[0, 1 << 10, 1 << 31, 1 << 2]) == [(False, False), (True, False), (False, True), (False, False)]
+    assert _traps() == [("absent", "absent")] * 4                        # nobody knows Ingrain: nothing to doubt
+    assert _traps(ids=(2,)) == [(None, "absent")] + [("absent", "absent")] * 3   # only the lead knows move 2
+
+
+def test_gstatuses3_does_not_overlap_gbattlecommunication():
+    from pipeline.rom.profile import load_profile
+    s = load_profile("seaglass-3.0-b9f4d332").symbols
+    a, b = s["gStatuses3"], s["gBattleCommunication"]
+    assert a.addr + a.size <= b.addr or b.addr + b.size <= a.addr
+
+
+# -- the game option that replaces some species' first ability --------------------------------
+ABIL = 0x02000700
+
+
+@pytest.mark.parametrize("double, partner", [(False, False), (True, False), (True, True)])
+@pytest.mark.parametrize("byte, lugia", [(0x02, "Marvel Scale"), (0xFD, "Pressure"), (None, "Pressure")])
+def test_the_benchs_ability_follows_the_game_option(byte, lugia, double, partner):
+    from pipeline.rom.profile import Symbol
+
+    class Birds(Tables):
+        def species(self, i): return replace(SPECIES[3], abilities=(46, 46, 0))
+        def ability(self, i): return NS(name="Pressure" if i else "")
+    bird = {**PARTY[2], "species": 249}
+    party = [*PARTY[:2], {**bird, "personality": 0xA4}, {**bird, "ability_slot": 1, "personality": 0xA6},
+             {**bird, "species": 3, "personality": 0xA8}]
+    if partner:                # three of ours, the ally's Pokemon is not in our party
+        party = [PARTY[0], *party[2:4]]
+    f = FakeBattle({"n": {"ctrls": {0: "act"}, "text": "What will\nGALE do?"}}, "n", trainer=True, double=double and not partner,
+                   partner=partner, party=party, player=mon("Gale", 0xA0), foe=mon("FoeA", 0xB0),
+                   ally=mon("Knot", 0xA2) if double else None, foe2=mon("FoeB", 0xB2) if double else None)
+    prof = make_profile(doubles=double)
+    if byte is not None:
+        prof.symbols["gSaveblock3.abilitySetting"] = Symbol(ABIL, 1, ["t"], mask=0x02)
+        prof.mechanics["ability_setting"] = {"by_species": {"249": "Marvel Scale"}}
+        mem = f._mem
+        f._mem = lambda: {**mem(), ABIL: bytes([byte])}
+    a = BattleActor(f, prof, Birds(), calc=FakeCalc(), reader=f.reader)
+    on = byte == 0x02
+    want = {(249, 0): "Marvel Scale" if on else None}
+    assert all(m.ability_name == want.get((m.species, m.ability_slot)) for m in a._party() if m)
+    assert sum(m is not None for m in a._party()) == len(party)
+    out = a.preview()
+    assert "error" not in out, out
+    got = {s["slot"]: s["facts"]["ability"] for s in out["switch_ins"]}
+    first = 1 if partner else 2
+    assert got[first] == lugia and {v for k, v in got.items() if k != first} == {"Pressure"}, got

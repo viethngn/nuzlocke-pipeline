@@ -384,6 +384,107 @@ def test_field_move_entry_past_the_table_keeps_the_submenu_recognised():
     assert e.value.reason == "menu_desync"
 
 
+FIELD_MOVE_IDS = [15, 148, 249, 70, 57, 19, 291, 127, 100, 91, 290, 208, 135, 230]
+FIELD_MOVE_NAMES = ["Cut", "Flash", "Rock Smash", "Strength", "Surf", "Fly", "Dive", "Waterfall", "Teleport", "Dig",
+                    "Secret Power", "Milk Drink", "Soft-Boiled", "Sweet Scent"]
+UNNAMED = "<field move>"
+
+
+def field_move_info(ids=FIELD_MOVE_IDS) -> bytes:
+    """gFieldMoveInfo entries (expansion 1.15.2, 12 bytes): two Thumb ROM pointers, the move id, a party message id."""
+    return b"".join(struct.pack("<IIHH", ROM_BASE + 0x201 + 4 * i, ROM_BASE + 0x301 + 4 * i, m, i)
+                    for i, m in enumerate(ids))
+
+
+def info_rom(*blobs, at=0x3000) -> RomImage:
+    """make_rom with each blob from ``at`` on, 0x200 apart."""
+    data = bytearray(make_rom().bytes_at(ROM_BASE, 0x4000))
+    for i, b in enumerate(blobs):
+        data[at + 0x200 * i:at + 0x200 * i + len(b)] = b
+    return RomImage.from_bytes(bytes(data))
+
+
+def fake_tables(monkeypatch, layout=True):
+    """RomTables with only the field moves (and Defog 432); ``layout`` False: an engine without field_move_info."""
+    from pipeline.rom import tables
+    names = {**dict(zip(FIELD_MOVE_IDS, FIELD_MOVE_NAMES)), 432: "Defog"}
+    ids = {n: i for i, n in names.items()}
+    L = {"field_move_info": {"size": 12, "is_unlocked_func": 4, "move": 8, "count": 14}} if layout else {}
+    t = NS(_L=L, move=lambda m: NS(name=names[m]), move_id=ids.get)
+    monkeypatch.setattr(tables, "RomTables", lambda rom, p: t)
+    return t
+
+
+def field_names(rom, n=16):
+    d = MenuDriver(None, make_profile(), rom)
+    return [d._field_move(k) for k in range(n)]
+
+
+def test_field_moves_are_named_by_index_from_gfieldmoveinfo(monkeypatch):
+    fake_tables(monkeypatch)
+    assert field_names(info_rom(field_move_info())) == FIELD_MOVE_NAMES + [UNNAMED] * 2      # past the table: unnamed
+    # a hack's own order is followed, and a move it appended is named too
+    ids = FIELD_MOVE_IDS[:1] + FIELD_MOVE_IDS[:0:-1] + [432]
+    assert field_names(info_rom(field_move_info(ids))) == ["Cut"] + FIELD_MOVE_NAMES[:0:-1] + ["Defog", UNNAMED]
+
+
+def test_the_first_field_move_id_is_the_submenu_tables_length(monkeypatch):
+    fake_tables(monkeypatch)
+    g = Game()
+    for key in ("Start", "Up", "Up", "Up", "A", "A"):
+        g.press([NS(keys=(key,))])
+    d = MenuDriver(g, make_profile(), info_rom(field_move_info()))
+    first = d.table_len(ROM_BASE + SUB_TBL)
+    assert first == len(SUB_TEXTS)
+    g.sub_ids = [0, first, first + 5, first + 13, first + 14, 6]
+    g.sync()
+    assert d.entries("party_submenu") == ["SUMMARY", "Cut", "Fly", "Sweet Scent", UNNAMED, "CANCEL"]
+
+
+LOOK_ALIKE = field_move_info([148])[:8] + struct.pack("<HH", 1, 0)
+
+
+@pytest.mark.parametrize("blobs", [
+    (LOOK_ALIKE + field_move_info(),),                                       # every index would be one off
+    (field_move_info(), field_move_info()),                                  # which one the game uses is unknown
+    (field_move_info(FIELD_MOVE_IDS[:-1]),),                                 # shorter than the layout's count
+    (field_move_info()[:36] + bytes(12) + field_move_info()[48:],),          # a hole splits the table
+    (field_move_info([148, 15] + FIELD_MOVE_IDS[2:]),),                      # Cut is not entry 0
+    (field_move_info() + LOOK_ALIKE[:8] + struct.pack("<HH", 0xFFFF, 0),),   # an entry after it with no such move
+    (),
+], ids=["look_alike_before", "two_tables", "short", "hole", "cut_not_first", "bad_move_after", "none"])
+def test_a_doubtful_gfieldmoveinfo_names_nothing(monkeypatch, blobs):
+    fake_tables(monkeypatch)
+    assert field_names(info_rom(*blobs)) == [UNNAMED] * 16
+
+
+def test_the_old_field_move_list_is_read_as_before(monkeypatch):
+    from pipeline.exec.menus import FIELD_MOVES
+    fake_tables(monkeypatch, layout=False)
+    assert field_names(info_rom(FIELD_MOVES)) == FIELD_MOVE_NAMES + [UNNAMED] * 2
+    assert field_names(info_rom(FIELD_MOVES, FIELD_MOVES)) == [UNNAMED] * 16         # twice: not taken
+    assert field_names(info_rom(FIELD_MOVES, at=0x3001)) == [UNNAMED] * 16           # not aligned: not that array
+    assert field_names(info_rom(field_move_info())) == [UNNAMED] * 16                # no layout for the new table
+    # the old list twice does not stop a 1.15.2 ROM's own table from being read
+    fake_tables(monkeypatch)
+    assert field_names(info_rom(FIELD_MOVES, FIELD_MOVES, field_move_info())) == FIELD_MOVE_NAMES + [UNNAMED] * 2
+
+
+def test_field_moves_named_on_the_real_1_15_rom():
+    from pathlib import Path
+
+    from pipeline.rom.profile import load_profile
+    path = Path(__file__).resolve().parents[1] / "roms/pokemon-hns-79ee6df0/rom/Pokémon Heart and Soul (v2.0.6).gba"
+    if not path.exists():
+        pytest.skip("H&S ROM not present")
+    p, rom = load_profile("pokemon-hns-79ee6df0"), RomImage(path)
+    d = MenuDriver(None, p, rom)
+    assert [d._field_move(k) for k in range(16)] == FIELD_MOVE_NAMES + [UNNAMED] * 2
+    # MENU_FIELD_MOVES as the game's own code has it: `subs r4, #34` beside its gFieldMoveInfo load
+    first = d.table_len(p.layouts["FieldMenus"]["party_submenu_items_table"])
+    assert first == 34 and rom.bytes_at(0x081A47D4, 2) == bytes((first, 0x3C))
+
+
 def test_party_submenu_read_through_the_heap_pointer_in_a_center():
     """tides-04 item 95, measured live in the Rustboro Pokémon Center: sPartyMenuInternal read 0x0201DA9C (not the
     field's 0x0201D820); pointer+15 held the six ids on screen while the fixed address 0x0201D82F held [2, 0, 0, 0, 0, 3]."""
@@ -649,6 +750,44 @@ def test_mark_start_menu_leaves_a_multichoice_prompt_as_dialogue():
     assert mark_start_menu(st, NS(menus=on_field_list(7)[1])).screen == "start_menu"     # the same read on the real menu
 
 
+@pytest.mark.parametrize("n", [7, 8])
+def test_a_script_list_as_long_as_the_start_menu_is_a_list_choose_works_on(n):
+    """The start menu's ids stay in RAM, so a list of its length reads as it: the window's height tells them apart
+    (2 tiles an entry for a script's list, 2 more for the start menu)."""
+    ids, p = [0, 1, 2, 7, 4, 5, 3][:n - 1] + [6], make_profile()
+    p.symbols["sStartMenuActions"] = sym(START_LIST, n)
+    g, d = on_field_list(n, p, ids)
+    height, at = GWIN - EW + 12 * 1 + 4, SMENU - EW + 2
+    g.ew[height] = 2 * n + 2
+    assert d.entries("start", n)[-1] == "OPTION" and d.screen() == "start_menu"
+    g.ew[height] = 2 * n
+    assert d.screen() == "dialogue"
+    keys, open_ = [], [True]
+
+    def press(seq):
+        keys.append(seq[0].keys[0])
+        g.ew[at] += {"Down": 1, "Up": -1}.get(keys[-1], 0)
+        open_[0] = keys[-1] != "A"
+    g.press = press
+    ex = Executor(g, p, make_rom(), reader=lambda c, _: GameState(
+        frame=1, mode="dialogue" if open_[0] else "overworld", map_group=0, map_num=1, x=2, y=3, prompt_open=open_[0],
+        cursor=g.ew[at]))
+    ex._menus_cache = d
+    read = ex._read
+
+    def with_choices(c, prof):
+        st = read(c, prof)
+        st.choices = n
+        return st
+    ex._read = with_choices
+    out = ex.advance_dialog()
+    assert out["reason"] == "choice_prompt" and keys == [], out         # not menu_open, and nothing pressed
+    view = ex._state().summary()
+    assert view["mode"] == "dialogue" and f"{n} options" in view["note"] and "cannot be read" in view["note"]
+    assert "press_buttons" not in str(out) + str(view) and "B" not in view["note"].split()
+    assert ex.choose(4)["status"] == "done" and keys == ["Down"] * 4 + ["A"]
+
+
 @pytest.mark.parametrize("n", [5, 6])
 def test_bag_pos_reads_the_scroll_after_the_engines_pocket_count(n):
     """struct BagPosition: cursorPosition[n] at +8, then scrollPosition[n]; its size gives n."""
@@ -658,3 +797,74 @@ def test_bag_pos_reads_the_scroll_after_the_engines_pocket_count(n):
     struct.pack_into(f"<{2 * n}H", g.ew, BAGPOS - EW + 8, *range(1, n + 1), *range(100, 100 * n + 1, 100))
     d = MenuDriver(g, prof, make_rom())
     assert [d.bag_pos(k) for k in range(n)] == [(n - 1, 101 * (k + 1), n) for k in range(n)]
+
+
+# -- give_item to a holder: the question is on a second page, after a key ---------------------------------------------
+class PagedGame(Game):
+    """"X is already holding one Potion." waits for a key; the YES/NO comes with the next page, `slow` frames later. YES
+    puts the held item in the bag and takes the new one. `stuck`: no key turns the page; `other`: another question."""
+    page, slow, stuck, other = None, 0, False, None
+
+    def __init__(self, held=1, **kw):
+        super().__init__(held=(held, 0), bag={0: [2], 1: [3]})
+        self.__dict__.update(kw)
+
+    def advance(self, n):
+        if self.page and self.page[0] == "print":
+            left = self.page[1] - n
+            self.page = ("print", left) if left > 0 else None
+            if left <= 0:
+                self.pending = self.new
+            self.sync()
+        return 0
+
+    def press(self, seq):
+        k = seq[0].keys[0]
+        if self.page:
+            self.log.append((k, self.page[0]))
+            if self.page[0] == "key" and not self.stuck and k in ("A", "B"):
+                self.page, self.msg = ("print", self.slow), self.other or self.msg
+        elif self.pending is not None:
+            self.log.append((k, "question"))
+            if k == "A" and self.yn == 0 and not self.other:
+                old, self.party[self.pcur]["held"] = self.party[self.pcur]["held"], self.new
+                self.bag[0][self.bag[0].index(self.new)] = old
+            elif k == "A":
+                self.bad.append("another question answered")
+            self.pending, self.msg = None, ""
+        else:
+            super().press(seq)
+            if self.pending is not None:
+                self.new, self.pending, self.page, self.screen, self.gives = self.pending, None, ("key", 0), "party", False
+        self.sync()
+        return 0
+
+
+@pytest.mark.parametrize("held, pressed", [(1, ["bag", "key", "question"]), (0, ["bag"])])
+def test_give_item_presses_one_a_per_page(held, pressed):
+    g = PagedGame(held)
+    r = make_exec(g).give_item(1, "Antidote")
+    assert r["status"] == "done" and r["item_event"].get("replaced") == ("Potion" if held else None), r
+    assert (g.party[0]["held"], g.party[1]["held"], g.screen, g.bad) == (2, 0, "over", [])
+    assert not held or g.bag[0] == [1]
+    a = a_presses(g)
+    assert a[a.index("bag"):] == pressed
+
+
+@pytest.mark.parametrize("kw, reason", [
+    ({"slow": 400}, None), ({"yn": 1}, "unexpected_prompt"), ({"yn": 1, "slow": 400}, "unexpected_prompt"),
+    ({"other": "Would you like to use the Antidote now?"}, "unexpected_prompt"), ({"stuck": True}, "menu_desync")])
+def test_give_item_to_a_holder_answers_only_the_swap_question(kw, reason):
+    g = PagedGame(**kw)
+    r = make_exec(g).give_item(1, "Antidote")
+    assert g.bad == [] and a_presses(g).count("question") == (0 if reason else 1)
+    assert (g.party[0]["held"], g.bag[0]) == ((1, [2]) if reason else (2, [1]))
+    if reason:
+        assert (r["status"], r["reason"]) == ("interrupted", reason) and "potion" in r["hint"].lower()
+    else:
+        assert r["status"] == "done" and g.screen == "over"
+
+
+def test_give_item_already_held_presses_nothing():
+    g = PagedGame(held=2)
+    assert make_exec(g).give_item(1, "Antidote")["reason"] == "already_holding" and g.log == []

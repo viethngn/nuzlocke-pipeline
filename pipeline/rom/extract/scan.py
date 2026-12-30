@@ -10,9 +10,10 @@ import re
 import struct
 from collections import Counter
 
+from pipeline.battle.state import BOOST_KEYS
 from pipeline.rom.extract.items import is_tm, tm_moves
 from pipeline.rom.extract.script import (
-    Cmd, FLOW_STOP, cmds_for, createmon_extra_len, tb_trainers, untag, decode_at, find_std_scripts, load_cmds, walk,  # noqa: F401
+    Cmd, FLOW_STOP, ROM_SIZE_TAG, cmds_for, tb_trainers, untag, decode_at, find_std_scripts, load_cmds, walk,  # noqa: F401
 )
 from pipeline.rom.tables import _addr
 from pipeline.world.rom_image import ROM_BASE, RomError, RomImage
@@ -29,7 +30,7 @@ BG_X, BG_Y, BG_KIND, BG_UNION = 0, 2, 5, 8
 BG_SCRIPT_KINDS = {0, 1, 2, 3, 4}
 BG_HIDDEN_ITEM = 7
 BG_SECRET_BASE = 8
-FLAG_HIDDEN_ITEMS_START = 0x1F4                 # PRIOR: 1.9.3 include/constants/flags.h, not anchored in the ROM
+FLAG_HIDDEN_ITEMS_START = 0x1F4                 # PRIOR: 1.9.3 include/constants/flags.h; a hack may move it (hidden_flags_start)
 BADGE01_AFTER_SYSTEM = 0x7                      # FLAG_BADGE01_GET = SYSTEM_FLAGS + 0x7 (1.9.3 flags.h): only without badge_flags
 EGG_HATCH_LEVEL = 5                              # pret include/constants/daycare.h:17: an Egg hatches at level 5
 STARTER_LEVEL = 5                               # PRIOR: CB2_GiveStarter's ScriptGiveMon(species, 5, ...); live: Mudkip Lv5
@@ -47,6 +48,7 @@ SUSPECT_LOOKAHEAD = 4                          # commands after a native that mu
 CODE_DISPATCH_MIN_BRANCHES = 8                   # compare-on-result branches of a code-entry dispatcher
 FLAG_LOOKAHEAD = 12                              # commands after a giveitem searched for setflag
 MART_MAX = 128
+MART_LEVELS = 9                                  # a badge-scaled mart's stock lists: 0..8 badges held
 CREATEMON_RE = re.compile(rb"\x23(....)\x00\x06", re.S)
 
 
@@ -66,6 +68,90 @@ def flag_bases(profile) -> dict:
     return (getattr(profile, "mechanics", None) or {}).get("flag_bases") \
         or ({k: lm[k] for k in ("trainer_flags_start", "system_flags")} if "system_flags" in lm else None) \
         or load_reference("BPEE_vanilla").mechanics["flag_bases"]
+
+
+def _flag_get(rom, tables, badges: list[int]) -> int | None:
+    """FlagGet: what the field moves' unlock checks call with a badge flag; None when they do not agree on one."""
+    from pipeline.rom.extract.items import _r0_calls
+    from pipeline.rom.field_moves import field_move_table
+    gets = {t for fn, _ in field_move_table(rom, tables)[1] for r0, t in _r0_calls(rom, fn) if r0 in badges}
+    return gets.pop() if len(gets) == 1 else None
+
+
+def hidden_flags_start(rom, get: int) -> tuple[int, list[int]] | None:
+    """(FLAG_HIDDEN_ITEMS_START, code addresses) of a 1.15 ROM: what its code adds to a hidden item's id (the 13-bit field
+    at bit 11 of the bg event's word: lsls #8, lsrs #19) before it calls FlagGet ``get``. None when no code does, or the
+    places disagree."""
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    half = lambda o: struct.unpack_from("<H", data, o)[0]       # noqa: E731
+    found: dict[int, list[int]] = {}
+    for m in re.finditer(rb"[\xC0-\xFF]\x0C", data):             # lsrs rD, rS, #19
+        o = m.start()
+        if o % 2 or o < 8 or o + 44 > len(data) \
+                or not any(half(o - 2 * k) & 0xFFC7 == 0x0200 | half(o) >> 3 & 7 for k in range(1, 5)):
+            continue
+        # register -> (1 when it holds the id, constant added to it)
+        regs: dict[int, tuple[int, int]] = {half(o) & 7: (1, 0)}
+        for p in range(o + 2, o + 40, 2):
+            h = half(p)
+            rd, rs, imm, r8 = h & 7, h >> 3 & 7, h >> 6 & 31, h >> 8 & 7
+            if h >> 11 == 0b11110:                              # bl
+                off = (h & 0x7FF) << 12 | (half(p + 2) & 0x7FF) << 1
+                if ROM_BASE + p + 4 + off - (0x800000 if off & 0x400000 else 0) == get and regs.get(0, (0,))[0] == 1:
+                    found.setdefault(regs[0][1], []).append(ROM_BASE + o)
+                break
+            if h >> 11 == 4:                                    # movs rD, #imm
+                regs[r8] = (0, h & 0xFF)
+            elif h >> 11 == 6:                                  # adds rD, #imm
+                if r8 in regs:
+                    regs[r8] = (regs[r8][0], regs[r8][1] + (h & 0xFF))
+            elif h >> 11 == 9:                                  # ldr rD, [pc, #]
+                at = (p + 4 & ~3) + 4 * (h & 0xFF)
+                regs[r8] = (0, struct.unpack_from("<I", data, at)[0]) if at + 4 <= len(data) else (0, 0)
+            elif h >> 11 in (0, 1):                             # lsls / lsrs: a constant's shift, or the u16 cast's
+                was = regs.pop(rs, None) if rd == rs else regs.get(rs)
+                regs.pop(rd, None)
+                if was and (was[0] == 0 and h >> 11 == 0):
+                    regs[rd] = (0, was[1] << imm)
+                elif was and imm == 16:
+                    regs[rd] = was
+            elif h >> 9 == 0b0001100 or h >> 8 == 0x44:         # adds rD, rS, rN / add rD, rS (high registers)
+                lo = h >> 9 == 0b0001100
+                rd, one, two = (rd, rs, imm & 7) if lo else (rd | h >> 4 & 8, rd | h >> 4 & 8, h >> 3 & 15)
+                x, y = regs.get(one), regs.get(two)
+                regs.pop(rd, None)
+                if x and y and x[0] + y[0] == 1:
+                    regs[rd] = (1, x[1] + y[1])
+            elif h >> 8 == 0x46:                                # mov rD, rS (high registers)
+                was = regs.get(h >> 3 & 15)
+                regs.pop(rd | h >> 4 & 8, None)
+                if was:
+                    regs[rd | h >> 4 & 8] = was
+            elif h >> 13 == 3 and h >> 11 & 1 or h >> 11 == 17:  # ldr / ldrb / ldrh rD, [..]
+                regs.pop(rd, None)
+    return next(iter(found.items())) if len(found) == 1 else None
+
+
+def prove_trainer_flags(rom, tables, base: int, badges: list[int]) -> str | None:
+    """Evidence that this ROM's code adds `base` to a trainer id before FlagGet (battle_setup.c HasTrainerBeenFought:
+    movs rK, #m; lsls rK, rK, #n; mov ip, rK; add r0, ip; the u16 cast; bl FlagGet), or None."""
+    get, sites = _flag_get(rom, tables, badges), []
+    if get is None:
+        return None
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    for m in re.finditer(rb"\x60\x44\x00\x04\x00\x0c", data):       # add r0, ip; lsls r0, #16; lsrs r0, #16
+        o = m.start()
+        if o % 2 or o < 6 or o + 10 > len(data):
+            continue
+        mov, shift, ip, hi, lo = struct.unpack_from("<HHH6xHH", data, o - 6)
+        k = mov >> 8 & 7
+        off = (hi & 0x7FF) << 12 | (lo & 0x7FF) << 1
+        if (mov >> 11 == 4 and shift & 0xF83F == k << 3 | k and ip == 0x4684 | k << 3
+                and (mov & 0xFF) << (shift >> 6 & 31) == base and hi >> 11 == 0b11110 and lo >> 11 == 0b11111
+                and ROM_BASE + o + 10 + off - (0x800000 if off & 0x400000 else 0) == get):
+            sites.append(ROM_BASE + o - 6)
+    return (f"trainer_flags_start {base:#x}: the ROM's code adds it to a trainer id before FlagGet ({get:#010x}) at "
+            + ", ".join(f"{a:#010x}" for a in sites)) if sites else None
 
 
 def badge_flags(profile) -> list[int]:
@@ -93,6 +179,57 @@ def find_createmon_native(rom: RomImage) -> dict | None:
     return {"addr": addr, "count": n,
             "evidence": [f"callnative {addr:#010x} followed by inline side=0 slot=6 in {n} places "
                          f"(next most common: {rest[0][1] if rest else 0})"]}
+
+
+SPEAKER_CALL_RE = re.compile(rb"\x23(....)...[\x08\x09]\xdf...[\x08\x09]\x66", re.S)
+
+
+def find_speakername_native(rom: RomImage) -> dict | None:
+    """1.15.2 ScrCmd_setspeakername, by a scripted phone call: `callnative X; .4byte name; pokenavcall text;
+    waitmessage`. X's operand read as commands gives battles and jumps the script does not have."""
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    cnt = Counter(p for m in SPEAKER_CALL_RE.finditer(data)
+                  if (p := untag(struct.unpack("<I", m.group(1))[0])) & 1 and rom.contains(p - 1))
+    if len(cnt) != 1 or (n := cnt.total()) < 2:
+        return None
+    addr = next(iter(cnt))
+    return {"addr": addr, "count": n,
+            "evidence": [f"callnative {addr:#010x}, a pointer, then pokenavcall and waitmessage in {n} places"]}
+
+
+STAT_BOOST_RE = re.compile(rb"\x23(...[\x08-\x0b])[\x00-\x03]\x00(?!\x00{14})(?:[\x00-\x06]\x00){7}", re.S)
+# any call of it: a battler or stage may also be a variable (VarGet) or negative
+ANY_BOOST_RE = re.compile(rb"\x23(...[\x08-\x0b])(?:[\x00-\x03]\x00|.[\x40-\xff])(?!\x00{14})(?:[\x00-\x06]\x00|.[\x40-\xff]){7}",
+                          re.S)
+# species, level, item and four moves of a wild Pokemon, then the same of a second one: none
+WILD_MOVES_RE = re.compile(rb"\x23(...[\x08-\x0b])(?!\x00\x00)..[\x01-\x64].[\x00-\x03](?!\x00\x00)(?:.[\x00-\x03]){4}\x00{13}", re.S)
+MIN_INLINE_CALLS = 5
+
+
+def _inline_native(rom: RomImage, shape: re.Pattern, what: str, every: re.Pattern | None = None) -> dict | None:
+    """The one native with MIN_INLINE_CALLS `callnative`s followed by data of this shape and every one by `every`'s
+    (default the same); None when none or several are."""
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    count = lambda rx: Counter(p for m in rx.finditer(data)                   # noqa: E731
+                               if (p := untag(struct.unpack("<I", m[1])[0])) & 1 and rom.contains(p - 1))
+    cnt = count(shape)
+    loose = count(every) if every else cnt
+    found = [(a, loose[a]) for a, n in cnt.items() if n >= MIN_INLINE_CALLS and loose[a] == sum(
+        data.count(b"\x23" + struct.pack("<I", w)) for w in (a, a + ROM_SIZE_TAG))]
+    if len(found) != 1:
+        return None
+    addr, n = found[0]
+    return {"addr": addr, "count": n, "evidence": [f"callnative {addr:#010x} followed by {what} in all {n} places"]}
+
+
+def find_stat_boost_native(rom: RomImage) -> dict | None:
+    """ScrCmd_settotemboost (asm/macros/event.inc)."""
+    return _inline_native(rom, STAT_BOOST_RE, "a battler 0-3 and seven stat stages 0-6", ANY_BOOST_RE)
+
+
+def find_wild_moves_native(rom: RomImage) -> dict | None:
+    """A hack's own setwildbattle that names the wild Pokemon's moves too: its operand read as commands is not script."""
+    return _inline_native(rom, WILD_MOVES_RE, "a species, level, item and four moves, and an empty second Pokemon")
 
 
 OBJ_ITEM_NATIVE_RE = re.compile(rb"\x23(....)\x1a\x00\x80\x0d\x80\x1a\x01\x80\x09\x80\x09\x01", re.S)
@@ -196,6 +333,47 @@ def _all(data: bytes, pat: bytes):
         i = data.find(pat, i + 1)
 
 
+def find_badge_marts(rom: RomImage, priced: set[int]) -> list[tuple[int, list[list[int]]]]:
+    """[(table, its stock lists)] for `pokemart` with a NULL list, which some hacks fill in code by the number of badges:
+    MART_LEVELS pointers in a row to 0-terminated lists of distinct `priced` items, each holding all of the list before
+    it, the last more than the first. A longer row is a table with other pointers beside it: the table starts at the one
+    address in the row that the ROM points to; when that does not settle it nothing at all is claimed ([]), as the game
+    may use that table."""
+    data = rom.bytes_at(ROM_BASE, len(rom))
+    words = struct.unpack(f"<{len(data) // 4}I", data[:len(data) // 4 * 4])
+    end = ROM_BASE + len(data) - 2 * MART_MAX
+
+    def stock(p: int) -> list[int] | None:
+        if p % 2 or not ROM_BASE <= p < end:
+            return None
+        ids: list[int] = []
+        for (v,) in struct.iter_unpack("<H", data[p - ROM_BASE:p - ROM_BASE + 2 * MART_MAX]):
+            if v == 0:
+                return ids if len(ids) > 1 else None
+            if v not in priced or v in ids:
+                return None
+            ids.append(v)
+        return None
+
+    out, run = [], []
+    for i, w in enumerate((*words, 0)):
+        ids = stock(w)
+        if ids is not None and run and set(run[-1]) <= set(ids):
+            run.append(ids)
+            continue
+        if len(run) >= MART_LEVELS and len(run[-1]) > len(run[0]):
+            at = ROM_BASE + 4 * (i - len(run))
+            starts = range(len(run) - MART_LEVELS + 1)
+            if len(starts) > 1:
+                starts = [k for k in starts if at + 4 * k in words]
+            if len(starts) != 1:
+                return []
+            k = starts[0]
+            out.append((at + 4 * k, run[k:k + MART_LEVELS]))
+        run = [] if ids is None else [ids]
+    return out
+
+
 def find_std(rom: RomImage, profile=None) -> dict | None:
     """profile None (the expansion finder call has none) keeps find_std_scripts' expansion table."""
     from pipeline.rom.extract.script import STD_1_15
@@ -219,20 +397,31 @@ class Scanner:
         self.std = _addr(std["addr"]) if std else None
         cm = rt.get("createmon_native")
         cm_addr = _addr(cm["addr"]) if cm else None
-        self.native_extra = {cm_addr: createmon_extra_len} if cm_addr else {}
         self.createmon = cm_addr
         on = rt.get("object_item_native")
         self.obj_item_native = _addr(on["addr"]) if on else None
         self.item_bound = on.get("item_bound") if on else None
+        sb = rt.get("stat_boost_native")
+        self.stat_boost = _addr(sb["addr"]) if sb else None
+        self.boost_calls: set[int] = set()          # its calls the map scan reached
+        wm = rt.get("wild_moves_native")
+        self.wild_moves = _addr(wm["addr"]) if wm else None
+        self.start_boosts: dict[int, list] = {}     # trainer -> the start_boosts of each battle command reached
+        self._boosts: dict = {"else": []}           # _start_boosts of the script being scanned
         ss = rt.get("static_mon_special")
         self.static_special = _addr(ss["addr"]) if ss else None
         self.starter = find_starter_mon(self.rom)
         self.vanilla = getattr(ctx.profile, "layout", None) == "vanilla"
         self.static_addrs: set[int] = set()         # setwildbattle commands the map scan reached
         self.badge_of = {f: i + 1 for i, f in enumerate(badge_flags(ctx.profile))}
+        self._badge_marts: list | None = None       # find_badge_marts, looked for at the first NULL pokemart
         self.pokemon_get = flag_bases(ctx.profile)["system_flags"]   # FLAG_SYS_POKEMON_GET: set before ChooseStarter
         self.trainers = {t["id"]: t for t in ctx.data.get("trainers", [])}
         self.tm = tm_moves(ctx.rom, ctx.tables) if "items" in rt else {}
+        self.hidden_start, self.hidden_code = FLAG_HIDDEN_ITEMS_START, []
+        from pipeline.rom.tables import from_layout
+        if from_layout(ctx.profile) and (get := _flag_get(self.rom, ctx.tables, list(self.badge_of))) is not None:
+            self.hidden_start, self.hidden_code = hidden_flags_start(self.rom, get) or (self.hidden_start, [])
         self.events: list[dict] = []
         self.trainer_maps: dict[int, list[str]] = {}
         self.unknown_ops: dict[int, list] = {}      # op -> [addrs set, example (map, addr)]
@@ -282,6 +471,8 @@ class Scanner:
                 ev[k] = origin[k]
         ev["source"] = origin["source"]
         ev["script"] = f"0x{origin['script']:08X}"
+        if kind == "static_mon" and (boosts := self._boosts.get(key[0], self._boosts["else"])) != []:
+            ev["start_boosts"] = boosts
         ev.update(fields)
         self.events.append(ev)
 
@@ -290,12 +481,13 @@ class Scanner:
 
     # -- scripts ------------------------------------------------------------------------
     def _walk(self, m, entry: int):
-        res = walk(self.rom, entry, self.cmds, self.std, self.native_extra or None)
+        res = walk(self.rom, entry, self.cmds, self.std)
         mapid = f"{m.group}.{m.num}"
         for addr, op in res.unknown:
             self.unknown_ops.setdefault(op, [set(), (mapid, addr)])[0].add(addr)
         for c in res.natives:
-            if c.name in ("callnative", "gotonative") and c.args[0] not in (self.createmon, self.obj_item_native):
+            if c.name in ("callnative", "gotonative") \
+                    and c.args[0] not in (self.createmon, self.obj_item_native, self.stat_boost, self.wild_moves):
                 self.native_calls.setdefault(c.args[0], [set(), (mapid, c.addr)])[0].add(c.addr)
         return res
 
@@ -307,7 +499,7 @@ class Scanner:
         blocked: set[int] = set()
         for c in res.natives:
             if c.name not in ("callnative", "gotonative") \
-                    or c.args[0] in (self.createmon, self.obj_item_native):
+                    or c.args[0] in (self.createmon, self.obj_item_native, self.stat_boost, self.wild_moves):
                 continue
             pc, bad = c.addr + c.length, False
             for _ in range(SUSPECT_LOOKAHEAD):
@@ -330,6 +522,47 @@ class Scanner:
                     break
                 pc += d.length
         return blocked
+
+    def _battle_start(self, by_addr: dict[int, Cmd], cmd: Cmd) -> tuple[int | None, bool]:
+        """(the battle the straight line after `cmd` starts: its trainerbattle or dowildbattle, else the first waitstate
+        (a special started it); None when the line ends first, calls a subroutine or another path joins it on the way;
+        whether the script may branch off on the way)."""
+        pc, wait, forks = cmd.addr + cmd.length, None, False
+        while (c := by_addr.get(pc)) is not None and pc not in self._jumpers and pc not in self._call_targets:
+            if c.name in ("trainerbattle", "dowildbattle"):
+                return pc, forks
+            if c.name in FLOW_STOP or c.name in ("goto", "gotostd", "call", "call_if"):
+                break
+            forks = forks or c.name == "goto_if" and wait is None
+            wait = wait or (pc if c.name == "waitstate" else None)
+            pc += c.length
+        return wait, forks
+
+    def _start_boosts(self, mapid: str, res, by_addr: dict[int, Cmd]) -> dict:
+        """{address of the command that starts a battle: the stat stages the script queued for it, [{battler (1 the first
+        foe, 3 the second), boosts: {stat: stages}}], or None (a stage read from a variable)}; "else": every other battle
+        of the script, [] or None when a boost could not be tied to its battle or may reach another one by a branch."""
+        out: dict = {"else": []}
+        for c in res.natives:
+            if c.name != "callnative" or c.args[0] != self.stat_boost:
+                continue
+            self.boost_calls.add(c.addr)
+            who, *stages = struct.unpack("<8H", self.rom.bytes_at(c.addr + 5, 16))
+            at, forks = self._battle_start(by_addr, c)
+            if at is None or forks:
+                out["else"] = None
+            if at is None:
+                self._unres(mapid, c.addr, "starting stat boost: no battle found for it")
+            elif max(who, *stages) >= 0x4000 or out.get(at, []) is None:
+                out[at] = None
+            else:
+                out.setdefault(at, []).append({"battler": who, "boosts": {k: v for k, v in zip(BOOST_KEYS, stages) if v}})
+        if len(out) > 1:        # a scripted wild battle: from the command that sets its Pokemon up, too
+            for c in res.cmds:
+                if c.name in ("setwildbattle", "special", "callnative"):
+                    at, _ = self._battle_start(by_addr, c)
+                    out[c.addr] = None if at is None else out.get(at, out["else"])
+        return out
 
     def _after_flag(self, by_addr: dict[int, Cmd], cmd: Cmd) -> int | None:
         """First setflag on the straight-line path after `cmd` (through conditional branches)."""
@@ -430,6 +663,7 @@ class Scanner:
         for c in res.cmds:
             if c.name in ("goto", "goto_if"):
                 self._jumpers.setdefault(c.args[-1], []).append(c)
+        self._boosts = self._start_boosts(mapid, res, by_addr)
         self._in_dispatcher = self._is_code_dispatcher(res)
         forb = {"forbidden": "cheat_code"} if self._in_dispatcher else {}
         for c in res.cmds:
@@ -445,6 +679,7 @@ class Scanner:
                     lst = self.trainer_maps.setdefault(tid, [])
                     if mapid not in lst:
                         lst.append(mapid)
+                    self.start_boosts.setdefault(tid, []).append(self._boosts.get(c.addr, self._boosts["else"]))
                     self._emit(m, origin, "trainer_battle", (c.addr, tid), trainer=tid,
                                trainer_name=t.get("name"))
             elif n == "callstd" and c.args[0] in (STD_OBTAIN_ITEM, STD_FIND_ITEM):
@@ -482,6 +717,8 @@ class Scanner:
                                 f["flag"] = fl
                             self._emit(m, origin, "gift_item", (c.addr, item, qty),
                                        **self._item(item, qty), **choice, **f, **forb)
+            elif n == "pokemart" and c.args[0] == 0:
+                self._null_mart(m, origin, entry, c)
             elif n == "pokemart":
                 items = self._mart(m, c.args[0])
                 if items is not None:
@@ -489,6 +726,8 @@ class Scanner:
                                **self._shop_when(entry, c))
             elif n == "callnative" and c.args[0] == self.createmon:
                 self._createmon(m, origin, prev, c, mapid, forb)
+            elif n == "callnative" and c.args[0] == self.wild_moves:
+                self._wild_moves(m, origin, prev, c, mapid)
             elif n == "givemon":       # pret pokeemerald's own command (species, level, item); expansion uses createmon
                 self._givemon(m, origin, prev, c, mapid, forb)
             elif n == "giveegg" and self.vanilla:     # pret ScrCmd_giveegg (src/scrcmd.c): species, VarGet'd
@@ -526,6 +765,23 @@ class Scanner:
         mine = [(w, trail) for w, trail, _ in paths if any(t.addr == c.addr for t in trail)]
         when = None if over or not mine else _var_when(mine)
         return {"when": when} if when and all(when) else {}
+
+    def _null_mart(self, m, origin: dict, entry: int, c: Cmd) -> None:
+        """`pokemart NULL`: one shop event per number of badges held (`badges`, whichever they are; the last: that many or
+        more), with the items every table found sells then (a game setting may pick the table: not read). `when` is the
+        script's own checks only. No table: one event with no items, so the clerk's shop is known to be open there and its
+        stock is not claimed."""
+        if self._badge_marts is None:
+            count = self.ctx.profile.rom_tables["items"]["count"]
+            self._badge_marts = find_badge_marts(self.rom, {i for i in range(1, count) if self.ctx.tables.item(i).price})
+        when = self._shop_when(entry, c)
+        if not self._badge_marts:
+            self._bad(m, "pokemart NULL (stock chosen in code, no badge-count table found): list", 0)
+            self._emit(m, origin, "shop", (c.addr,), items=[], **when)
+            return
+        for n, first in enumerate(self._badge_marts[0][1]):
+            ids = [i for i in first if all(i in lists[n] for _, lists in self._badge_marts)]
+            self._emit(m, origin, "shop", (c.addr, n), items=[self._item(i) for i in ids], badges=n, **when)
 
     def _mart(self, m, ptr: int) -> list[int] | None:
         if not self.rom.contains(ptr, 2):
@@ -589,6 +845,18 @@ class Scanner:
             for lv in lvs:
                 self._emit(m, origin, "gift_mon", (c.addr, sp, lv), species=sp, species_name=self._name("species", sp),
                            level=lv, **f, **choice, **forb)
+
+    def _wild_moves(self, m, origin, prev, c: Cmd, mapid: str) -> None:
+        raw_sp, lv, raw_it = struct.unpack("<HBH", self.rom.bytes_at(c.addr + 5, 5))
+        sps, its = self._resolve(prev, c.addr, raw_sp), self._resolve(prev, c.addr, raw_it)
+        if sps is None or its is None or len(sps) * len(its) > MAX_CHOICES:
+            self._unres(mapid, c.addr, f"wild battle with moves: species/item unresolved: {self._why}")
+            return
+        for sp in sps:
+            for it in its:
+                f = {"item": it, "item_name": self._name("item", it)} if it else {}
+                self._emit(m, origin, "static_mon", (c.addr, sp, it), species=sp, species_name=self._name("species", sp),
+                           level=lv, **f, **({"choice": True} if len(sps) * len(its) > 1 else {}), **self._hide(origin))
 
     def _special_mon(self, m, origin, prev, c: Cmd, mapid: str) -> None:
         """`setvar 0x8004 species; setvar 0x8005 level; setvar 0x8006 item; special <static>`:
@@ -674,10 +942,14 @@ class Scanner:
                     if sc:
                         self._entry(m, self._origin(i, "bg", sc, x=x, y=y), sc)
                 elif kind == BG_HIDDEN_ITEM:
-                    item, hid = r.u16(a + BG_UNION), r.u16(a + BG_UNION + 2)
+                    v = r.u32(a + BG_UNION)
+                    item, hid = v & 0xFFFF, v >> 16
+                    if v >> 24:     # 1.15 packs item:11, id:13, quantity:7 (never 0), underfoot:1; before it ids stay under 256
+                        item, hid = v & 0x7FF, v >> 11 & 0x1FFF
                     org = self._origin(i, "bg", 0, x=x, y=y)
                     self._emit(m, org, "hidden_item", (i,), hidden_item_id=hid,
-                               flag=FLAG_HIDDEN_ITEMS_START + hid, flag_basis="prior", **self._item(item))
+                               flag=self.hidden_start + hid, flag_basis="rom" if self.hidden_code else "prior",
+                               **self._item(item))
                 elif kind != BG_SECRET_BASE:
                     self._unres(f"{m.group}.{m.num}", a, f"bg event kind {kind}")
 
@@ -718,11 +990,32 @@ def scan(ctx) -> list[dict]:
             sc.scan_map(m)
         except Exception as e:
             sc.errors.append((f"{m.group}.{m.num}", f"{type(e).__name__}: {e}"))
+    _obstacle_items(ctx, sc.events)
     for t in ctx.data.get("trainers", []):
         t["maps"] = sc.trainer_maps.get(t["id"], [])
+        if sc.stat_boost is not None:       # null: its scripts disagree or were not all read; no key: not extracted
+            # a battle no map script starts has none when every call in the ROM was reached
+            every = len(sc.boost_calls) == ctx.profile.rom_tables["stat_boost_native"]["count"]
+            seen = sc.start_boosts.get(t["id"]) or [[] if every else None]
+            t["start_boosts"] = seen[0] if all(b == seen[0] for b in seen) else None
     ctx.data["script_events"] = sc.events
     ctx.data["_scan"] = sc
     return sc.events
+
+
+def _obstacle_items(ctx, events: list[dict]) -> None:
+    """What a field-move obstacle's script (a rock for Rock Smash) hands out is no gift of an NPC: `obstacle_item`, with
+    the `obstacle`; `choice` when it is one of several."""
+    from pipeline.world.graph import obstacle_script_map
+
+    gifts = [e for e in events if e["type"] == "gift_item" and e["source"] == "object"]
+    if not gifts or not {"items", "moves"} <= set(ctx.profile.rom_tables):
+        return
+    found, _ = obstacle_script_map(ctx.rom, ctx.profile, Counter({int(e["script"], 16): 2 for e in gifts}))
+    several = {s for s in found if len({e["item"] for e in gifts if int(e["script"], 16) == s}) > 1}
+    for e in gifts:
+        if (s := int(e["script"], 16)) in found:
+            e.update(type="obstacle_item", obstacle=found[s], **({"choice": True} if s in several else {}))
 
 
 def static_missing(rom: RomImage, cmds: dict, reached: set[int], n_species: int) -> list[tuple[int, int, int]]:
@@ -765,7 +1058,16 @@ def step_scripts(ctx) -> None:
                                  "evidence": ["objects, coord/bg events and map-script tables walked "
                                               "with the event-script decoder"]})
     r = ctx.report
-    if counts.get("hidden_item"):
+    if sc._badge_marts:
+        some = {i for _, lists in sc._badge_marts for ids in lists for i in ids} - {
+            i for n in range(MART_LEVELS) for i in set.intersection(*(set(lists[n]) for _, lists in sc._badge_marts))}
+        r.note("pokemart NULL: stock by badge count, " + ", ".join(f"{a:#010x}" for a, _ in sc._badge_marts)
+               + (" (which one the game uses is not read; not listed, as not every table sells them: "
+                  + ", ".join(str(sc._name("item", i)) for i in sorted(some)) + ")" if some else ""))
+    if sc.hidden_code:
+        r.note(f"hidden_item flags: the ROM's code adds {sc.hidden_start:#x} to the bg event's id before FlagGet at "
+               + ", ".join(f"{a:#010x}" for a in sc.hidden_code))
+    elif counts.get("hidden_item"):
         r.note(f"hidden_item flags are FLAG_HIDDEN_ITEMS_START ({FLAG_HIDDEN_ITEMS_START:#x}, a 1.9.3 prior, not anchored "
                "in this ROM) + the bg event's id: marked flag_basis \"prior\"")
     st = sc.starter
@@ -774,6 +1076,15 @@ def step_scripts(ctx) -> None:
             f"choices emitted where a script sets FLAG_SYS_POKEMON_GET ({sc.pokemon_get:#x}); "
             + st["evidence"][0] if st else "no starter species table: starter choice not listed")
     fb = flag_bases(ctx.profile)
+    mech = getattr(ctx.profile, "mechanics", None) or {}
+    if "flag_bases" not in mech and "system_flags" in _layout_mechanics(ctx.profile):
+        # read_state takes the trainer flags from the profile only: the engine data's base goes there once proven
+        if proof := prove_trainer_flags(ctx.rom, ctx.tables, fb["trainer_flags_start"], badge_flags(ctx.profile)):
+            mech["flag_bases"] = {**fb, "evidence": [proof, f"system_flags {fb['system_flags']:#x}: the engine data's "
+                                                     "FLAG_SYS_POKEMON_GET (with the ROM's engine patch)"]}
+        else:
+            r.note(f"trainer flags: no code adds the engine data's TRAINER_FLAGS_START ({fb['trainer_flags_start']:#x}) "
+                   "before FlagGet: not recorded, so the tools say beaten is unknown")
     own = "flag_bases" in (getattr(ctx.profile, "mechanics", None) or {})
     vanilla = getattr(ctx.profile, "layout", None) == "vanilla"     # the reference's are pokeemerald's own
     engine = not own and "system_flags" in _layout_mechanics(ctx.profile)

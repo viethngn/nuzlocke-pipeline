@@ -136,6 +136,7 @@ def test_new_refusals_documented():
             assert reason in reg[t], (reason, t)
     assert any("double_battle_unsupported" in h and "`ask_user`" in h for h in guide.HABITS)
     assert "D-177" in guide.help_info("rules")["gifts_and_loans"][0]
+    assert "while it is the lead, and grind while it is anywhere" in str(guide.help_info("rules")["gifts_and_loans"])
     assert "is a puzzle: call ask_user (D-208)" in reg["travel_to"] and "B to come up" in reg["travel_to"]
     assert "a run never starts on a warp" in reg["travel_to"] and "takes USE's place while riding" in reg["travel_to"]
     assert "needed_legs" in reg["travel_to"] and "with avoid_grass=True, avoided false and `needed_legs`" in reg["travel_to"]
@@ -261,7 +262,7 @@ def test_doubles_habit_present():
     assert any("double battle" in h and "`battle_preview`" in h and "a refused order presses nothing" in h
                for h in guide.HABITS)
     line = next(h for h in guide.HABITS if "double_battle_unsupported" in h)
-    assert "wild" in line and "partner" in line and "`ask_user`" in line
+    assert "wild" in line and "`ask_user`" in line
 
 
 def test_rom_notes_live_with_the_rom_not_the_guide(monkeypatch, tmp_path):

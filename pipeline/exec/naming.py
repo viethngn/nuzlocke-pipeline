@@ -133,9 +133,13 @@ class NamingDriver(MenuDriver):
             if keys is None:
                 raise MenuError("menu_desync", f"{what}: no known path from cell {here} to {goal}")
             for k in keys:
-                self.tap(k, 30)
+                want = g.get(here, {}).get(k)
+                if k == SELECT:            # the page swap is animated and drops keys: the full wait
+                    self.tap(k, 30)
+                else:
+                    self.tap_until(k, lambda want=want: self.state() == want, 30)
                 nxt = self.state()
-                if nxt != g.get(here, {}).get(k):
+                if nxt != want:
                     break                      # a dropped press (or an unexpected jump): re-plan from where we are
                 here = nxt
         if self.state() != goal:
@@ -236,6 +240,14 @@ class NamingMixin:
             pass
         return None
 
+    def _name_raters(self) -> str:
+        """Who names a Pokémon the game did not ask about, and where, from the maps' own names."""
+        try:
+            at = [f"{nm} (map {k})" for k, nm in self._nav().map_names.items() if "name rater" in nm.casefold()]
+        except Exception:  # noqa: BLE001 - no extracted maps: where he lives is unknown
+            at = []
+        return "a Name Rater renames a party Pokémon: " + (", ".join(at) or "the map data names none")
+
     def nickname(self, name: str) -> dict:
         goal = {"type": "nickname", "name": name}
         s = self._state()
@@ -246,8 +258,9 @@ class NamingMixin:
             return goal_result("failed", goal, e.reason, 0, s, e.hint)
         if not d.on_keyboard():
             return goal_result("failed", goal, "not_on_keyboard", 0, s,
-                               "the naming keyboard is not open: answer yes to the game's \"give a nickname?\" prompt first "
-                               "(answer_prompt in a battle, choose(0) out of one); nothing pressed")
+                               "the naming keyboard is not open; nothing pressed. If the game asks \"give a nickname?\", answer "
+                               "yes first (answer_prompt in a battle, choose(0) out of one). If it asks nothing, as with some "
+                               "gifts, " + self._name_raters())
         if not isinstance(name, str) or not name.strip() or name != name.strip():
             return goal_result("failed", goal, "bad_name", 0, s, "give a name without leading or trailing spaces; nothing pressed")
         cells = char_cells(d.lay)
@@ -312,6 +325,11 @@ class NamingMixin:
                 break
             self.client.advance(30)
         st = self._field_unlocked()
+        if not found and (m := self._named_catch(name)):
+            # the battle still asks where a catch goes (a full party): named, in neither the party nor the PC yet
+            ev = {"type": "nickname", "personality": m.personality, "name": name, "species": m.species, "where": None}
+            return self._battle_goes_on(foes, res("done", "named", st, nickname_event=ev, name=name, where=None,
+                                                  what="pokemon"))
         if not found:
             return self._battle_goes_on(foes, res("done", "named_unverified", st,
                        f"the keyboard closed after OK but no party/PC Pokémon reads {name!r} yet"
@@ -354,9 +372,20 @@ class NamingMixin:
         keep = {k: out[k] for k in ("goal", "nickname_event", "name", "where", "what", "sent_to_pc") if k in out}
         return {**r, **keep, "named": out["reason"], **({"hint": hint} if hint else {})}
 
+    def _named_catch(self, name: str):
+        """The Pokémon in gEnemyParty that carries `name`, while the battle that caught it goes on; None otherwise."""
+        if not getattr(getattr(self, "_battle", None), "naming_open", False):
+            return None
+        want = name.casefold()
+        return next((m for m in self._foe_mons() or [] if getattr(m, "nickname", "").strip().casefold() == want), None)
+
     def _foes(self) -> set | None:
         """The personalities in gEnemyParty, read while the keyboard is open: a catch's Pokémon is there, an Egg's, a
         gift's or a renamed one is not. None when unreadable (naming_open alone decides)."""
+        mons = self._foe_mons()
+        return None if mons is None else {m.personality for m in mons}
+
+    def _foe_mons(self) -> list | None:
         from pipeline.state.reader import PARTY_BYTES, _decode_slots, _optional
 
         sym = _optional(self.profile, "gEnemyParty")
@@ -364,4 +393,4 @@ class NamingMixin:
             raw = self.client.read(sym.addr, PARTY_BYTES) if sym is not None else None
         except Exception:  # noqa: BLE001 - unreadable: the flag decides
             raw = None
-        return None if raw is None else {m.personality for m in _decode_slots(raw, 6, self.profile.layout)}
+        return None if raw is None else [m for m in _decode_slots(raw, 6, self.profile.layout) if hasattr(m, "personality")]

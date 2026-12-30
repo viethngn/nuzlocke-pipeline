@@ -1,6 +1,9 @@
 """D-236 (issues 385/386): an evolution after a catch's nickname is handed to the battle actor, and the recorder
 logs it once (a safety-net evolution when no tool did) with one battle_end."""
 import dataclasses
+from types import SimpleNamespace as NS
+
+import pytest
 
 import pipeline.battle.actor as actor_mod
 from pipeline.run.cast import fold_cast
@@ -357,3 +360,177 @@ def test_a_pc_catch_named_in_an_earlier_call_keeps_its_name_when_a_later_call_cl
     assert 77 not in eng.ledger.unnamed
     mem = fold_cast({}, ev, None)
     assert [m["nickname"] for m in mem.values() if m.get("species") == 261] == ["Tiresias"], mem
+
+
+# -- a catch with a full party that asks "Add X to your party?" (expansion): naming, actor, recorder and ledger together
+PALS = [dict(nickname=f"PAL{i}", species=255, moves=(10, 45, 0, 0), pp=(32, 40, 0, 0), hp=18, max_hp=20, level=5,
+             personality=i) for i in range(1, 7)]
+
+
+def _asked_catch(tmp_path, pm_mode="battle", size=6, after_a="message"):
+    """The real `nickname`, battle actor, recorder and rules engine over one scripted game, thrown up to the nickname
+    prompt. With six Pokémon the game then asks where the catch (personality 77) goes; an A on its party screen boxes
+    PAL3 for it at once, a B sends 77 to the PC. `pm_mode`: how the state reader names that party screen. `after_a`:
+    what shows when the A's call returns: the battle's box "message" (77 already in the party), the "fade" back before
+    the party changed, or the "field"."""
+    from tests.helpers.fake_battle import bmon
+    f, _ = mkc(party=PALS[:size], foe=bmon(261, name="Poochyena", personality=77))
+    a = BattleActor(f, make_profile(("over", "battle", "bag", "dex", "naming", "party"), bag=True, script=True), tables(),
+                    reader=f.reader)
+    after_name = "asking" if size == 6 else "joined"
+    caught = dict(PALS[0], nickname="Poochyena", species=261, personality=77)
+    ask = {"text": "Add Poochyena to your\nparty?"}
+    f.nodes["nick"].update(script=(0xF3, 1, 0), on={"A": "kb", "B": after_name})
+    f.nodes.update({
+        "kb": {"cb2": "naming", "on": {}},
+        "asking": {**ask, "script": (0xF0, 1, 0), "auto": (30, "ask")},       # givecaughtmon draws its own yes/no box
+        "ask": {**ask, "script": (0xF0, 2, 0), "on": {"A": "pm", "B": "pc"}},
+        "pm": {"cb2": "party", **ask, "on": {"A": "swap" if after_a == "fade" else "joined", "B": "pc"}},
+        "pc": {"text": "The catch was sent to\nBOX 1!", "on": {"A": "fade"}},
+        "swap": {**ask, "auto": (30, "joined")},
+        "joined": {"party": [caught if p["personality"] == 3 else p for p in PALS] if size == 6 else [*PALS[:size], caught],
+                   **({"cb2": "over"} if after_a == "field" else {"text": "PAL3 was sent to\nBOX 1!", "on": {"A": "fade"}}
+                      if size == 6 else {"auto": (40, "over")})}})
+
+    def state(c=None, p=None):
+        mode = {"over": "overworld", "party": pm_mode, "naming": "unknown"}.get(f.node.get("cb2", "battle"), "battle")
+        party = [mon(p["personality"], species=p["species"]) for p in f.party]
+        for m, p in zip(party, f.party):
+            m.nickname = p["nickname"]
+        return wild_state(party=party) if mode == "battle" else st(mode, map_=(0, 16), party=party)
+
+    kb, ex = naming_exec("battle", a, read_back=False)
+    _enemy_party(kb, ex, 77)
+    orig = ex._read
+
+    def read(c, p):
+        if not kb.open and f.cur == "kb":         # it closed: the name is on the caught Pokémon, the battle goes on
+            caught["nickname"] = kb.final
+            ask["text"] = ask["text"].replace("Poochyena", kb.final)
+            for n in ("asking", "ask", "pm", "swap"):
+                f.nodes[n].update(ask)
+            raw = build_party_mon(layout="expansion", personality=77, species=261, nickname=kb.final)
+            kb.ew[0x30000:0x30000 + len(raw)] = raw
+            f._enter(after_name)
+        return dataclasses.replace(orig(c, p), party=state().party)
+    ex._read = read
+
+    rec, d, eng, cur = _drive(tmp_path)
+    for p in PALS[:size]:                         # owned before the battle
+        rec.emit("gift", {"species": p["species"], "personality": p["personality"], "counts": False}, source="rules")
+    eng.reload()
+    cur["s"] = st(map_=(0, 16), party=state().party)
+    rec._screen = lambda c, p: NS(is_trainer=False, text=f.node.get("text", ""))
+
+    def begin():
+        rec._reader = state
+        return {"status": "interrupted", "reason": "battle", "hint": "battle started:"}
+    rec.around("walk_to", {}, begin)
+    assert rec.around("catch", {"ball": "Great Ball"}, lambda: a.catch("Great Ball"))["prompt_kind"] == "nickname"
+    call = rec.around
+    return NS(f=f, dir=d, eng=eng, rec=rec, answer=lambda ans: call("answer_prompt", {"answer": ans}, lambda: a.answer_prompt(ans)),
+              name=lambda n: call("nickname", {"name": n}, lambda: ex.nickname(n)),
+              advance=lambda: call("battle_turn", {"action": {"advance": True}}, lambda: a.battle_turn({"advance": True})),
+              press=lambda k: call("press_buttons", {"seq": [{"keys": [k]}]}, lambda: {
+                  "status": "done", "frame": f.press([NS(keys=(k,), hold=2, release=8)])}))
+
+
+def _logged(g):
+    """(the catch as the log holds it, events by type), with what must come once or never, live and after a re-fold."""
+    ev = events(g.dir)
+    of = lambda t: [e["data"] for e in ev if e["type"] == t]  # noqa: E731
+    assert g.f.unexpected == [] and len(of("catch")) == 1
+    c = of("catch")[0]
+    assert [len(of(t)) for t in ("battle_start", "encounter", "encounter_end", "battle_end")] == [1] * 4
+    assert (of("battle_end")[0]["outcome"], of("encounter_end")[0]["outcome"]) == ("caught", "caught")
+    assert not of("faint") + of("death") + of("record_error") and 77 not in [e["personality"] for e in of("gift")]
+    for _ in range(2):
+        led = g.eng.ledger
+        assert (77 in led.boxed) is (not c["in_party"]) and not led.dead and led.open_encounter is None
+        assert led.party_mons[77].get("nickname") == c["nickname"] and 261 in led.families_caught
+        assert c["encounter"] in led.areas_used.values()
+        g.eng.reload()
+    return c, of
+
+
+@pytest.mark.parametrize("pm_mode", ["battle", "unknown"])
+@pytest.mark.parametrize("ans, key, after_a, in_party", [
+    ("no", None, "message", False), ("yes", "B", "message", False), ("yes", "A", "fade", True), ("yes", "A", "field", True),
+    ("yes", "A", "message", True)])
+def test_a_named_catch_with_a_full_party_is_logged_once_where_it_went(tmp_path, ans, key, after_a, in_party, pm_mode):
+    g = _asked_catch(tmp_path, pm_mode, after_a=after_a)
+    assert g.answer("yes")["reason"] == "naming_keyboard"
+    r = g.name("Pebble")
+    assert (r["reason"], r["prompt_kind"], r["named"], r["where"]) == ("choice_prompt", "add_to_party", "named", None), r
+    assert set(r["answers"]) == {"yes", "no"} and all("PC" in t for t in r["answers"].values())
+    mine = [e for e in events(g.dir) if e["id"] in r["event_ids"]]
+    assert [(e["data"]["personality"], e["data"]["name"]) for e in mine if e["type"] == "nickname"] == [(77, "Pebble")]
+    assert not {"battle_end", "catch", "gift"} & {e["type"] for e in mine}          # not settled yet
+    r = g.answer(ans)
+    if key:
+        n = len(g.f.presses)
+        assert r["reason"] == "choose_sent_to_pc" and r["party"][2]["nickname"] == "PAL3", r
+        for out in (g.advance(), g.answer("yes"), g.answer("no")):
+            assert out["status"] != "done", out
+        assert g.f.cur == "pm" and len(g.f.presses) == n        # no tool sends one away, or backs out, by itself
+        assert "catch" not in {e["type"] for e in events(g.dir)}
+        g.press(key)
+        g.advance()
+    c, of = _logged(g)
+    assert (c["personality"], c["species"], c["nickname"], c["in_party"]) == (77, 261, "Pebble", in_party)
+    assert len(of("nickname")) == 1 and not of("rule_note")
+    mem = [m for m in fold_cast({}, events(g.dir), None).values() if m.get("species") == 261]
+    assert [(m["nickname"], m["status"]) for m in mem] == [("Pebble", "party" if in_party else "benched")], mem
+
+
+@pytest.mark.parametrize("restart", [False, True])
+@pytest.mark.parametrize("field_seen", [False, True])
+def test_a_new_battle_right_after_a_swapped_in_catch_is_its_own(tmp_path, field_seen, restart):
+    """The box message still shows after the A: the caught battle stays open, and the next foe (78) ends it, once,
+    whether or not a call saw the field in between, also with the recorder rebuilt from the log."""
+    g = _asked_catch(tmp_path)
+    g.answer("yes")
+    g.name("Pebble")
+    g.answer("yes")
+    g.press("A")
+    of = lambda t: [e["data"] for e in events(g.dir) if e["type"] == t]  # noqa: E731
+    assert g.f.cur == "joined" and len(of("battle_start")) == 1 and not of("battle_end")
+    rec = g.rec
+    if restart:
+        g.eng.reload()
+        rec = type(rec)(rec.client, None, rec.tables, rec.run, extracted=rec.extracted, reader=rec._reader,
+                        screen_reader=rec._screen, engine=g.eng)
+    party = rec._reader().party
+    cur = {"s": rec._reader()}
+    rec._reader = lambda c=None, p=None: cur["s"]
+    steps = [st(map_=(0, 16), party=party)] if field_seen else []
+    steps.append(st("battle", map_=(0, 16), party=party, enemy=[NS(species=263, level=3, personality=78, shiny=False)]))
+    for s in steps:
+        rec.around("press_buttons", {"seq": []}, lambda s=s: cur.update(s=s) or {"status": "done", "frame": 1})
+    starts = of("battle_start")
+    assert [[o["personality"] for o in b["opponent"]] for b in starts] == [[77], [78]]
+    assert 77 in [m["personality"] for m in starts[1]["party"]]
+    assert [e["outcome"] for e in of("battle_end")] == ["caught"] and not of("gift")[6:]
+    assert [(c["nickname"], c["in_party"]) for c in of("catch")] == [("Pebble", True)]
+    assert "illegal_catch" not in [n["note"] for n in of("rule_note")]
+
+
+@pytest.mark.parametrize("ans, in_party", [("no", False), ("yes", True)])
+def test_an_unnamed_catch_with_a_full_party_is_asked_and_logged_without_a_name(tmp_path, ans, in_party):
+    g = _asked_catch(tmp_path, after_a="field")
+    assert g.answer("no")["prompt_kind"] == "add_to_party"
+    g.answer(ans)
+    if ans == "yes":
+        g.press("A")
+    c, of = _logged(g)
+    assert (c["personality"], c["nickname"], c["in_party"]) == (77, None, in_party) and not of("nickname")
+    assert [n["note"] for n in of("rule_note")] == ["nickname_missing"]
+
+
+def test_a_named_catch_with_room_in_the_party_ends_in_the_nickname_call(tmp_path):
+    g = _asked_catch(tmp_path, size=2)
+    g.answer("yes")
+    r = g.name("Pebble")
+    c, of = _logged(g)
+    assert (r["where"], c["nickname"], c["in_party"], len(of("nickname"))) == ("party", "Pebble", True, 1), r
+    assert "add_to_party" not in str(r) and not of("rule_note")

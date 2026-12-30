@@ -7,6 +7,7 @@ import type { FeedItem, View } from "../view";
 
 const header: View["header"] = {
   story: "Test", attempt: 1, episode: 1, badges: 0, cap: null, cap_lifted: false, deaths: 2, caught: 0, goal: null, area: null,
+  narrator: "Claude",
 };
 const children = createRawSnippet(() => ({ render: () => "<p>the panel</p>" }));
 const death: FeedItem = {

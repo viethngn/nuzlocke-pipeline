@@ -981,14 +981,13 @@ def test_a_prompt_door_is_open_by_the_checks_it_can_read_and_tried_on_a_variable
     assert not GateView().check(edge("8.1:0", "8.1:1", "script_warp", "story"))[0]
 
 
-def _door_sim(text, prompt):
-    g = Graph(nodes=[node("8.1", 0), node("8.1", 1)],
-              edges=[{**edge("8.1:0", "8.1:1", "script_warp", "prompt_door", at=(1, 0)),
-                      "needs": [{"var": 0x4085, "op": ">=", "value": 6}]}])
+def _door_sim(text, prompt, to="8.1", needs=({"var": 0x4085, "op": ">=", "value": 6},)):
+    g = Graph(nodes=[node("8.1", 0), node(to, 1)],
+              edges=[{**edge("8.1:0", f"{to}:1", "script_warp", "prompt_door", at=(1, 0)), "needs": list(needs)}])
     sim = Sim(pos=(3, 3), key="8.1")
     sim._travel_nav = Nav(g)
     labels = {(1, 1): 0, (1, 2): 0, (3, 3): 0, (5, 5): 1}
-    sim._regions = lambda key: (labels, lambda i: f"8.1:{i}")
+    sim._regions = lambda key: (labels, lambda i: f"{key}:{i}")
     sim.world = flat_world(8, 8)
     sim.dialog = (text, prompt)
     return sim
@@ -1009,6 +1008,16 @@ def test_a_prompt_door_that_says_it_is_locked_fails_and_names_what_opens_it():
     r = sim.travel_to([8, 1, 5, 5], try_doors=True)
     assert (r["status"], r["reason"]) == ("failed", "door_locked") and "resume" not in r
     assert "locked right now" in r["hint"] and "0x4085 >= 6" in r["hint"]
+
+
+@pytest.mark.parametrize("to", ["8.2", "8.1"])     # another map; a sign that sends you back into the same one
+def test_a_prompt_doors_stop_quotes_the_question_and_names_where_its_warp_leads(to):
+    r = _door_sim("Go back to the entrance?", True, to=to).travel_to([int(v) for v in to.split(".")] + [5, 5],
+                                                                    try_doors=True)
+    assert r["reason"] == "prompt_door", r
+    assert "'Go back to the entrance?'" in r["hint"] and f"warp leading to map {to}:" in r["hint"]
+    assert "choose(0) (YES) to go there" in r["hint"] and "call travel_to again with the same target" in r["hint"]
+    assert r["resume"] == "choose(0) (YES), then call travel_to again with the same target and try_doors=True"
 
 
 def test_a_field_move_faces_the_obstacles_own_cell_named_by_the_graph():
@@ -2266,3 +2275,23 @@ def test_travel_to_follows_the_stored_edge_between_two_regions_the_live_grid_joi
     r = sim.travel_to([0, 6, 2, 0])
     assert (r["status"], r["reason"]) == ("done", "reached"), r
     assert sim.walks[0][:2] == (4, 4) and r["legs"][0]["kind"] == "gate", (sim.walks, r["legs"])
+
+
+@pytest.mark.parametrize("follower", [True, False])
+def test_the_follower_on_a_cleared_obstacles_tile_is_not_the_obstacle(follower):
+    """With the obstacle's cell on the edge and without it (an old graph); a real tree still is one."""
+    sim = Sim(pos=(5, 5), objects=[Obj(5, 5, 6, 3, 0, follower)])
+    named = {**edge("0.0:0", "0.0:2", "gate", "cut", at=(5, 5)), "obstacle": [5, 6]}
+    assert sim._obstacle_dir(nav(), named, sim._state(), sim.world, (5, 5)) == ("present-gone" if follower else "down")
+    sim.s.objects = [Obj(5, 6, 5, 3, 0, follower)]            # the world's cut tree is at (6,5)
+    old = edge("0.0:0", "0.0:2", "gate", "cut", at=(5, 5))
+    assert sim._obstacle_dir(nav(), old, sim._state(), sim.world, (5, 5)) == ("present-gone" if follower else "right")
+
+
+@pytest.mark.parametrize("follower", [True, False])
+def test_a_field_move_with_no_prompt_ran_when_only_the_follower_stands_ahead(follower):
+    sim = Sim(pos=(5, 5), objects=[Obj(5, 6, 5, 3, 0, follower)])
+    sim.client = NS(advance=lambda n: None)
+    sim.dialog = ("CHIKO used Cut!", False)
+    r = sim._field_move("Cut", "right")
+    assert (r["status"], r["reason"]) == (("done", "field_move") if follower else ("failed", "field_move_refused"))

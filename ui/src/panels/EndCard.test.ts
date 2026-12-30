@@ -15,8 +15,9 @@ const full: End = {
 };
 
 test.each(["badge", "won", "lost"] as const)("%s: no stream, subscribe or next video text", (result) => {
-  const { container } = render(EndCard, { end: { ...full, result } });
+  const { container } = render(EndCard, { end: { ...full, result }, narrator: "Pebble" });
   expect(container.textContent).toContain("On to the next town.");
+  expect(container.querySelector(".tab")?.textContent).toBe("Pebble");
   expect(container.textContent).not.toMatch(/stream|subscribe|next video/i);
 });
 

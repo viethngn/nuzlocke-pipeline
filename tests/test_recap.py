@@ -316,3 +316,63 @@ def test_a_living_member_the_ledger_knows_under_a_dead_ones_name_is_not_called_d
     p = recap(run, ex, led)["party"]
     assert p[0]["dead"] == "ambiguous"
     assert p[1]["dead"] == "ambiguous"      # gift 42 carries no nickname: it shows its species name, as the dead one did
+
+
+# -- the cap in force with badges owned in a free order (D-539) ---------------------------------------------------
+def _free_order(tmp_path, numbers, count=5, rules=None, caps=(10, 20, 30, 40, 50, 60, 70, 80)):
+    """recap of a run with `count` confirmed badges and state.json's `badge_numbers` (... = the key is missing)."""
+    ext, run = tmp_path / "ext", tmp_path / "run"
+    ext.mkdir()
+    (ext / "bosses.json").write_text(json.dumps({
+        "segments": [{"id": f"badge-{n}", "kind": "badge", "badge": n, "cap": c, "boss": f"leader-{n}"}
+                     for n, c in enumerate(caps, 1)],
+        "bosses": [{"id": f"leader-{n}", "name": f"Leader{n}", "trainer": n, "segment": f"badge-{n}"}
+                   for n in range(1, len(caps) + 1)]}))
+    led = write(run, [("badge", {"badge": n}, {"source": "tracker"}) for n in range(1, count + 1)])
+    if rules:
+        (run / "rules.yaml").write_text(rules)
+    if numbers is not ...:
+        s = json.loads((run / "state.json").read_text())
+        (run / "state.json").write_text(json.dumps({**s, "badge_numbers": numbers}))
+    out = recap(run, Extracted(ext), led)
+    assert out["badges"] == count
+    return out["level_cap"], (out["next_boss"] or {}).get("id")
+
+
+@pytest.mark.parametrize("owned, want", [
+    ([1, 2, 3, 4, 7], (50, "leader-5")),        # the 7th leader beaten 5th: the badge count alone names leader-6
+    ([7, 4, 3, 2, 1], (50, "leader-5")),        # the list's own order means nothing
+    ([2, 3, 4, 5, 6], (10, "leader-1")),
+    ([1, 2, 3, 4, 5], (60, "leader-6")),        # in order: as the count says
+])
+def test_badges_owned_out_of_order_show_the_lowest_unbeaten_cap_and_its_boss(tmp_path, owned, want):
+    assert _free_order(tmp_path, owned) == want
+
+
+def test_no_badge_yet_shows_the_lowest_cap_not_the_first_segment(tmp_path):
+    assert _free_order(tmp_path, [], count=0, caps=(30, 10, 20)) == (10, "leader-2")
+
+
+@pytest.mark.parametrize("numbers", [..., None, 5, "12347", {"1": True}, [], [1, 2, 3, 7], [1, 2, 3, 4, 7, 8],
+                                     list(range(1, 9))],
+                         ids=["missing", "null", "a-count", "text", "object", "empty", "stale", "longer", "all-flags"])
+def test_badge_numbers_not_level_with_the_log_keep_the_counts_boss(tmp_path, numbers):
+    assert _free_order(tmp_path, numbers) == (60, "leader-6")
+
+
+def test_the_cap_rule_off_still_names_the_lowest_unbeaten_boss(tmp_path):
+    assert _free_order(tmp_path, [1, 2, 3, 4, 7], rules="level_cap: {enabled: false}\n") == (None, "leader-5")
+
+
+def test_every_badge_owned_has_no_next_boss(tmp_path):
+    assert _free_order(tmp_path, [3, 1, 2], count=3, caps=(10, 20, 30)) == (None, None)
+
+
+def test_a_partners_row_is_the_partners_never_dead_by_a_shared_name(tmp_path, ex):
+    run = tmp_path / "run"
+    led = write(run, [death("Gale", HERA)])
+    m = {"species": 1, "species_name": "Wingull", "nickname": "Gale", "level": 9, "hp": 0, "max_hp": 30}
+    _state(run, [m, m], team=[{"nickname": "Gale", "dead": True, "unusable": False}, {"nickname": "Gale", "partner": True}])
+    ours, theirs = recap(run, ex, led)["party"]
+    assert ours["dead"] is True and "partner" not in ours
+    assert theirs["partner"] is True and not {"dead", "unusable", "matched_by"} & set(theirs)

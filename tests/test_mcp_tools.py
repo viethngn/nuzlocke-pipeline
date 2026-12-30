@@ -223,7 +223,7 @@ def _vs_party_env(monkeypatch, st, eng):
     monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, {"gen": 9}, NS(battle=NS(tables="T", calc="C"))))
     monkeypatch.setattr(mcp_server, "read_state", lambda c, p: st)
     monkeypatch.setattr(mcp_server, "_recorder", lambda: NS(engine=eng))
-    monkeypatch.setattr(matchup, "boss_matchup", lambda b, party, t, c, r: seen.update(party=party, tc=(t, c)) or [{"foe": "x"}])
+    monkeypatch.setattr(matchup, "boss_matchup", lambda b, party, t, c, r, badges=None: seen.update(party=party, tc=(t, c)) or [{"foe": "x"}])
     return seen
 
 
@@ -489,6 +489,11 @@ def test_get_state_start_menu_is_a_menu_not_dialogue(monkeypatch, detail):
         assert k not in out, k
     ex.menus.screen = lambda: "dialogue"
     assert mcp_server.get_state(detail)["mode"] == "dialogue"
+    for text, noted in (("", True), ("Hello!", False)):      # a held field with no message says so
+        monkeypatch.setattr(mcp_server, "read_state", lambda c, p, text=text: GameState(
+            frame=1, mode="dialogue", map_group=0, map_num=1, x=2, y=3, party=[], text=text))
+        out = mcp_server.get_state(detail)
+        assert out["mode"] == "dialogue" and ("no message" in out.get("note", "")) is noted, out
 
 
 def _stub_build(monkeypatch, tmp_path):
@@ -666,3 +671,80 @@ def test_press_buttons_keeps_the_plain_read_without_a_start_menu(monkeypatch, sc
     _press_env(monkeypatch, screen, **read)
     plain = GameState(frame=1, map_group=0, map_num=1, x=2, y=3, party=[], **read).summary()
     assert mcp_server.press_buttons([{"keys": ["A"]}])["state"] == plain
+
+
+@pytest.mark.parametrize("fmt, marked", [("partner", [3, 4, 5]), ("double", []), ("single", [])])
+def test_get_state_marks_the_partners_rows_plain_and_in_detail(monkeypatch, fmt, marked):
+    from types import SimpleNamespace as NS
+
+    from pipeline.state.pokemon import decode_party_mon
+    from pipeline.state.reader import GameState
+    from tests.helpers.mon_builder import build_party_mon
+    st = GameState(frame=1, mode="battle", map_group=0, map_num=1, x=2, y=3, battle_format=fmt,
+                   party=[decode_party_mon(build_party_mon(personality=p), "vanilla") for p in range(1, 7)])
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: st)
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, NS(rom_id="t"), NS(battle_block=lambda: None)))
+    monkeypatch.setattr(mcp_server, "mark_start_menu", lambda s, ex: s)
+    monkeypatch.setattr(mcp_server, "_map_place", lambda p, s, out: out)
+    for detail in (False, True):
+        rows = mcp_server.get_state(detail)["party"]
+        assert [i for i, r in enumerate(rows) if r.get("partner")] == marked and len(rows) == 6
+
+
+def _partner_menu_env(monkeypatch, engine):
+    """get_state beside a partner with the party menu open: rows in the menu's order, the partner's at 1, 4 and 5."""
+    from types import SimpleNamespace as NS
+
+    from pipeline.state.pokemon import decode_party_mon
+    from pipeline.state.reader import GameState
+    from tests.helpers.mon_builder import build_party_mon
+    st = GameState(frame=1, mode="battle", map_group=0, map_num=1, x=2, y=3, battle_format="partner", party_order="menu",
+                   party=[decode_party_mon(build_party_mon(personality=p), "vanilla") for p in (1, 7, 2, 3, 8, 9)])
+    monkeypatch.setattr(mcp_server, "read_state", lambda c, p: st)
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (None, NS(rom_id="t"), NS(battle_block=lambda: None)))
+    monkeypatch.setattr(mcp_server, "mark_start_menu", lambda s, ex: s)
+    monkeypatch.setattr(mcp_server, "_map_place", lambda p, s, out: out)
+    monkeypatch.setattr(mcp_server, "_recorder", lambda: NS(engine=engine))
+
+
+@pytest.mark.parametrize("detail", [False, True])
+def test_get_state_in_menu_order_marks_the_partners_rows_by_the_ledger(monkeypatch, detail):
+    from types import SimpleNamespace as NS
+    led = NS(key=lambda m: m.personality, party_mons={1: {}, 2: {}, 3: {}}, unusable=set(), run_over=False)
+    _partner_menu_env(monkeypatch, NS(ledger=led, rules=None))
+    assert [r.get("partner") for r in mcp_server.get_state(detail)["party"]] == [None, True, None, None, True, True]
+
+
+class _BadLog:
+    rules = None
+
+    @property
+    def ledger(self):
+        raise ValueError("events.jsonl: bad line")
+
+
+def test_an_unreadable_ledger_names_no_partner_and_does_not_fail_the_summary(monkeypatch):
+    _partner_menu_env(monkeypatch, _BadLog())
+    st = mcp_server.read_state(None, None)
+    assert mcp_server._partner_ledger(st) is None
+    rows = mcp_server._summary(st)["party"]
+    assert len(rows) == 6 and not any("partner" in r for r in rows)
+
+
+@pytest.mark.xfail(strict=True, reason="product bug: get_state's _run_over reads the same ledger with no guard")
+@pytest.mark.parametrize("detail", [False, True])
+def test_get_state_survives_an_unreadable_ledger(monkeypatch, detail):
+    _partner_menu_env(monkeypatch, _BadLog())
+    assert len(mcp_server.get_state(detail).get("party") or []) == 6
+
+
+@pytest.mark.parametrize("bad", [{"hold": 6}, {"keys": ["B"], "frames": 6}, "B", ["keys"]], ids=["no-keys", "extra", "text", "list"])
+def test_press_buttons_refuses_a_malformed_step_with_nothing_pressed_or_logged(monkeypatch, bad):
+    from types import SimpleNamespace as NS
+    _press_env(monkeypatch, lambda: "dialogue", mode="overworld")
+    done = []
+    monkeypatch.setattr(mcp_server, "_get_ctx", lambda: (NS(press=lambda s: done.append("press")), None, None))
+    monkeypatch.setattr(mcp_server, "_play", lambda tool, args, fn: done.append("event") or fn())
+    r = mcp_server.press_buttons([{"keys": ["A"]}, bad])
+    assert (r["status"], r["reason"]) == ("failed", "bad_action") and done == [], r
+    assert "step 1" in r["hint"] and "nothing was pressed" in r["hint"]

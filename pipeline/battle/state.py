@@ -10,6 +10,7 @@ from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile, require
 from pipeline.rom.tables import CATEGORIES, RomTables, type_list, type_name
 from pipeline.state.pokemon import PARTY_MON_SIZE as PARTY_MON_BYTES   # personality is a mon's first u32
+from pipeline.state.pokemon import decode_party_mon
 
 TEXT_BYTES = 0x100
 BATTLE_TYPE_TRAINER = 1 << 3
@@ -63,7 +64,8 @@ class BattleState:
     field: dict = field(default_factory=_field)
     conditions: object | None = None     # pipeline.battle.conditions.Conditions, set by the actor
     allies: dict | None = None           # doubles: {"you": player's partner, "foe": foe's partner} (alive or None)
-    badges: list | None = None           # badge numbers owned (GameState.badges), set by the actor; None = unread
+    badges: list | None = None           # badge numbers owned that may boost here, set by the actor; None = unread
+    bystanders: list | None = None       # doubles: the living battlers other than `player` and `foe`
 
 
 def decode_status(status1: int) -> dict:
@@ -107,7 +109,8 @@ VANILLA_STATUS2_FIELDS = (
     ("destiny_bond", 25, 1), ("cant_escape", 26, 1), ("nightmare", 27, 1), ("cursed", 28, 1), ("foresight", 29, 1),
     ("defense_curl", 30, 1), ("torment", 31, 1),
 )
-STATUS2_COUNTERS = {"confusion_turns", "uproar_turns", "bide_turns", "lock_confuse_turns", "perish_timer"}
+STATUS2_COUNTERS = {"rollout_timer", "confusion_turns", "uproar_turns", "bide_turns", "lock_confuse_turns", "perish_timer",
+                    "used_moves"}
 # 1.15.2 replaced status2 with struct Volatiles (exp1152 and hns include/pokemon.h:327, include/constants/battle.h:178):
 # decode_volatile key -> its member, whose [byte, bit, width] is in the layout's `volatiles`. recharge and charge are
 # timers there (> 0 = on: hns src/battle_util.c:396, 6635). The 1.9.3 gStatuses3 facts (condition_discovery
@@ -118,7 +121,8 @@ STATE_SKY_DROP = 5
 VOLATILES_FIELDS = (
     ("confusion_turns", "confusionTurns"), ("flinched", "flinched"), ("uproar_turns", "uproarTurns"),
     ("torment", "torment"), ("bide_turns", "bideTurns"), ("lock_confuse_turns", "rampageTurns"),
-    ("multiple_turns", "multipleTurns"), ("wrapped", "wrapped"), ("powder", "powder"), ("infatuated", "infatuation"),
+    # rollout_timer: its landed uses in a row (hns src/battle_move_resolution.c:3968 SetSameMoveTurnValues)
+    ("rollout_timer", "rolloutTimer"), ("multiple_turns", "multipleTurns"), ("wrapped", "wrapped"), ("powder", "powder"), ("infatuated", "infatuation"),
     ("defense_curl", "defenseCurl"), ("transformed", "transformed"), ("recharge", "rechargeTimer"), ("rage", "rage"),
     ("substitute", "substitute"), ("destiny_bond", "destinyBond"), ("cant_escape", "escapePrevention"),
     ("nightmare", "nightmare"), ("cursed", "cursed"), ("foresight", "foresight"), ("dragon_cheer", "dragonCheer"),
@@ -135,6 +139,7 @@ VOLATILES_FIELDS = (
     ("perish", "perishSong"), ("perish_timer", "perishSongTimer"), ("salt_cure", "saltCure"),
     ("syrup_bomb", "syrupBomb"), ("octolock", "octolock"), ("throat_chop", "throatChopTimer"),
     ("power_trick", "powerTrick"), ("tar_shot", "tarShot"), ("no_retreat", "noRetreat"),
+    ("used_moves", "usedMoves"),       # a bit per move slot used since it came in (mechanics.last_resort)
 )
 
 
@@ -273,6 +278,7 @@ class FieldState:
     two_opponents: bool
     field: dict = field(default_factory=_field)
     conditions: object | None = None
+    badges: list | None = None           # as BattleState.badges
 
     def empty(self, b: int) -> bool:
         m = self.battlers[b]
@@ -294,7 +300,8 @@ class FieldState:
         f["side"] = sides(f.get("side") or {})
         st = BattleState(is_trainer=self.is_trainer, player=self.battlers[you], foe=self.battlers[foe], field=f,
                          allies={k: None if self.empty(b ^ 2) else self.battlers[b ^ 2]
-                                 for k, b in (("you", you), ("foe", foe))})
+                                 for k, b in (("you", you), ("foe", foe))},
+                         bystanders=[self.battlers[b] for b in sorted(self.alive() - {you, foe})], badges=self.badges)
         st.conditions = conditions_from_state(st)
         tc = self.conditions
         if tc is not None:
@@ -326,6 +333,17 @@ class FieldState:
         return out
 
 
+def read_battlers(c: EmuClient, p: Profile, tables: RomTables) -> list:
+    """BattleMon | None by battler id (a foe's is odd), of a battle of any format; [] outside one or unread."""
+    try:
+        if (fs := read_field(c, p, tables)) is not None:
+            return fs.battlers
+        bs = read_battle(c, p, tables)
+    except Exception:  # noqa: BLE001 - unread: the caller counts whatever could be on the field
+        return []
+    return [] if bs is None else [bs.player, bs.foe]
+
+
 def read_field(c: EmuClient, p: Profile, tables: RomTables,
                *, was_in_battle: bool = False) -> FieldState | None:
     """All four battlers in one read; None outside battle, in a single battle, or when the flags are unread."""
@@ -352,7 +370,10 @@ def read_field(c: EmuClient, p: Profile, tables: RomTables,
     if fmt == "single":
         return None
     battlers = [decode_battle_mon(res[1][i * stride:(i + 1) * stride], lay, tables) for i in range(4)]
-    party_pv = [struct.unpack_from("<I", res[4], i * PARTY_MON_BYTES)[0] for i in range(min(res[3][0], 6))]
+    raws = [res[4][i * PARTY_MON_BYTES:(i + 1) * PARTY_MON_BYTES] for i in range(6)]
+    # beside a partner: as the party lists do (reader, actor), every filled slot, the count stopping at the first empty one
+    raws = [r for r in raws if decode_party_mon(r, p.layout) is not None] if fmt == "partner" else raws[:res[3][0]]
+    party_pv = [struct.unpack_from("<I", r, 0)[0] for r in raws]
     slots: list[int | None] = []
     for b, m in enumerate(battlers):
         hit = None if b & 1 or m is None or m.personality not in party_pv else party_pv.index(m.personality)

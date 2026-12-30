@@ -21,7 +21,7 @@ MACH_BIKE = "Mach Bike"
 # graph gate -> the field move it needs (gates not listed here are open: ledge, flag_clear:<n>, item_ball:<n>, null;
 # item:<id> opens from the segment the item is obtainable, as an HM item does)
 GATE_MOVE = {"surf": "Surf", "cut": "Cut", "rock_smash": "Rock Smash", "strength": "Strength",
-             "waterfall": "Waterfall", "dive": "Dive", "mach": MACH_BIKE, "acro": "the Acro Bike", "bike": "a bike"}
+             "waterfall": "Waterfall", "whirlpool": "Whirlpool", "dive": "Dive", "mach": MACH_BIKE, "acro": "the Acro Bike", "bike": "a bike"}
 # the Mach Bike opens `mach` from where it is obtainable (D-207); no item opens "the Acro Bike" (not ridden) nor an old
 # graph's "a bike": closed
 ITEM_SOURCES = ("gift_item", "item_ball")

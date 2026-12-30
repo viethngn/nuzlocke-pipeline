@@ -2,18 +2,22 @@
 `emit` callable it is given (plus `set_status` when the run ends); its state is a fold over events.jsonl."""
 from __future__ import annotations
 
+import copy
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-from pipeline.battle.seats import PARTNER_SLOTS
+from pipeline.battle.seats import PARTNER_SLOTS, partner_slots
+from pipeline.exec.fishing import rod_key
 from pipeline.nuzlocke.candies import candies, exp_ceiling
 from pipeline.nuzlocke.families import families as build_families, shedinja_species
 from pipeline.nuzlocke.ledger import EXEMPT_CATCH, UNUSABLE_GIFT, RunLedger, mon_key
 from pipeline.nuzlocke.rules import (Rules, _champion_cap, _league_badges, badge_count, cap_lifted, league_bosses,
-                                     league_entry, league_match, league_victory, level_cap, segment_index,
+                                     league_entry, league_match, league_victory, level_cap, live_segments, segment_index,
                                      unbeaten_low)
+from pipeline.rom.extract.encounters import real_tables
 from pipeline.run import context
 from pipeline.run.events import EventLog
 from pipeline.state.storage import box_index
@@ -36,6 +40,8 @@ UNCHECKED = {"heal_at_center": "a dead Pokémon in the party would be revived by
              "grind_party": "a dead Pokémon in the party (dead by the rules whatever its HP reads)",
              "grind_battles": "area encounter already used (grind battles only on used areas)"}
 BATTLE_TOOLS = ("battle_turn", "catch", "learn_move", "answer_prompt")
+# "Atlas gained 0 Exp. Points!", also "gained a boosted 0 EXP. Points!" (STRINGID_PKMNGAINEDEXP); not "gained 10 Exp"
+GAINED_NO_EXP = re.compile(r"^\s*(.+?) gained(?: an? \w+)?\s+0 exp\b", re.I | re.M)
 CATCHABLE = ("counts", "shiny", "no_area", "exempt")
 # battle layer outcome (pipeline/battle/actor.py _outcome) -> encounter_end outcome
 OUTCOMES = {"caught": "caught", "foe_fled": "fled", "won": "fainted", "ran": "ran", "lost": "lost", "unknown": "unknown"}
@@ -61,7 +67,7 @@ def party_whole(state) -> bool:
 class RulesEngine:
     def __init__(self, run_dir, rules: Rules, extracted_dir):
         self.run_dir, self.rules, self.extracted_dir = Path(run_dir), rules, Path(extracted_dir)
-        areas = (_load(self.extracted_dir / "areas.json") or {}).get("areas") or []
+        areas = real_tables(_load(self.extracted_dir / "areas.json")).get("areas") or []
         self.areas = {a["id"]: a for a in areas}
         self.map_area = {m: a["id"] for a in areas for m in a.get("maps") or []}
         bosses = _load(self.extracted_dir / "bosses.json") or {}
@@ -78,6 +84,8 @@ class RulesEngine:
         self.trades = (_load(self.extracted_dir / "trades.json") or {}).get("trades") or []
         self._traded: dict = {}        # mon key -> in_game_trade data, for the gift judged in this call
         self._ledger: RunLedger | None = None
+        # level -> whether the game itself was read to stop EXP there (_exp_stop_seen); re-folded from the log's notes
+        self._exp_stops: dict[int, bool] = {}
         self._tail_due = False         # the ledger was just folded from the log: judge_tail has its last battle to check
         self._whiteout_open = False
         self.pc_reader = None          # () -> read_storage's result; the PC rules read the boxes through it
@@ -86,6 +94,8 @@ class RulesEngine:
         self.surf_reader = None        # () -> True | False | None: surfing or underwater (None: not readable)
         self.exp_share_reader = None   # () -> Executor.exp_share(): {have, on, kind, source}
         self.active_reader = None      # () -> {seat: personality} of our battlers ("left"/"right"; None: a single battle)
+        self.exp_species_reader = None  # (foes, team) -> per foe the species ids its KO can pay as (grind.exp_species)
+        self.exp_news: tuple | None = None       # (tool, text) of the last "read just now" exp news; a new call clears it
         self._battle_method: str | None = None   # encounter method of the open battle, from the call that started it
         self._battle_surf_unconfirmed = False    # that method is land/water from a surf bit not yet confirmed on this ROM
         self._foe_from_events = False  # the open battle's foe came from its own events: the live state is another's
@@ -123,7 +133,10 @@ class RulesEngine:
     def ledger(self) -> RunLedger:
         if self._ledger is None:
             events = EventLog(self.run_dir / "events.jsonl")._events()
-            self._ledger = RunLedger.from_events(events, self.area_of, self.families, self.shed)
+            self._ledger = RunLedger.from_events(events, self.area_of, self.families, self.shed,
+                                                 self.rules.shiny_clause)
+            self._exp_stops = {d["level"]: d.get("stops") is True for e in events if e.get("type") == "rule_note"
+                               and (d := e.get("data") or {}).get("note") == "exp_stops_at_cap" and "level" in d}
             if not self._ledger.run_over:
                 status = (_load(self.run_dir / "run.json") or {}).get("status")
                 if status in ("lost", "abandoned"):
@@ -168,13 +181,14 @@ class RulesEngine:
         """The badge count every cap uses: the read, but never above the ledger (a rise counts once `after` confirmed it)."""
         return badge_count(state, self.ledger)
 
-    def cap(self, badges: int | None, owned=None) -> int | None:
-        return level_cap(self.segments, self.rules, badges, self.bosses, self.ledger.trainer_battles,
-                         self.ledger.trainer_begun, owned)
+    def cap(self, badges: int | None, state=None) -> int | None:
+        """The cap at a badge count; `state`: its owned badges (D-539) and the flags that pick a boss's team."""
+        return level_cap(live_segments(self.segments, state, badges), self.rules, badges, self.bosses,
+                         self.ledger.trainer_battles, self.ledger.trainer_begun, getattr(state, "badges", None))
 
     def state_cap(self, state) -> int | None:
-        """`cap` at the state's guarded count and owned badges (D-539)."""
-        return self.cap(self._badges(state), getattr(state, "badges", None))
+        """`cap` at the state's guarded count."""
+        return self.cap(self._badges(state), state)
 
     def _capped_boss_battle(self, state) -> bool:
         """The open trainer battle, or the last one if won (the badge can come a call later), is the boss of the segment
@@ -182,11 +196,13 @@ class RulesEngine:
         led, b = self.ledger, self._badges(state)
         battle = led.open_trainer or (led.trainer_begun[-1] if led.trainer_begun
                                       and led.trainer_begun[-1].get("outcome") == "won" else None)
-        i = unbeaten_low(self.segments, segment_index(self.segments, b, self.bosses, self.ledger.trainer_battles), b,
+        segs = live_segments(self.segments, state, b)
+        i = unbeaten_low(segs, segment_index(segs, b, self.bosses, self.ledger.trainer_battles), b,
                          getattr(state, "badges", None)) if battle else None
-        boss = next((x for x in self.bosses or [] if x.get("id") == self.segments[i].get("boss")), None) \
-            if i is not None else None
-        return boss is not None and league_match(boss, battle) == "verified"
+        if i is None:
+            return False
+        ids = {segs[i].get("boss"), *(t["boss"] for t in segs[i].get("teams") or [])}
+        return any(league_match(x, battle) == "verified" for x in self.bosses or [] if x.get("id") in ids)
 
     def _lifted(self) -> bool:
         return cap_lifted(self.segments, self.rules, None, self.bosses, self.ledger.trainer_begun)
@@ -197,13 +213,12 @@ class RulesEngine:
             self.segments, self.rules, badges, self.bosses, self.ledger.trainer_begun)
 
     def _ours(self, state) -> list:
-        """`_mons(state)` without the partner's Pokémon: in a partner battle, a Pokémon in `PARTNER_SLOTS` the run does
-        not own (as `_partner_slot`). Their keys are remembered, so the party still in its battle arrangement after
+        """`_mons(state)` without the partner's Pokémon: `seats.partner_slots`, those the run does
+        not own. Their keys are remembered, so the party still in its battle arrangement after
         the battle ends (the format then reads None) is read the same way. Identity is the key, never the slot."""
         led, party = self.ledger, getattr(state, "party", None) or []
-        if getattr(state, "battle_format", None) == "partner":
-            self._partner_keys |= {led.key(party[i]) for i in PARTNER_SLOTS if i < len(party)
-                                   and hasattr(party[i], "personality") and led.key(party[i]) not in led.party_mons}
+        self._partner_keys |= {led.key(party[i]) for i in partner_slots(
+            getattr(state, "battle_format", None), party, led, getattr(state, "party_order", "team"))}
         return [m for m in _mons(state) if led.key(m) not in self._partner_keys and led.key(m) not in led.temporary]
 
     def _name(self, m) -> str:
@@ -341,11 +356,11 @@ class RulesEngine:
         if isinstance(action, dict) and "orders" in action:
             return self._battle_orders_check(action["orders"], state)
         if isinstance(action, dict) and "item" in action:
-            return self._battle_item_check(action, state) or self._partner_slot(action.get("target"), state)
+            return self._partner_slot(action.get("target"), state) or self._battle_item_check(action, state)
         if isinstance(action, dict) and "switch" in action:
             # the slot is team order: read_state puts the in-battle party menu's battle order back, as the actor does
-            return (self._switch_slot(action["switch"], state)
-                    or self._partner_slot(action["switch"], state))
+            return (self._partner_slot(action["switch"], state)     # first: a partner's is never "dead by the rules"
+                    or self._switch_slot(action["switch"], state))
         if tool == "choose_party":
             return self._choose_party_check(args, state)
         if tool == "party_order":
@@ -377,6 +392,13 @@ class RulesEngine:
                     if self.cap_unread(self._badges(state)):
                         return (f"cap_unknown: the rules have level caps on but the current cap could not be read, so {a} "
                                 "is not used; pass allow_over_cap=True to use it anyway (logged as a rule_note)")
+                    held = cap is not None and self._game_holds(state, cap) and hasattr(m, "level") and (
+                        (self._profile.get("mechanics") or {}).get("exp_cap") or {}).get("game_cap", {}).get("candies")
+                    if held and m.level >= state.game_level_cap:
+                        return (f"rule_blocked: {self._name(m)} (Lv. {m.level}) is at the game's own level cap "
+                                f"({state.game_level_cap}), where the game itself refuses {a}")
+                    if held:        # the game cuts a candy's exp at its cap: none can pass ours
+                        cap = None
                     if cap is not None and candy and exp is None:
                         return (f"cap_unknown: this ROM's candy exp table is not known, so whether {a} stays under the "
                                 "level cap is unknown and it is not used; pass allow_over_cap=True to use it anyway "
@@ -465,7 +487,8 @@ class RulesEngine:
                          else "Use find_encounter(purpose=\"grind\")" if args.get("item") else "Pass purpose=\"grind\"")
                 return (f"rule_blocked: this area's encounter is already used ({name}); a wild battle here cannot "
                         f"be caught. {grind} to look for battles for experience")
-            risk = [] if key is None or args.get("confirm") else self._encounter_risk(state)
+            risk = [] if key is None or args.get("confirm") or self._no_table(map_, self._method(tool, args)) \
+                else self._encounter_risk(state)
             if risk:
                 return (f"encounter_at_risk: this is {name}'s one encounter: if it faints, flees or you run, the area "
                         f"is spent. At risk: {'; '.join(risk)}. Nothing was pressed: heal or get Poké Balls first, "
@@ -488,7 +511,7 @@ class RulesEngine:
         led = self.ledger
         if getattr(state, "mode", None) != "overworld" or led.battle_open:
             return None
-        entry = league_entry(self.segments, self.rules, self.bosses)
+        entry = league_entry(live_segments(self.segments, state, self._badges(state)), self.rules, self.bosses)
         if entry is None or self._lifted():
             return None
         four, cap, nb = entry
@@ -502,10 +525,11 @@ class RulesEngine:
                     "as a league_entry rule_note when the battle starts")
         return None
 
-    def _note_league_entry(self, put) -> None:
+    def _note_league_entry(self, put, state) -> None:
         """The call that lifted the league cap: a rule_note when its first League battle's entry was over the cap, its
         party unread, or its trainer matched only by D-339's lead evidence. Logged, never a refusal."""
-        league, cap = league_bosses(self.segments, self.bosses), _champion_cap(self.segments)
+        league = league_bosses(self.segments, self.bosses)
+        cap = _champion_cap(live_segments(self.segments, state, self._badges(state)))
         nb = _league_badges(self.segments, self.rules)    # as cap_lifted: a League boss match past the badges only
         battle = next(b for b in self.ledger.trainer_begun
                       if b["badges"] >= nb and any(league_match(x, b) for x in league))
@@ -678,26 +702,25 @@ class RulesEngine:
                 continue
             why = None
             if "item" in o:
-                why = self._battle_item_check(o, state) or self._partner_slot(o.get("target"), state)
+                why = self._partner_slot(o.get("target"), state) or self._battle_item_check(o, state)
             elif "switch" in o:
-                why = (self._switch_slot(o["switch"], state, o.get("pos"))
-                       or self._partner_slot(o["switch"], state))
+                why = (self._partner_slot(o["switch"], state)
+                       or self._switch_slot(o["switch"], state, o.get("pos")))
             if why:
                 return f"{why} (order for {o.get('pos')})"
         return None
 
     def _partner_slot(self, slot, state) -> str | None:
-        """rule_blocked when, in a partner battle, party index ``slot`` (0-based) is one of the partner's slots and
-        holds a Pokémon the run does not own: the partner's Pokémon are never ordered. Passes in any other format."""
-        if getattr(state, "battle_format", None) != "partner" or slot not in PARTNER_SLOTS or isinstance(slot, bool):
-            return None
+        """rule_blocked when, in a partner battle, party index ``slot`` (0-based) holds a partner's Pokémon
+        (`seats.partner_slots`): they are never ordered. Passes in any other format."""
+        fmt, order = getattr(state, "battle_format", None), getattr(state, "party_order", "team")
         party = getattr(state, "party", None) or []
-        if slot >= len(party):
+        if fmt != "partner" or not isinstance(slot, int) or isinstance(slot, bool) or not 0 <= slot < len(party):
             return None
         m = party[slot]
         if not hasattr(m, "personality"):
-            return UNREAD
-        if self.ledger.key(m) not in self.ledger.party_mons:
+            return UNREAD if order == "menu" or slot in PARTNER_SLOTS else None
+        if slot in partner_slots(fmt, party, self.ledger, order):
             return (f"rule_blocked: {self._name(m)} (slot {slot}) is your partner's Pokémon, not yours; it is never "
                     "sent out or given an item by you")
         return None
@@ -767,7 +790,7 @@ class RulesEngine:
                 if why.startswith("encounter_at_risk") else None
         map_ = [state.map_group, state.map_num]
         key = self.area_key(map_, method)
-        if not self.rules.first_per_area or key is None or self._exempt_map(map_) or (
+        if not self.rules.first_per_area or key is None or self._exempt_map(map_) or self._no_table(map_, method) or (
                 self.rules.count_from == "first_balls" and self._balls_received(lambda *a, **k: None, state) is False):
             return None
         name = (self.areas.get(self.area_of(map_)) or {}).get("name") or key
@@ -834,7 +857,7 @@ class RulesEngine:
                                    f"({outcome}): nothing more can be caught there")
             led.apply(ev)
         if not lifted and self._lifted():
-            self._note_league_entry(put)
+            self._note_league_entry(put, after)
         self._judge_late(tool, args, before, after, put)
 
         lost_battle = any(e.get("type") == "battle_end" and (e.get("data") or {}).get("outcome") == "lost"
@@ -953,7 +976,7 @@ class RulesEngine:
             self._badges_seen = None
         if na is not None and na > led.badges:
             for n in range(led.badges + 1, na + 1):
-                put("badge", {"badge": n, "new_cap": self.cap(n, getattr(after, "badges", None)),
+                put("badge", {"badge": n, "new_cap": self.cap(n, after),
                               **({"late": True} if nb is None or n <= nb else {})},
                     state=after, shot=True, milestone="badge")
 
@@ -973,38 +996,60 @@ class RulesEngine:
                     exp = getattr(m, "exp", None)
                     return f" ({exp_to_next(m.level, exp, rate)} exp to the next)" if rate and isinstance(exp, int) else ""
 
-                warnings = [f"{self._name(m)} is within one level of the cap ({cap}){left(m)}"
-                            for m in party if m.level == cap - 1]
-                at_cap = [m for m in party if m.level == cap]
-                share = False
-                if at_cap and self.exp_share_reader:
-                    try:
-                        es = self.exp_share_reader() or {}
-                    except Exception:  # noqa: BLE001 - an unreadable Exp. Share leaves the clause out
-                        es = {}
-                    share = es.get("kind") == "party" and es.get("on") is True
+                # nothing to learn from play where the game's own cap is read
+                seen = None if getattr(after, "game_level_cap", None) is not None else self._exp_stop_seen(
+                    cap, before, after, events, had_battle_end or (result or {}).get("reason") == "turn")
+                known = self._exp_stops.get(cap)
+                if seen is not None and seen != known and known is not False:   # once read to gain there, never "stops" again
+                    put("rule_note", {"note": "exp_stops_at_cap", "level": cap, "stops": seen}, state=after)   # a restart folds it back
+                    self._exp_stops[cap] = seen
+                    self.exp_news = (tool, f"read just now: this game stops exp at the cap ({cap}), so the warnings for "
+                                           "Pokémon at it end") if seen else None
+                    if seen:
+                        gift_warnings.append(self.exp_news[1])
+                warnings = [] if self._game_holds(after, cap) else [
+                    f"{self._name(m)} is within one level of the cap ({cap}){left(m)}"
+                    for m in party if m.level == cap - 1 and not self._is_dead(m)]
+                # every call that ends in a battle (the one it starts in included) carries it, as long as a KO can
+                # pass the cap; the battlers are not known here: every living member counts as if it fought
+                passing = self.exp_cap_note(after, cap=cap) if in_battle(after) else None
+                # `passing` says it once for all; and nothing to warn of where the game was read to stop EXP itself
+                at_cap = [] if passing or self._exp_stops_at(after, cap) else [
+                    m for m in party if m.level == cap and not self._is_dead(m)]
+                share = bool(at_cap) and self._team_share()
+                unsure = self._stop_unknown(after, cap)
                 # grind's estimate is for a live wild foe; anywhere else there is none and it is left out
-                foe = (getattr(after, "enemy_party", None) or [None])[0] \
+                foe = next(iter(self._as_paid((getattr(after, "enemy_party", None) or [])[:1], after)), None) \
                     if share and in_battle(after) and led.battle_kind == "wild" else None
                 bag = self._bag() if foe is not None else None
                 for m in at_cap:
                     w = f"{self._name(m)} is at the level cap ({cap}): it must not gain a level{left(m)}"
                     if share:
-                        w += "; the Exp. Share is on, so it still gains exp from every battle (set_exp_share switches it off)"
+                        w += "; the Exp. Share is on" + (
+                            " and it is not known yet whether this game stops exp at the cap: if not, it gains exp from "
+                            "every battle" if unsure else ", so it still gains exp from every battle") \
+                            + " (set_exp_share switches it off)"
                         # grind's bound; who was sent in is not known here, so as if ``m`` fought
                         if (upto := self._exp_up_to(m, foe, after, cap, bag)) is not None:
-                            w += f"; KO-ing or catching this foe is expected to give it up to {upto} exp"
+                            w += (f"; KO-ing or catching this foe would then give it up to {upto} exp" if unsure else
+                                  f"; KO-ing or catching this foe is expected to give it up to {upto} exp")
+                    elif unsure:
+                        w += "; it is not known yet whether this game stops exp at the cap"
                     warnings.append(w)
-                # every call that ends in a battle (the one it starts in included) carries it, as long as a KO can
-                # pass the cap; the battlers are not known here: every living member counts as if it fought
-                passing = self.exp_cap_note(after, cap=cap) if in_battle(after) else None
                 if passing:
-                    warnings.append(passing["note"])
+                    risk = [r for r in passing["members"] if r["passes_cap"]]
+                    warnings.append(
+                        f"a KO{' or catch' if led.battle_kind == 'wild' else ''} next turn could take past the level cap ({cap}): "
+                        + ", ".join(f"{r['name']} (Lv. {r['level']}, up to {r['gain_up_to']} exp)" for r in risk)
+                        + ("; not known yet whether this game stops exp at the cap"
+                           if unsure and any(r["level"] == cap for r in risk) else "") + " (details: battle_preview)")
         boss_exempt = bool(over) and self._capped_boss_battle(after)
         if over and not boss_exempt:   # soft: a warning on every action tool, never a refusal (D-571)
             do = "`bench` it until the cap rises" if rules.over_cap == "bench" else f"rule: {rules.over_cap}"
             warnings = [f"{self._name(m)} is over the level cap ({m.level} > {cap}): {do}"
                         for m in party if m.level > cap and not self._is_dead(m)] + warnings
+        if self.exp_news and self.exp_news[0] != tool:     # read in an inner call, whose own rules block no one sees
+            gift_warnings.append(self.exp_news[1])
         warnings += gift_warnings
         if why := self._league_entry_warning(after):
             warnings.append(why)
@@ -1064,11 +1109,101 @@ class RulesEngine:
                                "and this is its only chance; if it faints, flees or you run, the area is spent")
         return res
 
+    def _soft_cap(self) -> bool:
+        """The ROM is known to only cut the exp at its cap: a member there still gains."""
+        return ((self._profile.get("mechanics") or {}).get("exp_cap") or {}).get("kind") == "soft"
+
+    @staticmethod
+    def _game_holds(state, cap: int) -> bool:
+        """The game's own level cap is read and not above ``cap``: it cuts any gain there, so no EXP takes a member past it."""
+        own = getattr(state, "game_level_cap", None)
+        return own is not None and own <= cap
+
+    def _exp_stops_at(self, state, cap: int) -> bool | None:
+        """Whether the game stops EXP at level ``cap``: by its own cap when read, else as learned in play (None: unknown)."""
+        if getattr(state, "game_level_cap", None) is not None:
+            return self._game_holds(state, cap)
+        return self._exp_stops.get(cap)
+
+    def _stop_unknown(self, state, cap: int) -> bool:
+        """Whether the game stops EXP at ``cap`` itself was neither read nor is known of the ROM."""
+        return self._exp_stops_at(state, cap) is None and not self._soft_cap()
+
+    def _exp_stop_seen(self, cap: int, before, after, events, settled: bool) -> bool | None:
+        """Whether this call read the game itself stopping EXP at level ``cap``: True when a member at it before and
+        after gained 0 by its own page, or took a KO that raised another member's EXP and not its own (without that
+        rise the battle may give no EXP at all), or got none, alive, from a KO by which the Exp. Share raised a member
+        that never fought in this battle; False when one's EXP rose; None when neither was read. ``settled``:
+        the call ended past the KO's EXP. A cap that rose in the call, a name two members share, or a
+        known soft cap (it only cuts EXP: a small gain may round to 0) is no evidence."""
+        if before is None or after is None or self._soft_cap() or self.state_cap(before) != cap:
+            return None
+        was = {m.personality: m for m in self._ours(before)}
+        pairs = [(was[m.personality], m) for m in self._ours(after) if m.personality in was]
+        exp = {b.personality: (getattr(b, "exp", None), getattr(a, "exp", None)) for b, a in pairs}
+        rose = {k for k, (x, y) in exp.items() if isinstance(x, int) and isinstance(y, int) and y > x}
+        at = {}
+        for b, a in pairs:
+            if b.level == cap:
+                if b.personality in rose:
+                    return False
+                if a.level == cap:
+                    at.setdefault(self._name(b).casefold(), []).append(b.personality)
+        names = [self._name(m).casefold() for m in getattr(after, "party", None) or [] if hasattr(m, "personality")]
+        at = {n: ks[0] for n, ks in at.items() if names.count(n) == 1}
+        turns = [e.get("data") or {} for e in events or [] if e.get("type") == "turn"]
+        hits = [h for d in turns for h in d.get("hits") or []]
+        ko = any(e.get("type") == "ko" for e in events or []) or any(
+            h.get("side") == "you" and h.get("hp_after") == 0 and h.get("hp_before") for h in hits)
+        kinds = [e.get("type") for e in events or []]
+        second = "battle_end" in kinds and "battle_start" in kinds[kinds.index("battle_end"):]    # `fought` is the next battle's
+        if ko and settled and not second and self.ledger.fought is not None:
+            hit = {str(h.get("attacker") or "").casefold() for h in hits if h.get("side") == "you"}
+            benched = any(a.personality in rose - self.ledger.fought and self._name(a).casefold() not in hit for _, a in pairs)
+            stayed = any(b.level == a.level == cap and b.hp > 0 and a.hp > 0 and not getattr(a, "is_egg", False)
+                         and isinstance(exp[a.personality][0], int) and exp[a.personality][0] == exp[a.personality][1]
+                         for b, a in pairs)
+            if benched and stayed and self._team_share():
+                return True
+        for d in turns:
+            page = "\n".join([str(d.get("text") or ""), *map(str, d.get("lines") or [])])
+            if any(n.casefold() in at for n in GAINED_NO_EXP.findall(page)):
+                return True
+            for h in d.get("hits") or []:
+                k = at.get(str(h.get("attacker") or "").casefold()) if h.get("side") == "you" else None
+                if k is not None and settled and rose and h.get("hp_after") == 0 and h.get("hp_before") \
+                        and None not in exp[k] and exp[k][0] == exp[k][1]:
+                    return True
+        return None
+
+    def _team_share(self) -> bool:
+        """An Exp. Share for the whole party is read as on (unreadable: False)."""
+        try:
+            es = (self.exp_share_reader() if self.exp_share_reader else None) or {}
+        except Exception:  # noqa: BLE001 - an unreadable Exp. Share is no evidence
+            es = {}
+        return es.get("kind") == "party" and es.get("on") is True
+
     def _bag(self):
         try:
             return self.bag_reader() if self.bag_reader is not None else None
         except Exception:  # noqa: BLE001 - unreadable: the Exp. Charm is assumed in it
             return None
+
+    def _as_paid(self, foes: list, state) -> list:
+        """Copies of the battle's ``foes``, each with the highest ``exp_yield`` its KO can pay (exp_species_reader: a
+        transformed one, or one that can transform); left as they are when that is unread."""
+        try:
+            forms = self.exp_species_reader(foes, self._ours(state)) if self.exp_species_reader else None
+        except Exception:  # noqa: BLE001 - the ROM tables unread: the party's species
+            forms = None
+        out = []
+        for f, ids in zip(foes, forms or [()] * len(foes)):
+            if known := [y for i in ids if (y := (self.species.get(i) or {}).get("exp_yield"))]:
+                f = copy.copy(f)
+                f.exp_yield = max(known)
+            out.append(f)
+        return out
 
     def _exp_up_to(self, m, foe, state, cap, bag, trainer: bool = False) -> int | None:
         """exp_estimate's upper bound for one KO of ``foe`` by member ``m``, every exp_bonus counted; None when the
@@ -1080,7 +1215,7 @@ class RulesEngine:
 
         from pipeline.exec.grind import exp_bonus, exp_estimate, exp_gen
 
-        fy = (self.species.get(getattr(foe, "species", None)) or {}).get("exp_yield")
+        fy = getattr(foe, "exp_yield", None) or (self.species.get(getattr(foe, "species", None)) or {}).get("exp_yield")
         if not fy or not isinstance(getattr(foe, "level", None), int):
             return None
         gen = exp_gen(self._profile)
@@ -1089,13 +1224,17 @@ class RulesEngine:
         if (trainer or self.ledger.battle_kind != "wild") and (gen is None or gen < 7):
             bonus *= Fraction(3, 2)
         return exp_estimate(fy, foe.level, m.level, gen=gen, bonus=bonus, cap=cap,
-                            exp_cap=(self._profile.get("mechanics") or {}).get("exp_cap"))
+                            exp_cap=(self._profile.get("mechanics") or {}).get("exp_cap"),
+                            setting=getattr(state, "exp_setting", None))
 
-    def _passes_cap(self, m, gain: int, cap: int) -> tuple[int | None, bool]:
-        """(exp to the next level or None when unread, whether ``gain`` exp takes ``m`` past ``cap``)."""
+    def _passes_cap(self, m, gain: int, cap: int, state) -> tuple[int | None, bool]:
+        """(exp to the next level or None when unread, whether ``gain`` exp takes ``m`` past ``cap``: no one where the
+        game's own cap holds (_game_holds), nor one at a cap where the game was seen to stop EXP itself."""
         from pipeline.state.storage import exp_for_level, exp_to_next, level_from_exp
 
         rate = (self.species.get(getattr(m, "species", None)) or {}).get("growth_rate")
+        if self._game_holds(state, cap) or (m.level == cap and self._exp_stops_at(state, cap)):
+            return (exp_to_next(m.level, m.exp, rate) if rate and isinstance(getattr(m, "exp", None), int) else None), False
         if rate and isinstance(getattr(m, "exp", None), int):
             return exp_to_next(m.level, m.exp, rate), level_from_exp(m.exp + gain, rate) > cap
         if rate:      # exp unread: taken at the top of its level, one short of the next
@@ -1124,7 +1263,7 @@ class RulesEngine:
                 rows.append({"name": self._name(m), "level": m.level, "cap": cap, "exp_to_next": None,
                              "gain_up_to": None, "passes_cap": None})
                 continue
-            to_next, passes = self._passes_cap(m, sum(gains), cap)
+            to_next, passes = self._passes_cap(m, sum(gains), cap, state)
             rows.append({"name": self._name(m), "level": m.level, "cap": cap, "exp_to_next": to_next,
                          "gain_up_to": sum(gains), "passes_cap": passes})
         over = ", ".join(r["name"] for r in rows if r["passes_cap"])
@@ -1134,6 +1273,10 @@ class RulesEngine:
             f"(level cap {cap})" + (", and in this double battle both Pokémon on the field gain" if double else "")
             + (f". It can take past the cap (then it is benched): {over}" if over else
                "" if unknown else ". It takes no one past the cap")
+            + (f". The game itself stops exp at Lv. {state.game_level_cap}: what is past that is lost"
+               if self._game_holds(state, cap) and state.game_level_cap < 100 else "")
+            + (". Not known yet: whether this game stops exp at the cap" if self._stop_unknown(state, cap) and any(
+                r["level"] == cap and r["passes_cap"] for r in rows) else "")
             + (". The team's exp is not fully known (a foe's exp yield or level is unknown): gain_up_to and "
                "passes_cap are None" if unknown else "") + ".")}
         if over_cap:
@@ -1161,7 +1304,7 @@ class RulesEngine:
         foes = [f for f in getattr(state, "enemy_party", None) or [] if not isinstance(f, dict) and (getattr(f, "hp", 1) or 0) > 0]
         if cap is None or getattr(state, "mode", None) != "battle" or not foes:
             return None
-        foes = [f for f in foes if f.personality in (battlers or ())] or foes
+        foes = self._as_paid([f for f in foes if f.personality in (battlers or ())] or foes, state)
         try:
             es = (self.exp_share_reader() if self.exp_share_reader else None) or {}
         except Exception:  # noqa: BLE001 - unreadable: counted as on
@@ -1182,7 +1325,7 @@ class RulesEngine:
             if not gains:
                 continue
             gain = sum(g for g, _ in gains)
-            to_next, passes = self._passes_cap(m, gain, cap)
+            to_next, passes = self._passes_cap(m, gain, cap, state)
             rows.append({"name": self._name(m), "level": m.level, "cap": cap, "exp_to_next": to_next,
                          "gain_up_to": gain,
                          "from": " and ".join((self.species.get(f.species) or {}).get("name") or str(f.species)
@@ -1197,15 +1340,23 @@ class RulesEngine:
         if not any(r["passes_cap"] for r in rows):
             return None
         wild = self.ledger.battle_kind == "wild"
-        who = " ".join(f"{r['name']} (Lv. {r['level']}, cap {cap}, "
-                       + (f"{r['exp_to_next']} exp to the next level" if r["exp_to_next"] is not None else "exp unread")
-                       + f") can gain up to {r['gain_up_to']} exp in one turn from a KO of {r['from']}"
-                       + (" or its catch" if wild else "") + ", which can take it past the level cap (then it is benched)."
-                       for r in rows if r["passes_cap"])
+        risk = [r for r in rows if r["passes_cap"]]
+        who = "; ".join(f"{r['name']} (Lv. {r['level']}, "
+                        + (f"{r['exp_to_next']} exp to the next level" if r["exp_to_next"] is not None else "exp unread")
+                        + f") can gain up to {r['gain_up_to']} exp from {r['from']}" for r in risk) \
+            + f". One turn can take {'it' if len(risk) == 1 else 'each'} past the level cap ({cap}; then it is benched)"
+        most = ((self._profile.get("mechanics") or {}).get("exp_cap") or {}).get("setting_max") \
+            if getattr(state, "exp_setting", None) is None else None
+        who += (". The numbers are upper bounds"
+                + (": this ROM's exp formula is not recorded, so every possible bonus is counted and the real gain can be "
+                   "far lower" if gen is None else "")
+                + (f", with the game's own exp setting taken at its highest (x{most})" if most else "") + ".")
+        if any(r["level"] == cap for r in risk) and self._stop_unknown(state, cap):
+            who += " Not known yet: whether this game stops exp at the cap."
         return {"members": rows, **({"if_sent_in": sent_in} if sent_in else {}), "note": (
             ("a catch gives exp as a KO does, to" if wild else "a KO gives exp to")
             + " the Pokémon that fought the foe"
-            + ("" if share_off else " and, with the Exp. Share on, half to the rest of the party")
+            + ("" if share_off else " and, with the Exp. Share on, up to half to the rest of the party")
             + f": {who} Your call" + (": catching is still allowed" if wild else "")
             + ". Switching it out now does not help: "
             + ("every Pokémon sent out against this foe gets the full amount (exp is not split), so sending more in"
@@ -1249,6 +1400,11 @@ class RulesEngine:
             return None
         return st if isinstance(st, dict) and isinstance(st.get("boxes"), list) else None
 
+    def boxed_mon(self, personality):
+        """The Pokémon of that personality in a PC box; None when there is none or the PC is unread."""
+        return next((x["mon"] for b in (self._pc_storage() or {"boxes": []})["boxes"] for x in b["mons"]
+                     if getattr(x["mon"], "personality", None) == personality), None)
+
     def boxed_fallen(self) -> list:
         """The Pokémon at 0 HP in any PC box, Eggs left out; [] when the PC is unread."""
         return [x["mon"] for b in (self._pc_storage() or {"boxes": []})["boxes"] for x in b["mons"]
@@ -1285,7 +1441,7 @@ class RulesEngine:
         hp = getattr(m, "hp", 1)          # a boxed Pokemon of an unknown species has HP None: not a death
         led, k = self.ledger, self.ledger.key(m)
         # a borrowed Pokémon that fainted is no death of ours, but it is never fielded again, healed or not
-        return k in led.dead or (hp is not None and hp <= 0) or (k in led.temporary and k in led.faints)
+        return k in led.dead or (hp is not None and hp <= 0 and not getattr(m, "is_egg", False)) or (k in led.temporary and k in led.faints)
 
     def _pc_check(self, tool, args, state) -> str | None:
         """The PC's Nuzlocke rules, before any press. Anything the executor refuses on its own (bad slot, bad box,
@@ -1508,14 +1664,22 @@ class RulesEngine:
                 method == "unknown" and any(k.startswith(f"{area}:") for k in used_keys))
         return used
 
+    def _no_table(self, map_, method: str) -> bool:
+        """No wild table for `method` on `map_` (or a map in no area, when the areas data loaded: missing data is not
+        "no table"): no wild battle can start that way, so no encounter is at stake. A method this does not know
+        (or "unknown") is not "no table": False."""
+        if method not in ("land", "water", "rock_smash", "rod"):
+            return False
+        area = self.areas.get(self.area_of(map_)) or {}
+        return (area == {} and bool(self.areas)) or ("by_map" in area and not any(
+            t == method or (method == "rod" and t.endswith("_rod"))
+            for t in area["by_map"].get(f"{map_[0]}.{map_[1]}") or []))
+
     def _grind_unused(self, map_, method: str) -> str | None:
         """rule_blocked when the encounter slot `method` on `map_` is still unused: a battle for experience there
         would spend it (grind_battles and find_encounter(purpose="grind") alike). A map with no wild table for the
-        method (or in no area, when the areas data loaded: missing data is not "no table") has nothing to spend: None."""
-        area = self.areas.get(self.area_of(map_)) or {}
-        if (area == {} and self.areas) or ("by_map" in area and not any(
-                t == method or (method == "rod" and t.endswith("_rod"))
-                for t in area["by_map"].get(f"{map_[0]}.{map_[1]}") or [])):
+        method (_no_table) has nothing to spend: None."""
+        if self._no_table(map_, method):
             return None
         key = self.area_key(map_, method)
         if key is None or self._slot_used(map_, method):
@@ -1531,7 +1695,7 @@ class RulesEngine:
             return "static"
         if tool in ("fish", "find_encounter", "grind"):     # the tool says how it found the battle (grind: land)
             method = str(args.get("rod") or args.get("method") or "land").lower().replace(" ", "_")
-            return "rod" if method in ("old_rod", "good_rod", "super_rod", "fishing", "fish") else method
+            return "rod" if rod_key(method) else method         # every rod name the fish tool takes
         if tool in WALK_TOOLS or tool == "use_item" and self._lures(args.get("item")):
             try:
                 surfing = self.surf_reader() if self.surf_reader is not None else None
@@ -1687,11 +1851,13 @@ class RulesEngine:
         area = self.area_of(map_)
         key = None if area is None else self.area_key(map_, "static")
 
-        def verdict() -> tuple[bool, str]:
+        def verdict(shiny) -> tuple[bool, str]:
             nonlocal starter
             if starter:
                 starter = False
                 return False, "starter"
+            if shiny and self.rules.shiny_clause:
+                return False, "shiny clause: always usable, does not use the area"
             if not self.rules.static_and_gift_count:
                 return False, "static_and_gift_count is off"
             if area is None:
@@ -1702,8 +1868,8 @@ class RulesEngine:
                 return False, "no Poké Balls received yet: the gift does not use the area"
             return True, "gift uses the area's encounter"     # an unread bag (None) fails closed: the gift uses the area
 
-        def gift(data: dict) -> None:
-            counts, why = verdict()
+        def gift(data: dict, shiny) -> None:
+            counts, why = verdict(shiny)
             unusable = why == "area already used"     # D-177: kept and named, never fielded
             put("gift", {"area_id": area, "area_key": key, **data, "counts": counts, "why": why,
                          **({"usable": False} if unusable else {})}, state=after)
@@ -1733,7 +1899,7 @@ class RulesEngine:
             gift({"species": m.species, "family": self.families.get(m.species, m.species),
                   "personality": m.personality, "nickname": m.nickname, "level": m.level, **({"egg": True} if egg else {}),
                   **({"unknown": ["loan_or_gift"]} if unsure else {}),
-                  **({"in_game_trade": t} if (t := self._traded.get(led.key(m))) else {})})
+                  **({"in_game_trade": t} if (t := self._traded.get(led.key(m))) else {})}, getattr(m, "shiny", None))
             if not egg:                 # an Egg cannot be named: its hatch asks
                 self._nickname_note(after, m, put)
         party = {m.personality for m in _mons(after)}
@@ -1751,9 +1917,11 @@ class RulesEngine:
                     state=after)
                 owned.add(led.key(d))
                 continue
+            boxed = self.boxed_mon(d["personality"])
+            level = d["level"] if d.get("level") is not None else getattr(boxed, "level", None)
             gift({"species": d.get("species"), "family": self.families.get(d.get("species"), d.get("species")),
-                  "personality": d["personality"], "nickname": d.get("name"), "level": d.get("level"),
-                  **({} if d.get("level") is not None else {"unknown": ["level"]}), "where": "box"})
+                  "personality": d["personality"], "nickname": d.get("name"), "level": level,
+                  **({} if level is not None else {"unknown": ["level"]}), "where": "box"}, getattr(boxed, "shiny", None))
             owned.add(led.key(d))
         return warnings
 
@@ -1799,7 +1967,8 @@ class RulesEngine:
         it open until a `nickname` event names that Pokémon."""
         if self.rules.nicknames_required and self._party_nickname(after, m.personality, m.species) is None:
             put("rule_note", {"note": "nickname_missing", "personality": m.personality, "species": m.species,
-                              "why": "nicknames are required: answer yes to the game's nickname question, then `nickname`"},
+                              "why": "nicknames are required: answer yes to the game's nickname question, then `nickname`; "
+                                     "if the game asks nothing, a Name Rater renames it"},
                 state=after)
 
     def _on_hatch(self, after, put) -> None:

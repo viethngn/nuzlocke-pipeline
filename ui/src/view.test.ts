@@ -81,6 +81,16 @@ describe("currentSay", () => {
     expect(currentSay({ card: battle(false, null, null), feed })).toEqual(newest);
     expect(currentSay({ card: area, feed: [...feed, item("4", "narration")] })?.id).toBe("4");
   });
+  it("gives the narration of the battle card before its reason", () => {
+    const say = (action: boolean, chosen = false, id = "1") =>
+      currentSay({ card: { ...battle(chosen, "switch to Moss", "It kills."), said: { id, action } } as Card, feed });
+    expect(say(true)).toEqual({ id: "1", text: "text 1", action: "switch to Moss" });
+    expect(say(false)).toEqual({ id: "1", text: "text 1", action: null }); // an earlier turn's headline
+    expect(say(true, true)).toEqual({ id: "1", text: "text 1", action: null });
+    // it has left the feed, or there is none: the reason, as before
+    expect(say(false, false, "gone")).toEqual({ id: null, text: "It kills.", action: "switch to Moss" });
+    expect(currentSay({ card: { ...battle(true, null, "It kills."), said: null } as Card, feed })?.text).toBe("It kills.");
+  });
   it("is null when there is nothing to say", () => {
     expect(currentSay({ card: area, feed: [] })).toBeNull();
     expect(currentSay({ card: area, feed: [item("3", "catch")] })).toBeNull();

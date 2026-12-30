@@ -5,8 +5,12 @@ import pytest
 from pipeline.emu.client import KeyPress
 from pipeline.exec.executor import Executor
 from pipeline.rom.profile import Profile, Symbol
+from pipeline.state.reader import Obj
 from pipeline.world import behaviors as B
-from tests.test_executor import DELTA, H, W, FakeCache, Sim, make_world
+from pipeline.world.gates import GateRoom
+from pipeline.world.mapdata import ObjectEvent, Warp
+from tests.test_executor import DELTA, H, W, FakeCache, Sim, _trig, _with_triggers, make_world
+from tests.test_gates import L1, TABLES, puzzle
 
 AVATAR, AUTORUN, SB2_PTR = 0x0200588C, 0x02001234, 0x030051BC
 MSGS = {"on": "Auto Run Enabled.", "off": "Auto Run Disabled."}     # measured on Seaglass (profile mechanics.run)
@@ -355,3 +359,391 @@ def test_a_walk_never_changes_the_tracked_state():
     sim.auto = False                                 # e.g. a map where running is refused: steps walk
     ex.walk_to(2, 0)
     assert ex.running()["on"] is True and "message" in ex.running()["source"]
+
+
+# -- one press held over a straight run of plain tiles (_stretch) ---------------------------------------------------
+
+LONG = 17
+ALONG = [(x, 0) for x in range(LONG)]
+
+
+def tiles_held(hold):
+    """How many tiles the walker meant a press to cover: (n - 1) run steps of 8 frames and a 6-frame tap; a surfer
+    taps for 3 frames."""
+    if hold == 3:
+        return 1
+    assert (hold - 6) % 8 == 0 and hold <= 94
+    return (hold - 6) // 8 + 1
+
+
+class HeldSim(GameSim):
+    """GameSim with a held press played tile by tile, as the base game does: a held turn takes its 8 frames before the
+    first step, `on_tile(sim)` runs as each tile is entered, and a lock, a battle or a map change ends the walking.
+    `flags` is what gPlayerAvatar.flags reads (0x21 on foot; 0 makes the walker tap, as before the change)."""
+
+    def __init__(self, *a, flags=0x21, frames=None, on_tile=None, **kw):
+        super().__init__(*a, **kw)
+        self.flags, self.frames, self.on_tile = flags, frames, on_tile
+        self.log = []                          # (tile pressed from, tiles meant)
+        self.into = []                         # frames the last step still had to land at each press
+
+    def read(self, a, b=None):
+        return bytes([self.flags]) if a == AVATAR else super().read(a, b)
+
+    def press(self, seq):
+        k = seq[0]
+        key, t = k.keys[0], k.hold
+        self.seqs.append((k.keys, k.hold, k.release))
+        self.presses.append(key)
+        self.into.append(self.landing)
+        self.log.append(((self.s.x, self.s.y), tiles_held(k.hold)))
+        t, self.landing = t - self.landing, max(0, self.landing - t - k.release)
+        if t > 0 and self.s.facing != key.lower():
+            self.s.facing = key.lower()
+            t -= 8
+        n = self.frames or (8 if self.auto or "B" in k.keys else 16)
+        place = (self.s.map_group, self.s.map_num)
+        while t > 0 and self.s.mode == "overworld" and (self.s.map_group, self.s.map_num) == place:
+            before = (self.s.x, self.s.y)
+            self.step(key, 1)
+            t -= n
+            if (self.s.x, self.s.y) != before:
+                self.landing = max(0, -t - k.release)
+                if self.on_tile:
+                    self.on_tile(self)
+
+
+def way(tiles, w=LONG, h=H, behaviours=None, elev=None, warps=(), **kw):
+    """A map where only `tiles` are open."""
+    cells = {(x, y): (1, 0) for x in range(w) for y in range(h) if (x, y) not in tiles}
+    kw = {"facing": "right", "auto": True, **kw}
+    return HeldSim(make_world(behaviours, warps, {**cells, **(elev or {})}, w, h), walls=set(cells), **kw)
+
+
+def held_make(sim, prof=None):
+    return make(sim, prof or profile(timing=True))
+
+
+def sees(ex, *tiles):
+    ex._watchers = lambda s, world, objects=None: [{"tiles": set(tiles), "at": [9, 3], "trainer": "Youngster"}]
+
+
+@pytest.mark.parametrize("transition_byte", [True, False])
+@pytest.mark.parametrize("auto,facing", [(True, "right"), (True, "up"), (False, "right"), (False, "up")])
+def test_a_held_walk_round_a_corner_enters_every_planned_tile_once(auto, facing, transition_byte):
+    plan = ALONG + [(LONG - 1, y) for y in range(1, H)]
+    sim = way(plan, auto=auto, facing=facing)
+    prof = profile(timing=True)
+    if not transition_byte:
+        del prof.layouts["PlayerAvatar"]["tile_transition_off"]
+    r = held_make(sim, prof).walk_to(*plan[-1])
+    assert (r["status"], r["reason"]) == ("done", "reached") and sim.visited == plan[1:]
+    assert r["steps"] == len(plan) - 1 and len(sim.presses) < len(plan) - 1
+    if auto:            # a held turn costs one tile of the press that turned him
+        assert sim.log == ([((0, 0), 12), ((12, 0), 4)] if facing == "right" else [((0, 0), 12), ((11, 0), 5)]) + [
+            ((16, 0), 5), ((16, 4), 1)]
+
+
+@pytest.mark.parametrize("transition_byte", [True, False])
+def test_a_walk_step_begun_on_the_last_frame_of_a_hold_has_landed_before_the_next_press(transition_byte):
+    sim = way(ALONG, auto=False)
+    sim.landing = 13                           # shifts his steps: the 94-frame hold ends one frame into one
+    prof = profile(timing=True)
+    if not transition_byte:
+        del prof.layouts["PlayerAvatar"]["tile_transition_off"]
+    r = held_make(sim, prof).walk_to(16, 0)
+    assert r["steps"] == 16 and sim.visited == ALONG[1:] and set(sim.into[1:]) == {0}
+
+
+def test_hold_b_is_held_with_the_direction_and_only_then():
+    for choose, keys, presses in ((True, ("Right", "B"), 2), (False, ("Right",), 5)):
+        sim = way(ALONG, auto=False)
+        ex = held_make(sim, profile({"kind": "hold_b", "key": "B"}, timing=True))
+        if choose:
+            ex.set_running(True)
+        assert ex.walk_to(16, 0)["steps"] == 16 and sim.visited == ALONG[1:]
+        assert sim.seqs[0] == (keys, 94, 3) and {k for k, _, _ in sim.seqs} == {keys} and len(sim.seqs) == presses
+
+
+def _behaviour(mb):
+    return lambda: (way(ALONG, behaviours={(8, 0): mb}), None)
+
+
+def _npc(movement, x=8, y=1, follower=False, ttype=0, rng=0):
+    def build():
+        sim = way(ALONG)
+        sim.s.objects = [Obj(4, x, y, 0, 0, follower)]
+        if movement is not None:
+            sim.world.map.objects = [ObjectEvent(4, 0, x, y, 0, 0, 0, movement, ttype, rng)]
+        return sim, None
+    return build
+
+
+def _seen():
+    sim = way(ALONG)
+    ex = held_make(sim)
+    sees(ex, (8, 0))
+    return sim, ex
+
+
+def _sand():
+    sim = way(ALONG, behaviours={(8, 0): B.MB_FOOTPRINTS})       # plain by its id, but this ROM's table gives it encounters
+    sim.world.tile_attrs = {"encounter": {B.MB_FOOTPRINTS}, "surfable": set()}
+    return sim, None
+
+
+def _trigger():
+    sim = way(ALONG)
+    ex = _with_triggers(sim, _trig((8, 0), kind="scene", moves=False))
+    ex.profile = profile(timing=True)
+    return sim, ex
+
+
+@pytest.mark.parametrize("build", [
+    pytest.param(_behaviour(B.MB_TALL_GRASS), id="grass"),
+    pytest.param(_behaviour(B.MB_CAVE), id="cave floor"),
+    pytest.param(_sand, id="desert sand with encounters"),
+    pytest.param(_behaviour(B.MB_WALK_EAST), id="forced movement"),
+    pytest.param(_behaviour(0xEE), id="unknown behaviour"),
+    pytest.param(lambda: (way(ALONG, elev={(8, 0): (0, 3)}), None), id="elevation"),
+    pytest.param(lambda: (way(ALONG, elev={(8, 0): (0, 15)}), None), id="bridge elevation"),
+    pytest.param(_npc(2), id="wandering npc beside it"),
+    pytest.param(_npc(None), id="npc without a template beside it"),
+    pytest.param(_seen, id="trainer sight with fight_trainers"),
+    pytest.param(_trigger, id="step trigger"),
+])
+def test_a_stretch_ends_before_a_special_tile_which_is_tapped_onto_and_off(build):
+    sim, ex = build()
+    r = (ex or held_make(sim)).walk_to(16, 0, fight_trainers=True)
+    assert r["status"] == "done" and r["steps"] == 16 and sim.visited == ALONG[1:]
+    assert sim.log == [((0, 0), 7), ((7, 0), 1), ((8, 0), 1), ((9, 0), 7)]
+
+
+def test_a_stretch_ends_before_ice_whose_one_tap_carries_him_off_it():
+    sim = way(ALONG, behaviours={(8, 0): B.MB_ICE})
+    sim.on_tile = lambda sim: HeldSim.step(sim, "Right") if (sim.s.x, sim.s.y) == (8, 0) else None      # ice: no input
+    r = held_make(sim).walk_to(16, 0)
+    assert r["status"] == "done" and r["steps"] == 15 and sim.visited == ALONG[1:]
+    assert sim.log == [((0, 0), 7), ((7, 0), 1), ((9, 0), 7)]
+
+
+@pytest.mark.parametrize("build,plan", [
+    pytest.param(_npc(8), [12, 4], id="an npc that never moves"),
+    pytest.param(_npc(None, follower=True), [12, 4], id="the follower"),
+    pytest.param(_npc(2, y=2), [12, 4], id="a wandering npc two tiles off"),
+    # sight range 3 + 6 tiles it may walk meanwhile: (2, 0) to (14, 0) are within 9 of (8, 3)
+    pytest.param(_npc(0x39, y=3, ttype=1, rng=3), [1] * 16, id="a trainer that moves in an unknown way"),
+])
+def test_which_objects_near_the_way_end_a_stretch(build, plan):
+    sim, _ = build()
+    assert held_make(sim).walk_to(16, 0, fight_trainers=True)["status"] == "done"
+    assert [n for _, n in sim.log] == plan
+
+
+@pytest.mark.parametrize("movement,loaded,hidden,plan", [
+    # sight range 1 + 6 tiles it may walk: (4, 0) to (12, 0) are within 7 of (8, 3)
+    (0x39, True, False, [3] + [1] * 10 + [3]), (0x39, False, False, [3] + [1] * 10 + [3]),
+    (0x39, False, True, [12, 4]), (8, False, False, [12, 4])],
+    ids=["loaded", "only a template", "hidden by its flag", "a template that never moves"])
+def test_an_unknown_moving_trainer_clears_the_same_tiles_before_it_loads(movement, loaded, hidden, plan):
+    sim, _ = _npc(movement, y=3, ttype=1, rng=1)()
+    sim.world.map.objects[0].flag_id = 9
+    sim.s.flags = bytes([0, 2 if hidden else 0])
+    if not loaded:
+        sim.s.objects = []
+    assert held_make(sim).walk_to(16, 0, fight_trainers=True)["status"] == "done"
+    assert [n for _, n in sim.log] == plan
+
+
+def _gate_room(sim, ex):
+    room = GateRoom(puzzle((3, 4, L1, 0)), TABLES)
+    room.orient_from_vars = lambda var: (0,)
+    ex._gate_room = lambda s: (room, (0,))
+
+
+@pytest.mark.parametrize("change", [
+    *(pytest.param(lambda sim, ex, f=f: setattr(sim, "flags", f), id=f"flags {f:#x}")
+      for f in (0x00, 0x20, 0x22, 0x23, 0x24, 0x28, 0x30, 0x31)),
+    pytest.param(lambda sim, ex: ex.profile.symbols.clear(), id="no gPlayerAvatar"),
+    pytest.param(lambda sim, ex: setattr(sim.world.map, "map_type", 5), id="underwater map"),
+    pytest.param(lambda sim, ex: setattr(sim.s.party[1], "status", 0x08), id="poisoned member"),
+    pytest.param(lambda sim, ex: setattr(sim.s.party[1], "status", 0x80), id="badly poisoned member"),
+    pytest.param(_gate_room, id="gate room"),
+])
+def test_a_walk_that_must_not_hold_taps_every_tile(change):
+    sim = way(ALONG, party=(10, 10))
+    ex = held_make(sim)
+    change(sim, ex)
+    r = ex.walk_to(16, 0)
+    assert r["status"] == "done" and r["steps"] == 16
+    assert [k[1:] for k in sim.seqs] == [(3, 6) if sim.flags & 0x08 else (6, 3)] * 16
+
+
+# -- surfing: a tile takes 4 frames on Heart & Soul, 8 upstream ------------------------------------------------------
+
+def surfer(tiles, frames=4, **kw):
+    return way(tiles, behaviours={t: B.MB_OCEAN_WATER for t in tiles}, flags=0x28, frames=frames, **kw)
+
+
+@pytest.mark.parametrize("frames", [4, 8])
+def test_a_surfing_walk_round_a_corner_enters_each_tile_once_and_a_turn_is_no_bump(frames, monkeypatch):
+    bumps = []
+    monkeypatch.setattr("pipeline.exec.executor.observe_blocker", lambda *a: bumps.append(a))
+    plan = ALONG[:6] + [(5, y) for y in range(1, 5)]
+    sim = surfer(plan, frames, facing="up")
+    r = held_make(sim).walk_to(*plan[-1])
+    assert (r["status"], r["reason"]) == ("done", "reached") and sim.visited == plan[1:]
+    assert sim.presses == ["Right"] * 6 + ["Down"] * 5 and bumps == []       # each way: a turn, then one tile a press
+    assert {k[1:] for k in sim.seqs} == {(3, 6)}
+
+
+@pytest.mark.parametrize("frames", [4, 8])
+def test_surfing_steps_round_a_corner_move_one_tile_each(frames):
+    plan = ALONG[:4] + [(3, 1), (3, 2)]
+    sim = surfer(plan, frames, facing="up")
+    ex = held_make(sim)
+    for d, n in (("right", 3), ("down", 2)):
+        r = ex.step(d, n)
+        assert (r["status"], r["reason"], r["steps"]) == ("done", "stepped", n)
+    assert sim.visited == plan[1:]
+
+
+def test_a_surfer_who_goes_ashore_mid_walk_is_tapped_as_on_foot_from_the_shore_on():
+    def ashore(sim):
+        if sim.s.x == 8:
+            sim.flags, sim.frames = 0x21, None
+    sim = way(ALONG, behaviours={t: B.MB_OCEAN_WATER for t in ALONG[:8]}, flags=0x28, frames=4, on_tile=ashore)
+    sim.s.party[0].status = 0x08               # poisoned: taps on land too, no held stretch
+    assert held_make(sim).walk_to(16, 0)["status"] == "done" and sim.visited == ALONG[1:]
+    assert [k[1:] for k in sim.seqs] == [(3, 6)] * 8 + [(6, 3)] * 8
+
+
+def test_running_by_b_keeps_b_held_in_a_surfer_s_tap():
+    sim = surfer(ALONG, auto=False)
+    ex = held_make(sim, profile({"kind": "hold_b", "key": "B"}, timing=True))
+    ex.set_running(True)
+    assert ex.walk_to(4, 0)["status"] == "done" and sim.visited == ALONG[1:5]
+    assert sim.seqs == [(("Right", "B"), 3, 6)] * 4
+
+
+def test_a_burned_member_does_not_stop_the_holding():
+    sim = way(ALONG)
+    sim.s.party[0].status = 0x10
+    assert held_make(sim).walk_to(16, 0)["status"] == "done" and len(sim.presses) == 2
+
+
+@pytest.mark.parametrize("dest,holds", [((0, 1), [94, 22, 6]), ((0, 0), [6] * 16)], ids=["another map", "same map"])
+def test_a_goal_warp_is_stepped_onto_with_a_tap(dest, holds):
+    def enter(sim):
+        if (sim.s.x, sim.s.y) == (16, 0):
+            sim.s.map_group, sim.s.map_num = dest
+            sim.s.x, sim.s.y = 2, 3
+    sim = way(ALONG, warps=[Warp(16, 0, 0, 1, *dest), Warp(2, 3, 0, 0, 0, 0)], on_tile=enter)
+    r = held_make(sim).walk_to(16, 0)
+    assert (r["status"], r["reason"]) == ("done", "reached") and [h for _, h, _ in sim.seqs] == holds
+
+
+def both(scene, *goal, tiles=ALONG, **kw):
+    """The same walk held and tapped: ((result, sim), (result, sim)). `scene(sim, ex)` sets it up."""
+    out = []
+    for flags in (0x21, 0x00):
+        sim = way(tiles, flags=flags)
+        ex = held_make(sim)
+        scene(sim, ex)
+        out.append((ex.walk_to(*goal, **kw), sim))
+    (_, held), (_, tapped) = out
+    assert max(n for _, n in held.log) > 1 and max(n for _, n in tapped.log) == 1
+    return out
+
+
+def test_a_stop_before_a_trainer_s_sight_is_the_one_taps_make():
+    (r, sim), (was, tapped) = both(lambda sim, ex: sees(ex, (9, 0), (10, 0)), 16, 0)
+    assert r == was and r["reason"] == "trainer_ahead" and r["steps"] == 8
+    assert sim.visited == tapped.visited == ALONG[1:9] and sim.log == [((0, 0), 8)]
+
+
+def test_a_trainer_who_comes_to_see_the_way_ends_the_next_stretch():
+    sim = way(ALONG)
+    ex = held_make(sim)
+    ex._watchers = lambda s, world, objects=None: [{"tiles": {(14, 0)} if s.x else set(), "at": [14, 3], "trainer": "A"}]
+    assert ex.walk_to(16, 0, fight_trainers=True)["status"] == "done"
+    assert sim.log == [((0, 0), 12), ((12, 0), 1), ((13, 0), 1), ((14, 0), 1), ((15, 0), 1)]
+
+
+def _npc_steps_in(sim, ex):
+    """A wandering NPC, far off when the button goes down, stands on (6, 0) once the player is at (3, 0)."""
+    sim.world.map.objects = [ObjectEvent(4, 0, 6, 3, 0, 0, 0, 2)]
+    sim.s.objects = [Obj(4, 6, 3, 0, 0, False)]
+
+    def on_tile(sim):
+        if (sim.s.x, sim.s.y) == (3, 0):
+            sim.s.objects = [Obj(4, 6, 0, 0, 0, False)]
+            sim.walls.add((6, 0))
+    sim.on_tile = on_tile
+
+
+def test_an_npc_that_steps_into_the_stretch_is_bumped_by_taps_and_reported_as_before():
+    (r, sim), (was, _) = both(_npc_steps_in, 16, 0)
+    assert r == was and r["reason"] == "blocked" and r["blocked"] == [[5, 0, "right"]]
+    assert r["blocked_by"] == [{"local_id": 4, "at": [6, 0]}]
+    assert sim.visited == ALONG[1:6] and sim.log[1:] == [((5, 0), 1)] * 2
+
+
+def test_an_npc_that_steps_into_the_stretch_is_walked_round_when_there_is_room():
+    tiles = ALONG + [(x, 1) for x in range(LONG)]
+    (r, sim), _ = both(_npc_steps_in, 16, 0, tiles=tiles)
+    assert r["status"] == "done" and (sim.s.x, sim.s.y) == (16, 0) and (6, 0) not in sim.visited
+
+
+def test_a_wall_the_map_does_not_show_is_recorded_once_and_only_by_taps():
+    (r, sim), (was, _) = both(lambda sim, ex: sim.walls.add((6, 0)), 16, 0)
+    assert r["reason"] == "blocked" and r["blocked"] == was["blocked"] == [[5, 0, "right"]] and r["hint"] == was["hint"]
+    # held to it, held against it (nothing recorded), then the two taps that make a bump
+    assert sim.visited == ALONG[1:6] and sim.log == [((0, 0), 12), ((5, 0), 11), ((5, 0), 1), ((5, 0), 1)]
+
+
+def _at_5(**change):
+    def on_tile(sim):
+        if (sim.s.x, sim.s.y) == (5, 0):
+            for k, v in change.items():
+                setattr(sim.s, k, v)
+    return lambda sim, ex: setattr(sim, "on_tile", on_tile)
+
+
+@pytest.mark.parametrize("change,reason", [
+    ({"mode": "battle"}, "battle"), ({"mode": "dialogue", "text": "Hey, you!"}, "dialogue"),
+    ({"mode": "dialogue"}, "dialogue"), ({"map_num": 7, "x": 1, "y": 1}, "map_changed")])
+def test_what_starts_in_the_middle_of_a_held_stretch_is_reported_as_before_and_ends_the_pressing(change, reason):
+    (r, sim), (was, _) = both(_at_5(**change), 16, 0)
+    assert (r["status"], r["reason"]) == (was["status"], was["reason"]) == ("interrupted", reason)
+    assert r.get("hint") == was.get("hint")
+    assert r["state_summary"] == was["state_summary"] and sim.log == [((0, 0), 12)]
+    if reason != "map_changed":
+        assert r["steps"] == was["steps"] == 5
+
+
+def test_a_step_faster_than_a_run_step_is_an_overshot():
+    tiles = [(x, 0) for x in range(40)]
+    sim = way(tiles, w=40, frames=4)
+    r = held_make(sim).walk_to(39, 0)
+    assert (r["status"], r["reason"]) == ("interrupted", "overshot") and len(sim.presses) == 1
+    assert (sim.s.x, sim.s.y) == (24, 0) and "past (12, 0)" in r["hint"]
+
+
+@pytest.mark.parametrize("goal", [(8, 2), (8, 0)], ids=["past a corner", "past the goal"])
+def test_a_held_press_that_carries_him_off_the_plan_is_an_overshot_too(goal):
+    floor = [(x, 0) for x in range(40)] + [(8, 1), (8, 2)]
+    sim = way(floor, w=40, frames=4)
+    r = held_make(sim).walk_to(*goal)
+    assert (r["status"], r["reason"]) == ("interrupted", "overshot") and sim.log == [((0, 0), 8)]
+    assert (sim.s.x, sim.s.y) == (16, 0) and "past (8, 0)" in r["hint"]
+    sim = way(floor, w=40)                     # the same way at 8 frames a tile
+    assert held_make(sim).walk_to(*goal)["status"] == "done" and sim.s.x == 8 and max(sim.visited)[0] == 8
+
+
+@pytest.mark.parametrize("auto", [True, False])
+@pytest.mark.parametrize("budget", [1, 5, 14])
+def test_max_steps_ends_a_stretch(auto, budget):
+    sim = way(ALONG, auto=auto)
+    r = held_make(sim).walk_to(16, 0, max_steps=budget)
+    assert r["reason"] == "step_budget" and r["steps"] == budget and (sim.s.x, sim.s.y) == (budget, 0)

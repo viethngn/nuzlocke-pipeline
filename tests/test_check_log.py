@@ -355,3 +355,15 @@ def test_a_call_the_server_died_inside_is_a_gap_and_a_running_one_is_not(tmp_pat
          ev(10, "goal_end", {"tool": "battle_turn"}), ev(11, "goal_start", {"tool": "walk_to"})]
     gaps = [x for x in run(tmp_path, g, state=None) if x["kind"] == "call_without_end"]
     assert [x["event"] for x in gaps] == ["e000001"] and "grind" in gaps[0]["detail"]
+
+
+def test_a_foes_pursuit_on_our_switch_is_held_to_its_doubled_number(tmp_path):
+    log = good()
+    d = log[5]["data"]
+    d["target"] = {**MINE, "max_hp": 100}
+    d["prediction"] = {"move": "Pursuit", "maxPct": 25, "critMaxPct": 38,
+                       "if_you_switch": {"minPct": 40, "maxPct": 50, "critMaxPct": 75}}
+    for damage, crit, want in ((50, False, []), (60, False, ["hit_above_preview"]), (75, True, []),
+                               (80, True, ["hit_above_preview"])):
+        d["hit"] = {**HIT, "side": "foe", "move": "Pursuit", "damage": damage, "crit": crit}
+        assert kinds(run(tmp_path, log)) == want, (damage, crit)

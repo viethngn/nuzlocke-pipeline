@@ -12,12 +12,13 @@ failed/interrupted with the reason. Nothing writes memory.
 """
 from __future__ import annotations
 
+import re
 from types import SimpleNamespace
 
 from pipeline.exec.dialogue import INTERACT_REFUSALS
 from pipeline.exec.field import held_hint
 from pipeline.exec.travel import STALE_HINT, door_stop_hint, said_for, trip_stop
-from pipeline.exec.menus import MenuDriver, MenuError, not_ours_hint
+from pipeline.exec.menus import EWRAM_HI, EWRAM_LO, MenuDriver, MenuError, not_ours_hint
 from pipeline.exec.result import goal_result
 from pipeline.rom.charmap import decode_text
 from pipeline.state.storage import box_index
@@ -39,6 +40,8 @@ PARTY_SLOTS = 6
 POLL_STORAGE = 12
 MESSAGE_LIMIT = 14
 GOAL_BACK = 16
+# the PC menu builds the player's own entry in gStringVar4 (a name is 7 letters at most, so no "Accessed SOMEONE'S PC")
+OWN_PC_RE = re.compile(r".{1,7}['’]s pc")
 REDISCOVER = "run `nuz discover <rom> --only pc_storage` standing in front of a Pokémon Center PC"
 
 
@@ -67,6 +70,19 @@ class PcDriver(MenuDriver):
     def boxes(self) -> int:
         return self.p.layouts["Storage"]["boxes"]
 
+    def _storage_addr(self, name: str, field: str) -> int:
+        """A field of the box screen's struct, read now: *sStorage + layouts.PCStorage.<field>. The struct is a heap block
+        that sits elsewhere when other blocks live below it; a profile without the pointer has only the address ``name``
+        had during discovery."""
+        import struct
+        ptr_at, off = self.p.symbols.get("sStorage"), self.lay.get(field)
+        if ptr_at is None or off is None:
+            return self._addr(name)
+        ptr = struct.unpack("<I", self.c.read(ptr_at.addr, 4))[0]
+        if not EWRAM_LO <= ptr < EWRAM_HI - off - 64:
+            raise MenuError("menu_desync", f"the box screen's pointer is unreadable: sStorage reads 0x{ptr:08X}")
+        return ptr + off
+
     # -- screens ---------------------------------------------------------------------------
     def pc_screen(self) -> str:
         """overworld | dialogue | pc_menu | pc_main | menu | pss | other. The PC menu and the storage main menu are
@@ -81,13 +97,18 @@ class PcDriver(MenuDriver):
                 return "overworld"
             n = sn.menu["max"] - sn.menu["min"] + 1
             if sn.window_open and sn.window_height == 2 * n:
+                # with HALL OF FAME the PC menu can be as long as the storage main menu
                 if n == len(self.lay["main_menu"]):
-                    return "pc_main"
+                    return "pc_menu" if self.own_entry() else "pc_main"
                 if n in (3, 4):
                     return "pc_menu"
                 return "menu"
             return "dialogue"
         return "other"
+
+    def own_entry(self) -> bool:
+        """The last string built is "<player>'s PC": the PC menu's, which every message after it overwrites."""
+        return bool(OWN_PC_RE.fullmatch(self.message()))
 
     def sel_count(self) -> int:
         m = self._snap().menu
@@ -122,7 +143,7 @@ class PcDriver(MenuDriver):
     def item_texts(self, n: int) -> list[str] | None:
         """Entry texts of the open Pokémon menu: n 8-byte {ROM text pointer, id, ...} entries from RAM."""
         import struct
-        raw = self.c.read(self._addr("sStorage.menuItems"), self.lay.get("menu_entry", 8) * n)
+        raw = self.c.read(self._storage_addr("sStorage.menuItems", "menu_items"), self.lay.get("menu_entry", 8) * n)
         out = [self.rom_text(struct.unpack_from("<I", raw, self.lay.get("menu_entry", 8) * k)[0]) for k in range(n)]
         return None if None in out or not all(out) else out
 
@@ -151,15 +172,13 @@ class PcDriver(MenuDriver):
         return self.c.read(ptr, 1)[0]
 
     def chooser(self) -> int:
-        return self.c.read(self._addr("sChooseBoxMenu.curBox"), 1)[0]
+        return self.c.read(self._storage_addr("sChooseBoxMenu.curBox", "chooser_box"), 1)[0]
 
     # -- pressing --------------------------------------------------------------------------
     def press_until(self, key: str, read, want, what: str) -> None:
-        """Press ``key`` until ``read()`` is ``want``; a press that changed nothing is repeated once."""
-        for _ in range(2):
-            self.tap(key, 20)
-            if self.wait(lambda: read() == want, polls=9):
-                return
+        """Press ``key`` until ``read()`` is ``want``; a press that changed nothing is repeated once (``press_once``)."""
+        if self.press_once(key, lambda: read() == want, 20, 9):
+            return
         raise MenuError("menu_desync", f"{what}: pressed {key} twice and the expected value {want} never showed "
                         f"(read {read()})", self.pc_screen())
 
@@ -185,7 +204,8 @@ class PcDriver(MenuDriver):
             raise MenuError("unexpected_screen", f"the PC menu is not open (screen {self.pc_screen()}); nothing pressed",
                             self.pc_screen())
         names = self.pc_names()
-        if not names[0].upper().endswith("PC") or self.sel_count() != self.lay["pc_menu"]["entries"]:
+        if not names[0].upper().endswith("PC") or not (
+                self.own_entry() or self.sel_count() == self.lay["pc_menu"]["entries"]):
             raise MenuError("unexpected_screen", f"the open menu is not the PC's ({names}); nothing pressed")
         if self.sel_cursor() != 0:
             self.press_until("Up", self.sel_cursor, 0, "PC menu cursor")
@@ -228,12 +248,8 @@ class PcDriver(MenuDriver):
                 return
             if area != box:
                 raise MenuError("menu_desync", f"the cursor is in area {area}, not the box", self.pc_screen())
-            self.tap("Up", 20)
-            self.wait(lambda: self.pc_cursor() != (area, pos), polls=8)
-            if self.pc_cursor() == (area, pos):
-                self.tap("Up", 20)
-                if not self.wait(lambda: self.pc_cursor() != (area, pos), polls=8):
-                    raise MenuError("menu_desync", f"the cursor is stuck at {pos}", self.pc_screen())
+            if not self.press_once("Up", lambda: self.pc_cursor() != (area, pos), 20):
+                raise MenuError("menu_desync", f"the cursor is stuck at {pos}", self.pc_screen())
         if self.pc_cursor()[0] != title:
             raise MenuError("menu_desync", "the cursor never reached the box title", self.pc_screen())
 
@@ -462,7 +478,7 @@ class PcMixin:
         held: list = []                                # a Pokémon taken out of a box by this goal, not yet placed
         trip: dict = {}
         out = self._goal_run(d, goal, s, lambda d, res: body(d, res, held),
-                             reach=lambda res: self._reach_pc(goal, s, res, confirm, trip=trip) or d.open_storage(),
+                             reach=lambda s, res: self._reach_pc(goal, s, res, confirm, trip=trip) or d.open_storage(),
                              failed=("bad_slot", "last_pokemon"), opens="the PC opens", noun="the PC", held=held, **extra)
         return with_trip(out, trip, self._state()) if trip.get("steps") else out
 

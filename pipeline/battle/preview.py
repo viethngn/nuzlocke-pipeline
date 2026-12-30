@@ -19,13 +19,15 @@ from types import SimpleNamespace
 
 from pipeline.battle.condition_rules import (choice_lock, end_of_turn, field_overlay, hazard_entry, move_block, move_lock,
                                              overlay, warnings)
-from pipeline.battle.conditions import SIDES, conditions_from_state
+from pipeline.battle.conditions import SIDES, conditions_from_state, status2_confirmed
+from pipeline.battle.field import normalize
 from pipeline.battle.hits import SELF_EFFECTS
-from pipeline.battle.mechanics import (_MOLD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES, _ab,
-                                       _item, act_chance, crit_chance, effect_names, effective_speed, first_chance,
-                                       flinch_chance, hidden_reach, hit_chance, misses_hidden, move_priority,
-                                       crit_ratio, norm_move, priority_blocked, raised, rules_for, run_odds, setup_stages,
-                                       secondary_summary, status_move_check, target_of, turn_order)
+from pipeline.battle.mechanics import (BADGE_BOOST_SAFE_SIDE, BADGES_UNREAD, FIRST_TURN_ONLY, FOE_WORST_RAISE, MOVE_EFFECT_NAMES,
+                                       SPEED_BOOST_UNREAD, _ab, _item, act_chance, breaks_abilities, crit_chance, effect_names, effective_speed, first_chance,
+                                       flinch_chance, hidden_reach, hit_chance, last_resort, misses_hidden, move_priority,
+                                       crit_ratio, ghost_curse, norm_move, priority_blocked, raised, roost_types, rules_for, run_odds, setup_stages,
+                                       secondary_summary, speed_rules, status_move_check, switch_trap, target_of, turn_order)
+from pipeline.battle.orders import LOCKED
 from pipeline.battle.power_rules import CALC_SELF_DOUBLES, CALLS_A_MOVE, POWER_RANGE, chain_power, shown_power
 from pipeline.battle.preview_conditions import (_mem, ability_specs, calc_field,  # noqa: F401
                                                 condition_notes, crit_into, crit_pct, gendered, ko_text,
@@ -109,6 +111,26 @@ def infer_evs(mon, tables) -> tuple[dict | None, str | None]:
         note += (f"; no EV solves {', '.join(bad)}: the nearest higher-or-equal EV is assumed, so the preview "
                  "shows no less foe damage, no more of ours and no slower foe than the game")
     return solved, note
+
+
+def stat_ivs(mon, tables) -> tuple[dict | None, str | None]:
+    """A foe whose RAM stats are below what its IVs give at EV 0: the IVs that give them, for the calc only, and the note.
+    A game script may fill the stats before it rolls the IVs (a static legendary); the RAM stats are the battle's."""
+    if not mon.ivs:
+        return None, None
+    ivs, zero = mon.ivs, dict.fromkeys(STAT_KEYS, 0)
+    low = {k: d for k, d in _stat_diffs(mon, ivs, zero, tables, mon.nature).items() if d[1] < d[0]}
+    base, out = tables.species(mon.species_id).base, dict(ivs)
+    for k, (_, ram) in list(low.items()):
+        iv = next((i for i in range(ivs[k]) if calc_stats(base, mon.level, {**ivs, k: i}, zero, mon.nature)[k] == ram), None)
+        if iv is None:
+            low.pop(k)          # not from IVs: infer_evs takes the safe side and says so
+        else:
+            out[k] = iv
+    if not low:
+        return None, None
+    return out, (f"foe stats in battle are below what its IVs give ({', '.join(f'{k} {r}, not {c}' for k, (c, r) in low.items())}): "
+                 "the numbers use the battle's own; the game may recalculate them once it is caught")
 
 
 def stats_note(side: str, mon, spec: dict, tables) -> str | None:
@@ -225,12 +247,10 @@ def self_damage(row: dict, recoil: list | None, mv: dict, user, target, rules: d
     `recoil` None: the calc gave no numbers, so only the chip is known. A move that crashes on a miss gets `self_damage_on_miss_pct` by the generation's rule (rules `crash_half_max_hp`)."""
     eff = mv.get("effect_name")
     kind = "sacrifice" if eff == "EFFECT_LUNAR_DANCE" else SELF_EFFECTS.get(eff)
-    if kind == "sacrifice":      # Damp stops an explosion: the move fails and its user stays
-        if not (eff == "EFFECT_EXPLOSION" and "damp" in (_ab(user), _ab(target))
-                and breaks_abilities(user, mv) is False):
-            row.update(self_damage_pct=_pct_up(user.hp, user.max_hp), self_damage_why="it makes its user faint")
+    if kind == "sacrifice":
+        row.update(self_damage_pct=_pct_up(user.hp, user.max_hp), self_damage_why="it makes its user faint")
         return
-    if eff == "EFFECT_CURSE" and "Ghost" in user.types:      # a cost, not damage: Magic Guard does not stop it
+    if ghost_curse(eff, user.types):      # a cost, not damage: Magic Guard does not stop it
         row.update(self_damage_pct=_pct_up(max(1, user.max_hp // 2), user.max_hp),
                    self_damage_why="a Ghost's Curse costs half its max HP")
         return
@@ -309,7 +329,9 @@ def to_calc_pokemon(mon, tables, *, ivs=None, evs=None, nature=None, known_speci
         "curHP": mon.hp,
         "overrides": {"types": types, "baseStats": dict(sp.base)},
     }
-    if mon.ability:
+    if _ab(mon) == "suppressed":      # left out, the calc would take the species' own first ability
+        spec["ability"] = "Ball Fetch"
+    elif mon.ability:
         eff = ability_effect(mon.ability, tables) or {}
         # a name the calc does not know is never sent (it would be ignored): neither the ROM's nor the profile's "as"
         cab = calc_name("abilities", mon.ability, known_abilities) or \
@@ -322,7 +344,9 @@ def to_calc_pokemon(mon, tables, *, ivs=None, evs=None, nature=None, known_speci
             spec["ability_unmodelled"] = mon.ability
     if mon.item:
         # an item the calc's generation lacks (Life Orb on Gen 3) would be ignored: flagged on the rows instead
-        if cit := calc_name("items", mon.item, known_items):
+        # the calc has no Embargo: an inert item stands in for one that grounds or lifts (Acrobatics, Knock Off: still held)
+        inert = (mon.volatile or {}).get("embargo") and _item(mon) in ("ironball", "airballoon")
+        if cit := calc_name("items", "Destiny Knot" if inert else mon.item, known_items):
             spec["item"] = cit
         else:
             spec["item_unmodelled"] = mon.item
@@ -363,27 +387,27 @@ _RANGE_WHY = {"EFFECT_PRESENT": "or it heals the target instead (minPct 0)",
 _FRIENDSHIP_POWER = {"EFFECT_RETURN": lambda f: f, "EFFECT_FRUSTRATION": lambda f: 255 - f}
 
 
-# moves that ignore the target's ability as Mold Breaker does (expansion 1.9.3 ignoresTargetAbility)
-_IGNORES_ABILITY = {"sunsteelstrike", "moongeistbeam", "photongeyser", "searingsunrazesmash",
-                    "menacingmoonrazemaelstrom", "lightthatburnsthesky"}
-
-
-def breaks_abilities(user, mv: dict) -> bool | None:
-    """True: the hit ignores the target's ability (Mold Breaker, Teravolt, Turboblaze, or a move such as Sunsteel
-    Strike); None: the attacker's ability is unread, so it may."""
-    if _id(mv.get("name") or "") in _IGNORES_ABILITY:
-        return True
-    return _ab(user) in _MOLD if _ab(user) else None
+def damp_stops(user, mv: dict, battlers: list) -> str | None:
+    """Why `user`'s explosion fails: a living battler of `battlers` (all on the field, `user` included) has Damp
+    (expansion CancelerExplodingDamp: 1.15.2 the move's dampBanned flag, 1.9.3 its effect; the user pays nothing).
+    None when none has, or when it is not sure: Mold Breaker or Neutralizing Gas may be behind an unread ability."""
+    if "damp_banned" not in (mv.get("flags") or ()) and mv.get("effect_name") not in ("EFFECT_EXPLOSION",
+                                                                                      "EFFECT_MIND_BLOWN"):
+        return None
+    up = [m for m in battlers if m.hp > 0]
+    ignored = breaks_abilities(user, mv) is not False or any(_ab(m) in ("", "neutralizinggas") for m in up)
+    holder = next((m for m in up if _ab(m) == "damp" and (not ignored or _item(m) == "abilityshield")), None)
+    return holder and f"the Damp of {holder.nickname or holder.name} on the field stops explosions"
 
 
 def one_hit_floor(mv: dict, user, target, hits=None) -> tuple[str, bool] | None:
     """What leaves `target` at 1 HP after one hit that would KO it (expansion 1.9.3): (why, sure). Sturdy (not past a
     breaker) and a Focus Sash only from full HP and only for a single hit (a second hit of a multi-hit move or
     Parental Bond KOs); a Focus Band at any HP, 10% chance. `sure` only when every fact is read; never for the Band.
-    shortcut: Klutz, Embargo, Magic Room, Gastro Acid and Neutralizing Gas are not read; add them if they show up."""
+    shortcut: Klutz, Embargo, Magic Room and Neutralizing Gas are not read; add them if they show up."""
     full_single = (target.hp == target.max_hp and not (hits and hits[0] > 1)
                    and (mv.get("strike_count") or 1) <= 1 and _ab(user) != "parentalbond")
-    brk = breaks_abilities(user, mv)
+    brk = breaks_abilities(user, mv, target)
     if full_single and _ab(target) == "sturdy" and brk is False:
         return "Sturdy", True
     if full_single and _item(target) == "focussash":
@@ -441,7 +465,7 @@ def damage_bound(mv: dict, user, target) -> dict | None:
     if eff == "EFFECT_OHKO":                          # Cmd_tryKO
         if user.level < target.level:
             return exact(0, 0, "fails: the user's level is below the target's")
-        if _ab(target) == "sturdy" and breaks_abilities(user, mv) is False:   # unread ability: it may break Sturdy
+        if _ab(target) == "sturdy" and breaks_abilities(user, mv, target) is False:   # unread ability: it may break Sturdy
             return exact(0, 0, "fails: Sturdy")
         hp = target.hp - 1 if _item(target) == "focussash" and target.hp == mx else target.hp
         return exact(hp, hp, "one-hit KO when it hits (a Focus Sash at full HP leaves 1 HP)")
@@ -563,6 +587,10 @@ def _field_summary(f: dict | None) -> dict:
            "source": src}
     if f.get("trick_room"):
         out["trick_room"] = True
+    if over := {w: v for w, v in (f.get("screens_may_be_over") or {}).items() if v}:
+        out["screens_may_be_over"] = over
+        out["screens_note"] = ("no end line was seen, but the shortest length has passed: the numbers take your side's "
+                               "as over and the foe's as still up")
     if src == "none":
         out["note"] = "field unknown"
     return out
@@ -731,6 +759,10 @@ GOES_FIRST_KO = " goes first and can KO "           # the priority warnings swit
 SETUP_LINE = " (setup move), "                       # the after-setup warnings switch_ins repeats
 
 
+SWITCH_OUT = " switches out, the foe's "             # the Pursuit warning: doubles leaves it out for a partner's
+# what `if_you_switch` keeps of the doubled Pursuit's row
+_SWITCH_KEYS = ("minPct", "maxPct", "critMaxPct", "could_be_up_to", "crit_could_be_up_to", "survives_at_1",
+                "may_survive_at_1", "damage", "error")
 _UPPER = {"maxPct": "could_be_up_to", "critMaxPct": "crit_could_be_up_to"}
 
 
@@ -742,7 +774,7 @@ def upper_pct(r: dict, key: str, default: float = 0) -> float:
 def _kills(r: dict, key: str, hp: int, max_hp: int) -> bool:
     """% of max HP rounded to 0.1: within half an HP of the current HP is a KO. A bound for an unmodelled ability
     counts."""
-    return "blocked" not in r and "survives_at_1" not in r and upper_pct(r, key) * max_hp / 100 >= hp - 0.5
+    return not r.keys() & {"blocked", "fails", "survives_at_1"} and upper_pct(r, key) * max_hp / 100 >= hp - 0.5
 
 
 def _first_turn(cond, side: str, mon, singles: bool) -> bool:
@@ -777,12 +809,60 @@ def landing_line(move: str, rows: list, mvs: list, foe, me, label: str, fld: dic
     return line
 
 
+DELAYED = "EFFECT_FUTURE_SIGHT"       # Doom Desire has it too
+DELAYED_LINE = " lands at the end of "
+
+
+def delay(row: dict, target, gen: int) -> dict:
+    """A Future Sight / Doom Desire row: its numbers go to `delayed`, this turn it does 0. The counter is set to 3 and hits at
+    the end of the second turn after its use, on whoever is there (hns src/battle_script_commands.c:9588,
+    src/battle_end_turn.c:226); Gen 3 fixes the damage at use and never crits (vanilla Cmd_trysetfutureattack)."""
+    if not row.keys() & {"maxPct", "error"}:
+        return row
+    late = {k: row.pop(k) for k in ("minPct", "maxPct", "critMaxPct", *_UPPER.values(), "error") if k in row}
+    if gen == 3:
+        late = {k: v for k, v in late.items() if not k.startswith("crit")}
+    if ko := _ohko({k: upper_pct(late, k) for k in ("minPct", "maxPct", "critMaxPct") if k in late}, target):
+        late["ko"] = ko
+    for k in ("kills_on_rolls", "expected_pct"):
+        row.pop(k, None)
+    row.update(minPct=0.0, maxPct=0.0, critMaxPct=0.0, expected_pct=0.0, ko=None, delayed=late,
+               why="no damage this turn: it lands at the end of the second turn after this one, on whoever is in the target's "
+                   "place then; `delayed` is its damage " + ("on the current target, fixed when it is used" if gen == 3 else
+                                                             "if that is the current target, as things stand now"))
+    return row
+
+
+def pending_hit(e, rows: list, foe, me, label: str, gen: int) -> tuple[dict, str]:
+    """(`delayed_hit`, its warning) of the foe's Future Sight / Doom Desire on its way to our side (`e`, its conditions
+    entry). Its numbers only while its user is out: a user that left hits by its raw stats alone (hns src/battle_util.c:7905)."""
+    r = next((r for r in rows if "delayed" in r and _id(r["move"]) == _id(e.move or "")), None)
+    here = e.by is not None and e.by == normalize(getattr(foe, "nickname", "") or foe.name)
+    why = "it was fixed when the move was used" if gen == 3 else "its user is not on the field" if not here else \
+        "the move is not read" if r is None else r["delayed"].get("error")
+    out = {"move": r["move"] if r else e.move, "by": e.by, "turns": e.turns}
+    line = f"the foe's {out['move'] or 'delayed move'}{DELAYED_LINE}" \
+           f"{ {1: 'this turn', 2: 'the next turn'}.get(e.turns, 'the turn after next')}, after the moves, on whichever of yours is out then: "
+    if why:
+        out.update(damage="unknown", why=why)
+        return out, f"{line}damage unknown ({why}): not known to be safe"
+    late = r["delayed"]
+    out.update({k: v for k, v in late.items() if k != "ko"})
+    line += f"{late['minPct']}-{upper_pct(late, 'maxPct')}% of {label}'s max HP, up to {upper_pct(late, 'critMaxPct')}% " \
+            "with a critical hit"
+    if ko := late.get("ko"):
+        line += f" ({ko} at {me.hp}/{me.max_hp} HP)"
+    return out, line
+
+
 def move_fails(user, mv: dict, target, fld: dict, rules: dict, cond, side: str, singles: bool) -> str | None:
     """Why `user`'s move fails now: `priority_blocked`, or a first-turn-only move (Fake Out) past its user's first
-    turn out. The pick of the assumed move and `priority_facts` both read it from the row's `fails`."""
+    turn out, or a Future Sight while one is on its way. The pick of the assumed move and `priority_facts` both read it from the row's `fails`."""
     why = priority_blocked(user, mv, target, fld, rules)
     if why is None and norm_move(mv)["effect"] == FIRST_TURN_ONLY and not _first_turn(cond, side, user, singles):
         why = "it works only on its user's first turn out"
+    if why is None and norm_move(mv)["effect"] == DELAYED and "future_sight" in cond.side["foe" if side == "you" else "you"]:
+        why = "one is already on its way to that side"
     return why
 
 
@@ -911,23 +991,27 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     runs = ("with the weather", "without the weather") if len(flds) == 2 and suppressed else \
         ("in the field shown", "in another state the field may be in")
     chart = tables.type_chart()
-    foe_evs, foe_note = infer_evs(foe, tables)
+    foe_ivs, iv_note = stat_ivs(foe, tables)
+    foe_evs, foe_note = infer_evs(replace(foe, ivs=foe_ivs) if foe_ivs else foe, tables)
     # the names the calc's generation knows (CalcService.names); a fake or Gen 9 calc: the bundled Gen 9 list
     known = getattr(calc, "names", None)
     known = known if isinstance(known, dict) else {}
     kn = {f"known_{k}": known.get(k) for k in ("species", "abilities", "items")}
     specs = {"you": to_calc_pokemon(me, tables, ivs=player_ivs, evs=player_evs, **kn),
-             "foe": to_calc_pokemon(foe, tables, evs=foe_evs, **kn)}
-    notes = [n for n in (foe_note, stats_note("you", me, specs["you"], tables)) if n]
+             "foe": to_calc_pokemon(foe, tables, ivs=foe_ivs, evs=foe_evs, **kn)}
+    notes = [n for n in (iv_note, foe_note, stats_note("you", me, specs["you"], tables)) if n]
     mons = {"you": me, "foe": foe}
     other = {"you": "foe", "foe": "you"}
     allies = getattr(state, "allies", None) or {}
     ability_specs(specs, mons, allies, cond, tables)
-    # Gen 3 badge boosts (rules["badge_boost"]): our Attack / Sp. Atk x1.1 in the calc where its badge is owned; where
-    # the badges are unread, only our rows' could_be_up_to bounds carry it
+    # Gen 3 badge boosts (rules["badge_boost"]): our Attack / Sp. Atk / Speed x1.1 in the calc (Speed: Gyro Ball,
+    # Electro Ball) where its badge is owned; where the badges are unread, only the could_be_up_to bounds carry it (move_row)
     boost, owned, unread_boost = rules.get("badge_boost"), getattr(state, "badges", None), {}
-    for stat in ("atk", "spa") if boost else ():
-        if owned is None or boost[stat] is None:
+    # against our own ally both Speeds are boosted, so the order is the unboosted one
+    vs_ally = state.foe is not None and allies.get("you") is state.foe
+    rules, speed_unread = speed_rules(rules, [] if vs_ally else owned, fld)
+    for stat in (("atk", "spa") if vs_ally else ("atk", "spa", "spe")) if boost else ():
+        if owned is None or boost.get(stat) is None:
             unread_boost[stat] = boost["mod"]
         elif boost[stat] in owned:
             specs["you"].setdefault("stat_mods", {})[stat] = boost["mod"]
@@ -948,6 +1032,19 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         f = my_lock.get("forced")
         return f"{my_lock['by']}: must use {f}" if f and _id(f) != _id(name) else None
 
+    def busy(side: str) -> bool:
+        """`side` picks no move this turn: the game plays on its chain, rampage or two-turn move, or its recharge."""
+        return cond.has(side, "semi_invulnerable") or any((mons[side].volatile or {}).get(k) for k in LOCKED)
+
+    def locked_in(side: str, name: str) -> bool:
+        """The game plays `side`'s move `name` on without its PP."""
+        if not busy(side):
+            return False
+        last = cond.last_move.get(side)
+        return not last or _id(last) == _id(name)      # which move is not known: any of them
+
+    bystanders = getattr(state, "bystanders", None) or []
+
     def one_row(side: str, raw: dict, sp: dict, cfield: dict, mons: dict, curl: bool, f: dict) -> dict:
         """One row of `side`'s move `raw` (with `_mv`, the enriched move). `sp` / `mons` are the calc specs and the
         battlers; the foe-setup pass passes them with the foe's stages raised (and `curl` after Defense Curl). `f` is the
@@ -956,10 +1053,10 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         row = {"move": raw["name"], "pp": raw["pp"], "_mv": mv}
         why = move_block(side, mons[side], mv, cond, mons[other[side]], f) or (lock_block(raw["name"]) if side == "you"
                                                                                 else None)
-        if why or (side == "you" and raw["pp"] == 0):
+        if side == "foe" and raw["pp"] == 0:
+            row["no_pp"] = True
+        if why or (raw["pp"] == 0 and not locked_in(side, raw["name"])):
             row["blocked"] = why or "no PP left"
-        elif raw["pp"] == 0:
-            row["no_pp"] = True      # its numbers stay: the foe PP read may be stale (a Leppa Berry, a misread)
         cm = None if norm_move(mv)["category"] == "status" else \
             to_calc_move(mv, known.get("moves"), mon=mons[side], foe=side == "foe")
         if cm and "note" in cm:
@@ -969,13 +1066,31 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         # (None): a sure crit's numbers are the row's own, so every calc of it below is told
         lucky = f["side"][other[side]].get("lucky_chant")
         cc = crit_chance(mons[side], mons[other[side]], mv, rules, f["side"][other[side]])
-        sure = True if cc == 1 else False if cc == 0 and (lucky or breaks_abilities(mons[side], mv) is False) else None
+        sure = True if cc == 1 else False if cc == 0 and (lucky or breaks_abilities(mons[side], mv, mons[other[side]]) is False) else None
         k = 1 if sure is False or mv.get("effect_name") in _FIXED_DAMAGE else ck
         if cm and (sure is not None or "flags" in mv):      # the ROM's flags, not the calc's own always-crit list
             cm["isCrit"] = bool(sure)
-        recoil = plain = None
+        recoil = plain = damp = None
         streak, curled = cond.streak.get(side), curl or cond.has(side, "defense_curl")
-        rule = shown_power(mv, side, streak, curled=curled, unknown_why=cond.streak_why.get(side)) \
+        # Rollout's count lives only while its user is locked in (a miss or the fifth hit ends both): RAM over the text,
+        # whose miss page can be skipped
+        why_not = cond.streak_why.get(side)
+        sure_lock = status2_confirmed(getattr(tables, "profile", None))
+        # Fury Cutter has no lock or count to check the text against, on any ROM
+        rollout, fury = (mv.get("effect_name") == e for e in ("EFFECT_ROLLOUT", "EFFECT_FURY_CUTTER"))
+        if side != "foe" and (fury or rollout and not sure_lock) \
+                and streak and streak[1] and _id(streak[0]) == _id(raw["name"]):
+            streak, why_not = None, "a miss that ended its run may not have been read" \
+                                    + (", and the game's lock is not confirmed on this ROM" if rollout else "")
+        elif mv.get("effect_name") == "EFFECT_ROLLOUT" and sure_lock:
+            on = (mons[side].volatile or {}).get("multiple_turns")
+            if on is False:
+                streak = ("", 0)
+            elif (n := (mons[side].volatile or {}).get("rollout_timer")) is not None:      # 1.15.2: the game's own count
+                streak = (raw["name"], n)
+            elif on and side == "foe" and streak and not (streak[1] and _id(streak[0]) == _id(raw["name"])):
+                streak, why_not = None, "the game has it locked in, but no hit of it was read"
+        rule = shown_power(mv, side, streak, curled=curled, unknown_why=why_not) \
             if cm and "basePower" in cm["overrides"] else None
         grows = {}         # {row key: power} to fill with one more calc each: how far a chain grows
         if rule:
@@ -987,8 +1102,16 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             if side != "foe" and (cp := chain_power(mv, streak, curled=curled)):
                 grows = {"grows_to": cp[1], **({"next_hit": cp[0]} if cp[0] is not None else {})}
             row.update(keys)
+        unused = None
+        if mv.get("effect_name") == "EFFECT_LAST_RESORT":
+            unused, maybe = last_resort(mons[side], lambda m: _enrich(m, tables).get("effect_name"),
+                                        (mons[side].volatile or {}).get("used_moves") if sure_lock else None)
+            if maybe:
+                row["may_fail"] = maybe
         if not fields_ok:      # power/type/category may be garbage: no numbers, not even "status"
             row.update(damage="unknown", note=UNVERIFIED_MOVES)
+        elif damp := damp_stops(mons[side], mv, [mons[side], mons[other[side]], *bystanders]) or unused:
+            row.update(minPct=0.0, maxPct=0.0, critMaxPct=0.0, ko=None, fails=damp)
         elif mv.get("effect_name") in CALLS_A_MOVE:
             row.update(damage="unknown", why="calls another move")
         elif cm is None:
@@ -1042,10 +1165,11 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 row["fallback"] = True
             if items := [s["item_unmodelled"] for s in (sp[side], sp[other[side]]) if s.get("item_unmodelled")]:
                 row["item_unmodelled"] = items      # the damage leaves out these held items' effects
-        if side == "you" and fields_ok and mv.get("effect_name") not in CALLS_A_MOVE:
+        if side == "you" and fields_ok and not damp and mv.get("effect_name") not in CALLS_A_MOVE:
             self_damage(row, recoil, mv, mons[side], mons[other[side]], rules)
             row["_recoil"] = recoil     # for the order loop, should the hit be doubled
-        ability_rows(row, specs[side], cm["overrides"]["type"] if cm else None, side == "foe")
+        if not damp:
+            ability_rows(row, specs[side], cm["overrides"]["type"] if cm else None, side == "foe")
         # a foe's unmodelled ability may add rolls to its hit, or cut ours
         if plain and "could_be_up_to" not in row and not (side == "you" and specs["foe"].get("ability_unmodelled")):
             rolls_ko(row, plain, mons[other[side]].hp)
@@ -1056,7 +1180,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             row["expected_pct"] = round(mean_pct(row) * hit * act["p"], 1)
         return row
 
-    def move_row(side: str, raw: dict, sp: dict, cfield: dict, mons: dict, curl: bool = False) -> dict:
+    def field_row(side: str, raw: dict, sp: dict, cfield: dict, mons: dict, curl: bool = False) -> dict:
         """`one_row`; while the field may be in more than one state, the worse of its runs in each."""
         row = one_row(side, raw, sp, cfield, mons, curl, fld)
         if len(flds) == 1 or "blocked" in row or not row.keys() & {"maxPct", "error"}:
@@ -1064,6 +1188,27 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         for f in flds[1:]:
             alt = one_row(side, raw, sp, {**cfield, "weather": f["weather"], "terrain": f["terrain"]}, mons, curl, f)
             row = worse_row(side, row, alt, uncertain, runs)
+        return row
+
+    def move_row(side: str, raw: dict, sp: dict, cfield: dict, mons: dict, curl: bool = False) -> dict:
+        """`field_row`; badges unread: the lowest numbers a boost of ours leaves, could_be_up_to at the highest."""
+        low, high = {}, unread_boost if side == "you" else {}
+        if "spe" in unread_boost and _enrich(raw, tables).get("effect_name") == "EFFECT_GYRO_BALL":
+            spe = {"spe": unread_boost["spe"]}      # our own Speed weakens ours and strengthens the foe's
+            low, high = (spe, {k: v for k, v in high.items() if k != "spe"}) if side == "you" else ({}, spe)
+
+        def run(mods: dict) -> dict:
+            you = {**sp["you"], "stat_mods": {**sp["you"].get("stat_mods", {}), **mods}} if mods else sp["you"]
+            return field_row(side, raw, {**sp, "you": you}, cfield, mons, curl)
+        row = run(low)
+        if low != high and "maxPct" in row:
+            alt = run(high)
+            for key, bound in _UPPER.items():
+                if upper_pct(alt, key) > upper_pct(row, key):
+                    row[bound] = upper_pct(alt, key)
+                    row.pop("kills_on_rolls", None)     # the plain hit's rolls
+        if row["_mv"].get("effect_name") == DELAYED:
+            delay(row, mons[other[side]], rules.get("gen", 9))
         return row
 
     def side_ctx(side: str) -> tuple[dict, dict]:
@@ -1075,39 +1220,31 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
 
     for side in ("you", "foe"):
         rows[side] = [move_row(side, raw, *side_ctx(side), mons) for raw in mons[side].moves]
-    if unread_boost:
-        sp, cf = side_ctx("you")
-        up = {**sp, "you": {**sp["you"], "stat_mods": {**sp["you"].get("stat_mods", {}), **unread_boost}}}
-        for raw, row in zip(mons["you"].moves, rows["you"]):
-            if "maxPct" in row:
-                alt = move_row("you", raw, up, cf, mons)
-                for key, bound in _UPPER.items():
-                    if upper_pct(alt, key) > upper_pct(row, key):
-                        row[bound] = upper_pct(alt, key)
-                        row.pop("kills_on_rolls", None)     # the plain hit's rolls
-    struggling = bool(rows["foe"]) and all(r["pp"] == 0 for r in rows["foe"])     # a blocked row at 0 PP too
+    struggling = bool(rows["foe"]) and not busy("foe") and all("blocked" in r for r in rows["foe"])
     if struggling and (sid := getattr(tables, "move_id", lambda _: None)("struggle")):
-        m = tables.move(sid)        # the move the game uses with no PP left: the same row code
+        m = tables.move(sid)        # the move the game uses when it can pick none: the same row code
         # typeless in the game (hits a Ghost, never resisted, no STAB): the calc's "???" type is neutral to every type
         raw = {"id": sid, "name": m.name, "pp": None, "type": "???",
                "category": CATEGORIES.get(m.category, "Status"), "power": m.power, "accuracy": m.accuracy}
         rows["foe"].append({**move_row("foe", raw, *side_ctx("foe"), mons), "struggle": True})
     unreached = [r["move"] for r in rows["foe"] if not hidden_reach(r["_mv"], hidden["you"])] if hidden["you"] else []
 
-    setup_warns: list[str] = []
+    setups: list[tuple[str, dict, list]] = []     # (the foe's setup move, {key: its moves that KO after it}, unknown moves)
     me_name = getattr(state.player, "nickname", "") or state.player.name
 
-    def who_first(a, b, f: dict) -> str:
+    def who_first(a, b, f: dict, rules: dict = rules) -> str:
         sa, sb = effective_speed(a, "you", f, rules), effective_speed(b, "foe", f, rules)
         return "tie" if sa == sb else ("you first" if (sa > sb) != bool(f.get("trick_room")) else "foe first")
 
-    def if_used(setup: str, eff: str) -> dict:
+    def if_used(setup: str, eff: str, slot: int) -> dict:
         """The foe's damaging rows against us after its setup move `eff` (the same row code at the raised stages, and
         curled after Defense Curl, charged after Charge): `best` by its top, the speed order then, and a warning when
         a move can KO or its damage is unknown. Not a guess that it will use it."""
         sp, cfield = side_ctx("foe")
-        b = raised(foe.boosts or {}, eff, foe.ability, rules.get("gen", 9))
-        up = replace(foe, boosts=b)
+        b = raised(foe.boosts or {}, eff, _ab(foe), rules.get("gen", 9))
+        vol = foe.volatile or {}
+        up = replace(foe, boosts=b, volatile={**vol, "used_moves": vol["used_moves"] | 1 << slot}
+                     if vol.get("used_moves") is not None else vol)       # Last Resort counts the setup move
         spu = {**sp, "foe": {**sp["foe"], "boosts": {k: b.get(k, 0) for k in sp["foe"]["boosts"]}}}
         if eff == "EFFECT_CHARGE":      # the calc doubles an Electric move for a charged attacker (isCharge)
             cfield = {**cfield, "attackerSide": {**cfield["attackerSide"], "charge": True}}
@@ -1124,25 +1261,33 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             out["unknown"] = unknown        # damage not modelled: the best below may not be the foe's strongest
         # a row with numbers counts even with an error (one suppressed-weather run failed): it is still unknown below
         # a bound (Counter and kin: at most what it could return) is not a hit the setup move raises
-        known = sorted((r for r in rs if "maxPct" in r and not r.get("bound")), reverse=True,
+        known = sorted((r for r in rs if "maxPct" in r and not r.keys() & {"bound", "delayed"}), reverse=True,
                        key=lambda r: (upper_pct(r, "maxPct"), upper_pct(r, "critMaxPct")))
         if known:
             out["best"] = {k: known[0][k] for k in ("move", "maxPct", "critMaxPct", "could_be_up_to",
                                                     "crit_could_be_up_to", "bound", "grows_to") if k in known[0]}
         for r in known:
             floor_ko(r, r["_mv"], up, me)
-        for key, tail in (("maxPct", ""), ("critMaxPct", " with a critical hit")):
-            if k := next((r for r in known if _kills(r, key, me.hp, me.max_hp)), None):
-                setup_warns.append(f"after {setup}{SETUP_LINE}the foe's {k['move']} can KO {me_name}{tail}")
-                return out
-        if dark := [r["move"] for r in rs if "error" in r] + out.get("unknown", []):   # unknown is never safe
-            setup_warns.append(f"after {setup}{SETUP_LINE}the damage of the foe's {', '.join(dark)} against "
-                               f"{me_name} is unknown: not known to be safe")
+        setups.append((setup, {key: [r["move"] for r in known if _kills(r, key, me.hp, me.max_hp)] for key in _UPPER},
+                       [r["move"] for r in rs if "error" in r] + out.get("unknown", [])))
         return out
 
-    for row in rows["foe"]:
-        if (eff := row["_mv"].get("effect_name")) in setup_stages(rules.get("gen", 9)) or eff in FOE_WORST_RAISE:
-            row["if_used"] = if_used(row["move"], eff)
+    def setup_line(setup: str, kos: dict, dark: list, told: list[str]) -> str | None:
+        """The warning of one `setups` entry: a KO that `told` (the warnings without it) does not name, best one the
+        setup move adds; its unknown damage when nothing can KO."""
+        for key, tail in (("maxPct", ""), ("critMaxPct", " with a critical hit")):
+            if new := [m for m in kos[key] if not ko_told(told, m, key)]:
+                had = {r["move"] for r in rows["foe"] if _kills(r, key, me.hp, me.max_hp)}
+                move = next((m for m in new if told and m not in had), new[0])
+                return f"after {setup}{SETUP_LINE}the foe's {move} can KO {me_name}{tail}"
+        if dark and not any(kos.values()):       # unknown is never safe
+            return f"after {setup}{SETUP_LINE}the damage of the foe's {', '.join(dark)} against {me_name} is unknown: " \
+                   "not known to be safe"
+        return None
+
+    for slot, row in enumerate(rows["foe"]):
+        if "blocked" not in row and (eff := row["_mv"].get("effect_name")) in {*setup_stages(rules.get("gen", 9), foe.types), *FOE_WORST_RAISE}:
+            row["if_used"] = if_used(row["move"], eff, slot)
 
     for side in SIDES:
         for row in rows[side]:
@@ -1158,7 +1303,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
         if (e := cond.get(side, "semi_invulnerable")) and (r := next(
                 (r for r in rows[side] if _id(r["move"]) == _id(e.move or "")), None)):
             return r      # hidden: its move is locked in and lands this turn
-        rs = [r for r in rows[side] if not r.keys() & {"blocked", "no_pp", "fails"}]
+        rs = [r for r in rows[side] if not r.keys() & {"blocked", "fails"}]
         dmg = [r for r in rs if "expected_pct" in r]
         return max(dmg, key=lambda r: r["expected_pct"]) if dmg else (rs or [None])[0]
 
@@ -1166,7 +1311,14 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     sfld = min(flds, key=lambda f: _FIRST_RANK[who_first(me, foe, f)])     # the field the foe is fastest in
     order = turn_order(me, pick["you"]["_mv"] if pick["you"] else None,
                        foe, pick["foe"]["_mv"] if pick["foe"] else None, sfld, rules)
-    speed = who_first(me, foe, sfld)
+    speed, speed_unsure = who_first(me, foe, sfld), False
+    if speed_unread:
+        flip = {**rules, "speed_boost": None if rules["speed_boost"] else boost["mod"]}
+        speed_unsure = any(who_first(me, foe, f) != who_first(me, foe, f, flip) for f in flds)
+        # the order's own note only where the assumed moves leave it to Speed (not priority, Lagging Tail)
+        mm, fm = (pick[s]["_mv"] if pick[s] else None for s in SIDES)
+        if any(len({turn_order(me, mm, foe, fm, f, r)["first"] for r in (rules, flip)}) > 1 for f in flds):
+            order["uncertain"].append(SPEED_BOOST_UNREAD)
     order["basis"] = {s: (pick[s]["move"] if pick[s] else None) for s in ("you", "foe")}
 
     mv_of = {s: (pick[s]["_mv"] if pick[s] else None) for s in ("you", "foe")}
@@ -1176,13 +1328,32 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
 
     def usable(side: str) -> list:
         """The moves `side` can use this turn: only its locked move when it is locked (hidden or Choice), else
-        every row not blocked, failing or (ours only: the foe's PP read may be stale) at 0 PP; [] when none is known."""
+        every row not blocked (at 0 PP too) or failing; [] when none is known."""
         lk = (e.move if (e := cond.get(side, "semi_invulnerable")) else None) or choice_lock(mons[side], cond, side)
         if lk and (m := [mv for mv, r in zip(mvs[side], rows[side]) if _id(r["move"]) == _id(lk)]):
             return m
-        out = {"blocked", "fails"} | ({"no_pp"} if side == "you" else set())
-        return [mv for mv, r in zip(mvs[side], rows[side]) if not r.keys() & out]
+        return [mv for mv, r in zip(mvs[side], rows[side]) if not r.keys() & {"blocked", "fails"}]
     can = {s: usable(s) for s in SIDES}
+    move_warns: list[str] = []       # the foe's Pursuit on our switch, its Ghost's Curse
+    for raw, row in zip(foe.moves, rows["foe"]):
+        # every generation doubles it on a target that switches out, and it hits before the target leaves (hns
+        # src/battle_util.c:10007 SetTargetToNextPursuiter, :6391); a foe locked into another move cannot pick it
+        if row["_mv"].get("effect_name") != "EFFECT_PURSUIT" or row.keys() & {"blocked", "fails"} or me.hp <= 0 \
+                or busy("foe") and not locked_in("foe", row["move"]):
+            continue
+        out = move_row("foe", {**raw, "power": 2 * raw["power"]}, *side_ctx("foe"), mons)
+        top = upper_pct(out, "maxPct", None)
+        if top == 0:
+            continue
+        floor_ko(out, out["_mv"], foe, me)
+        row["if_you_switch"] = {k: out[k] for k in _SWITCH_KEYS if k in out}
+        tail = next((f" and can KO it at {me.hp}/{me.max_hp} HP{t}" for key, t in (
+            ("maxPct", ""), ("critMaxPct", " with a critical hit")) if _kills(out, key, me.hp, me.max_hp)), "")
+        dmg = "damage unknown: not known to be safe" if top is None or "error" in out else \
+            f"{out['minPct']}-{top}% of its max HP"
+        move_warns.append(f"if {labels['you']}{SWITCH_OUT}{row['move']} can hit it at double power "
+                          f"before it leaves: {dmg}{tail}")
+    roosts: list[tuple[str, dict]] = []     # (side, row) of a Roost that takes its user's Flying type
     bound_warns: list[str] = []      # a foe hit the plain numbers say cannot KO us, its unmodelled ability's bound can
     bare = min(reversed(flds), key=lambda f: bool(f["weather"]) + bool(f["terrain"]))
     covered = max(flds, key=lambda f: bool(f["weather"]) + bool(f["terrain"]))
@@ -1199,6 +1370,16 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
             row["goes_first"] = round(ends[0] if side == "you" else ends[-1], 3)
             if len(ends) > 1:
                 row["goes_first_range"] = [round(ends[0], 3), round(ends[-1], 3)]
+            if side == "you" and can["foe"]:
+                plain = first_chance(user, mv, side, target, _PLAIN, sfld, rules)
+                chances = [(m, first_chance(user, mv, side, target, m, sfld, rules)) for m in can["foe"]]
+                rest = [c for _, c in chances if c >= plain]
+                names = ", ".join(f"{m['name']} (priority {move_priority(target, m, rules, sfld):+d})"
+                                  for m, c in chances if c < plain)
+                if names and rest:      # a 0 here would read as "we are slower"
+                    row.update(goes_first=round(min(rest), 3), goes_first_unless=f"the foe uses {names}")
+                elif names and speed == "you first":
+                    row["goes_first_why"] = f"the foe's {names}"
             if side == "you" and not rows["foe"]:      # the foe's moves are unread: unknown is never "we go first"
                 row.update(goes_first=0, goes_first_unknown=True)
             row["hit"] = round((max if side == "foe" else min)(
@@ -1236,13 +1417,13 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 # is not modelled, or our row was lowered on purpose (suppressed weather, an unsure ability fact, an
                 # unread gender under Rivalry)
                 top = row.get("critMaxPct", row.get("maxPct"))
-                lowered = row.get("weather_uncertain") or specs["you"].get("_lowered") or (
+                lowered = row.get("weather_uncertain") or (unread_boost and "could_be_up_to" in row) or specs["you"].get("_lowered") or (
                     _ab(user) == "rivalry" and not (specs["you"].get("gender") and specs["foe"].get("gender")))
-                dealt = target.hp if top is None or row.get("ability_unmodelled") or lowered else \
+                dealt = 0 if row.keys() & {"fails", "delayed"} and top == 0 else target.hp if top is None or row.get("ability_unmodelled") or lowered else \
                     min(math.ceil(round(top * target.max_hp / 100, 6)), target.hp)
                 cats = ("physical", "special") if mv.get("effect_name") in _EITHER_CATEGORY else (cat,)
-                back = [(norm_move(m)["name"], _RETURNS[e][1]) for m in mvs["foe"]
-                        if (e := m.get("effect_name")) in _RETURNS and _RETURNS[e][0] in (None, *cats)]
+                back = [(norm_move(m)["name"], _RETURNS[e][1]) for m, r in zip(mvs["foe"], rows["foe"])
+                        if "blocked" not in r and (e := m.get("effect_name")) in _RETURNS and _RETURNS[e][0] in (None, *cats)]
                 # a sure KO the foe cannot survive returns nothing; an unmodelled ability on either side may let it
                 sure = (row.get("minPct", 0) * target.max_hp / 100 >= target.hp - 0.5
                         and not row.keys() & {"survives_at_1", "may_survive_at_1", "ability_unmodelled"}
@@ -1250,7 +1431,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                 if back and dealt > 0 and not sure:
                     name, k = max(back, key=lambda b: b[1])
                     row["countered"] = {"move": name, "maxPct": _pct_up(math.floor(k * dealt), user.max_hp)}
-            if side == "foe" and "could_be_up_to" in row and "survives_at_1" not in row:
+            if side == "foe" and "could_be_up_to" in row and "ability_unmodelled" in row and "survives_at_1" not in row:
                 name = row["ability_unmodelled"]
                 up = {"minPct": row.get("minPct", 0), "maxPct": row["could_be_up_to"],
                       "critMaxPct": row["crit_could_be_up_to"]}
@@ -1272,16 +1453,43 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                     row["ko"] = None
                     row.pop("kills_on_rolls", None)
             if row.get("status"):
-                chks = [status_move_check(user, target, mv, f, rules, target_side=other[side], chart=chart)
-                        for f in flds]   # a foe's works if it works in either, ours only if in both
+                chks = [status_move_check(user, target, mv, f, rules, target_side=other[side], chart=chart,
+                                          ally=allies.get(side), others=bystanders) for f in flds]   # a foe's works if it works in either, ours only if in both
                 chk = next((c for c in chks if bool(c["works"]) == (side == "foe")), chks[0])
                 row["works"], row["why"] = chk["works"], chk["why"]
+                if mv.get("effect_name") == "EFFECT_ROOST" and chk["works"] is True and "Flying" in user.types \
+                        and ends[-1] > 0 and not row.keys() & {"blocked", "fails"}:
+                    roosts.append((side, row))
+                if side == "foe" and ghost_curse(mv.get("effect_name"), user.types) and chk["works"] is True \
+                        and _ab(target) != "magicguard" and not row.keys() & {"blocked", "fails"}:
+                    move_warns.append(f"the foe's {row['move']} (used by a Ghost) would cost {labels['you']} 1/4 of its max "
+                                      f"HP ({max(1, target.max_hp // 4)} HP) at the end of every turn until it switches "
+                                      f"out; the foe pays half its own max HP")
             # the weather and terrain only ever protect the target (no freeze in sun, Leaf Guard, Misty Terrain): the
             # foe's in the field with the fewest of them, ours with the most
             eff = secondary_summary(user, target, mv, rules, bare if side == "foe" else covered,
                                     user_first=moves_first, target_side=other[side])
             if eff:
                 row["effects"] = eff
+    for side, row in roosts:      # the other side's moves that come after it, where its types or HP then change them
+        o, user = other[side], mons[side]
+        up = replace(user, types=roost_types(user.types), hp=min(user.max_hp, user.hp + max(1, user.max_hp // 2)))
+        sp, cfield = side_ctx(o)
+        sp = {**sp, side: {**sp[side], "curHP": up.hp, "overrides": {**sp[side]["overrides"], "types": up.types}}}
+        after = []
+        for raw, mv, now in zip(mons[o].moves, mvs[o], rows[o]):
+            if now.keys() & {"blocked", "fails", "status"}:
+                continue
+            r = move_row(o, raw, sp, cfield, {**mons, side: up})
+            if any(r.get(k) != now.get(k) for k in _SWITCH_KEYS):
+                floor_ko(r, mv, mons[o], up)
+                after.append({k: r[k] for k in ("move", "ko", *_SWITCH_KEYS) if k in r})
+        if after:
+            row["hits_after"] = after
+        if side == "you" and (hit := next(((r, t) for key, t in (("maxPct", ""), ("critMaxPct", " with a critical hit"))
+                                           for r in after if _kills(r, key, up.hp, up.max_hp)), None)):
+            move_warns.append(f"after {labels['you']}'s {row['move']}, not Flying until the turn ends, the foe's {hit[0]['move']} "
+                              f"can KO it at {up.hp}/{up.max_hp} HP{hit[1]}")
     prio = priority_facts(mons, rows, mvs, mv_of, labels, sfld, rules, can)
 
     # ours: the lower HP after (weather damage happens, its heal does not); the foe's: the higher
@@ -1311,11 +1519,26 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
                                "max_hp": mons[s].max_hp} for s in SIDES}},
         "warnings": warnings(cond, labels, eot),
     }
+    if speed_unsure:
+        out["speed_uncertain"] = SPEED_BOOST_UNREAD
     if my_lock:
         out["lock"] = my_lock
     # doubles warns a bound KO per foe itself (switch_warning reads the bound), so only singles adds it here
     out["warnings"] += self_ko_warnings(rows["you"], me, foe, labels["you"], rules)
-    out["warnings"] += prio["warnings"] + setup_warns + (bound_warns if game_type == "Singles" else [])
+    # doubles warns a one-hit KO per foe itself; a hidden foe can only land (landing_line); a KO by an unmodelled ability's
+    # bound alone is bound_warns'
+    plain = [{k: v for k, v in r.items() if k not in _UPPER.values()} if "ability_unmodelled" in r else r for r in rows["foe"]]
+    told = [w for w in prio["warnings"] if GOES_FIRST_KO in w]
+    if game_type == "Singles" and me.hp > 0 and not cond.has("foe", "semi_invulnerable") \
+            and (line := one_hit_ko_line(plain, labels["you"], me.hp, me.max_hp, told)):
+        out["warnings"].append(line)
+        told.append(line)
+    # without a bench (matchup, a doubles pair) the caller drops the plain line, so every setup line stays
+    setup_warns = [w for s in setups if (w := setup_line(*s, told if bench is not None else []))]
+    if e := cond.side["you"].get("future_sight"):
+        out["delayed_hit"], line = pending_hit(e, rows["foe"], foe, me, labels["you"], rules.get("gen", 9))
+        out["warnings"].append(line)
+    out["warnings"] += prio["warnings"] + setup_warns + move_warns + (bound_warns if game_type == "Singles" else [])
     if suppressed:
         out["warnings"].append(f"{fld['weather']} is up but its effects may be off (Cloud Nine / Air Lock): the "
                                "numbers show the worse case of with and without it")
@@ -1324,7 +1547,7 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     if struggling:
         out["foe_struggle"] = True
         if not any(r.get("struggle") for r in rows["foe"]):
-            out["warnings"].append("the foe has no PP left and will use Struggle: its damage is not shown (the "
+            out["warnings"].append("the foe has no move it can use and will use Struggle: its damage is not shown (the "
                                    "tables do not give the move)")
     if e := cond.get("foe", "semi_invulnerable"):
         out["warnings"].append(landing_line(e.move or "move", rows["foe"], mvs["foe"], foe, me, labels["you"], sfld,
@@ -1337,18 +1560,21 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
     cnotes = condition_notes(cond) + ([f"your {getattr(state.player, 'nickname', '') or state.player.name} is "
                                        f"{_where(hidden['you'])}: the foe's {', '.join(unreached)} cannot reach it "
                                        "before it lands but is shown hitting (the safe side)"] if unreached else [])
-    cnotes += rules.get("not_modelled") or []
+    # with no badge owned (read, not unread) there is no boost to leave out
+    cnotes += [n for n in rules.get("not_modelled") or [] if n != BADGE_BOOST_SAFE_SIDE or owned is None or owned]
     if unread_boost:
-        cnotes.append("badges unread: your Attack / Sp. Atk may carry a Gen 3 badge boost (x1.1); your rows' "
-                      "could_be_up_to include it")
+        cnotes.append(BADGES_UNREAD)
     if cnotes:
         out["notes"] = cnotes
     if bench is not None:
         out["switch_ins"] = switch_ins(state, tables, calc, bench, rules, cond)
+        if bench and (trap := switch_trap(me, [foe], rules, trap_field(state, cond))):
+            out.update(trap)
+            out["warnings"].append(switch_trap_line(labels["you"], trap, me, tables, rules))
     if notes:
         out["stats_note"] = "; ".join(notes)
     out["facts"] = {s: facts(mons[s]) for s in SIDES}
-    if inotes := {s: n for s in SIDES if (n := item_notes(out["facts"][s], tables))}:
+    if inotes := {s: n for s in SIDES if (n := item_notes({**out["facts"][s], "ability": _ab(mons[s])}, tables))}:
         out["item_notes"] = inotes
     chances = catch_block(state, tables, rules, balls or [], ledger)
     if chances:
@@ -1365,11 +1591,37 @@ def battle_preview(state, tables, calc, *, rules: dict | None = None, player_evs
 def wild_run(state, rules: dict, tries: int | None) -> dict:
     """mechanics.run_odds for a single battle's state, with the tracked traps and the field."""
     cond = getattr(state, "conditions", None) or conditions_from_state(state)
+    return run_odds(overlay(state.player, cond, "you"), overlay(state.foe, cond, "foe"), tries, rules,
+                    trap_field(state, cond))
+
+
+# moves that switch their user out past a trap (SWITCH_IGNORE_ESCAPE_PREVENTION, data/battle_scripts_1.s)
+_LEAVES = {"EFFECT_HIT_ESCAPE", "EFFECT_BATON_PASS", "EFFECT_PARTING_SHOT", "EFFECT_SHED_TAIL", "EFFECT_CHILLY_RECEPTION",
+           "EFFECT_WEATHER_AND_SWITCH"}
+
+
+def switch_held(state, rules: dict) -> dict:
+    """mechanics.switch_trap for a single battle's state, with the tracked traps and the field."""
+    cond = getattr(state, "conditions", None) or conditions_from_state(state)
+    return switch_trap(overlay(state.player, cond, "you"), [overlay(state.foe, cond, "foe")], rules, trap_field(state, cond))
+
+
+def switch_trap_line(label: str, trap: dict, mon, tables, rules: dict) -> str:
+    """The warning for a `mechanics.switch_trap` answer that is not {}, with the moves of `mon` that still switch it."""
+    line = f"{label} cannot switch out: {trap['switch_blocked']}" if "switch_blocked" in trap else \
+        f"unknown whether {label} can switch out: {trap['switch_unknown']}"
+    leaves = _LEAVES | ({"EFFECT_TELEPORT"} if rules.get("teleport_switches") else set())
+    out = [m["name"] for m in mon.moves if m["pp"] and _enrich(m, tables).get("effect_name") in leaves]
+    return line + (f". A trap does not stop the switch of its {' or '.join(out)}, if the move works" if out else "")
+
+
+def trap_field(state, cond) -> dict:
+    """The field with what traps a battler (Fairy Lock) or stops RUN."""
     f = field_overlay(mechanics_field(state.field), cond)
     for k in ("fairy_lock", "first_battle"):     # read from memory (BattleActor._ram_traps): over the text
         if k in (state.field or {}):
             f[k] = state.field[k]
-    return run_odds(overlay(state.player, cond, "you"), overlay(state.foe, cond, "foe"), tries, rules, f)
+    return f
 
 
 # the confusion self-hit: a 40-power typeless physical hit of its own Attack on its own Defense (current stages)
@@ -1404,7 +1656,7 @@ def _incoming(m, tables) -> BattleMon:
         species_id=m.species, name=sp.name, level=m.level, hp=m.hp, max_hp=m.max_hp,
         status=decode_status(getattr(m, "status", 0) or 0),
         types=type_list(tables, dict.fromkeys(sp.types)),
-        ability=tables.ability(ab).name if ab else "", stats=dict(m.stats),
+        ability=getattr(m, "ability_name", None) or (tables.ability(ab).name if ab else ""), stats=dict(m.stats),
         boosts={k: 0 for k in BOOST_KEYS}, moves=moves, item=tables.item(m.held_item).name if m.held_item else None,
         gender=_gender(m.personality, sp.gender_ratio), nature=NATURES[m.nature], ivs=dict(m.ivs),
         nickname=m.nickname, personality=m.personality, friendship=m.friendship)
@@ -1425,7 +1677,7 @@ def switch_ins(state, tables, calc, bench, rules, cond) -> list[dict]:
             name = m.nickname or mon.name
             # the worse entry over every terrain the field may be in (Misty Terrain may be gone unseen)
             e = max((hazard_entry(mon, cond.hazards("you"), tables.type_chart(), terrain=t,
-                                  gravity=bool(fld.get("gravity")))
+                                  gravity=bool(fld.get("gravity")), magic_room=bool(fld.get("magic_room")))
                      for t in dict.fromkeys([fld.get("terrain"), *(fld.get("terrain_may_be") or [])])),
                     key=lambda h: (h["status"] is not None, h["damage"]))
             mon.hp -= e["damage"]
@@ -1440,10 +1692,12 @@ def switch_ins(state, tables, calc, bench, rules, cond) -> list[dict]:
                 out.append(row)
                 continue
             p = battle_preview(replace(state, player=mon, conditions=cond), tables, calc, rules=rules,
-                               player_evs=m.evs)
+                               player_evs=m.evs, bench=[])
             row["theirs"] = p["theirs"]
-            warning = "; ".join([w for w in [switch_warning(p["theirs"], name, mon.hp, m.max_hp)] if w]
-                                + [w for w in p["warnings"] if GOES_FIRST_KO in w or SETUP_LINE in w])
+            for r in row["theirs"]:       # about its leaving later, not about this switch
+                r.pop("if_you_switch", None)
+            warning = "; ".join([w for w in [switch_warning(p["theirs"], name, mon.hp, m.max_hp, p["warnings"])] if w]
+                                + [w for w in p["warnings"] if GOES_FIRST_KO in w or SETUP_LINE in w or DELAYED_LINE in w])
             if warning:
                 row["warning"] = warning
         except Exception as e:  # noqa: BLE001 - one odd party Pokemon must not hide the rest
@@ -1454,9 +1708,9 @@ def switch_ins(state, tables, calc, bench, rules, cond) -> list[dict]:
 
 PREDICTION_KEYS = ("move", "maxPct", "critMaxPct", "ko", "could_be_up_to", "crit_could_be_up_to", "bound",
                    "damage", "grows_to", "x2_if_you_move_first", "fullPct", "fullPct_x2_if_you_move_first",
-                   "goes_first", "no_effect", "blocked", "fails")
+                   "goes_first", "no_effect", "blocked", "fails", "may_fail", "if_you_switch")
 # what a compact row also keeps: a danger or an unknown (never shows less danger than the full row)
-DANGER_KEYS = ("ability_unmodelled", "item_unmodelled", "kills_on_rolls", "weather_uncertain", "why", "error", "status", "works",
+DANGER_KEYS = ("delayed", "ability_unmodelled", "item_unmodelled", "kills_on_rolls", "weather_uncertain", "why", "error", "status", "works",
                "fallback")
 _COMPACT_ROW = ("slot", "name", "hp", "entry", "warning")
 _SELF_EFFECT = re.compile(r"\S+ self ")       # "100% self Sp. Atk -2": an effect on the foe itself
@@ -1491,6 +1745,7 @@ def compact_switch_ins(rows: list[dict]) -> list[dict]:
         t = row.get("theirs")
         hits = [(None, r) for r in t] if isinstance(t, list) else \
             [(p, r) for p, rs in t.items() if isinstance(rs, list) for r in rs] if isinstance(t, dict) else []
+        hits = [h for h in hits if "blocked" not in h[1]]
         if hits:
             p, r = max(hits, key=lambda h: (bool(h[1].get("ko")), pct(h[1])))
             if pct(r) > 0:
@@ -1531,29 +1786,41 @@ def compact_turn(summary: dict) -> dict:
     return summary
 
 
-def switch_warning(theirs: list[dict], name: str, hp: int, max_hp: int) -> str | None:
+def switch_warning(theirs: list[dict], name: str, hp: int, max_hp: int, told: list = ()) -> str | None:
     """A switch_ins `warning`: a one-hit or crit KO first, then any foe move whose damage is unknown (a calc
     error, `damage: "unknown"`, no numbers), or unread foe moves. Unknown is never safe; blocked, status and
     no_effect rows are known."""
     if not theirs:
         return f"the foe's moves are unread: nothing is known about what it can do to {name}"
 
+    return "; ".join(filter(None, (one_hit_ko_line(theirs, name, hp, max_hp, told), unknown_damage_line(theirs, name)))) or None
+
+
+CRIT_KO, ONE_HIT = "a critical hit from the foe's ", " in one hit at "
+
+
+def ko_told(lines: list, move: str, key: str) -> bool:
+    """One of `lines` (one_hit_ko_line's, priority_facts') says the foe's `move` can KO: for `key` maxPct without a crit."""
+    return any((f"'s {move} can KO " in w or f"'s {move} (priority " in w and GOES_FIRST_KO in w)
+               and (key == "critMaxPct" or not (w.startswith(CRIT_KO) or "with a critical hit" in w)) for w in lines)
+
+
+def one_hit_ko_line(theirs: list[dict], name: str, hp: int, max_hp: int, told: list = ()) -> str | None:
+    """The first foe move that can KO `name` in one hit, else the first that can with a critical hit, else None. A move
+    whose priority warning in `told` says so is left out, but for a bound, which that warning does not name."""
+    first = [w for w in told if GOES_FIRST_KO in w]
+    theirs = [r for r in theirs if "could_be_up_to" in r or not ko_told(first, r["move"], "critMaxPct")]
     def kills(r, key):
         return _kills(r, key, hp, max_hp)
     ko = next((r for r in theirs if kills(r, "maxPct")), None)
     crit = next((r["move"] for r in theirs if kills(r, "critMaxPct")), None)
-    parts = []
     if ko:
         most = (f" (at most {ko['maxPct']}% of its max HP: {ko['why']})" if ko.get("bound") else
-                f" (up to {ko['could_be_up_to']}%: its ability {ko.get('ability_unmodelled', '')} is not modelled)"
-                if "could_be_up_to" in ko else "")
-        parts.append(f"the foe's {ko['move']} can KO {name} in one hit at {hp}/{max_hp} HP{most}")
-    elif crit:
-        parts.append(f"a critical hit from the foe's {crit} can KO {name} at {hp}/{max_hp} HP")
-    unknown = unknown_damage_line(theirs, name)
-    if unknown:
-        parts.append(unknown)
-    return "; ".join(parts) or None
+                f" (up to {ko['could_be_up_to']}%: its ability {ko['ability_unmodelled']} is not modelled)"
+                if "could_be_up_to" in ko and "ability_unmodelled" in ko else
+                f" (up to {ko['could_be_up_to']}%: an unread damage modifier)" if "could_be_up_to" in ko else "")
+        return f"the foe's {ko['move']} can KO {name}{ONE_HIT}{hp}/{max_hp} HP{most}"
+    return f"{CRIT_KO}{crit} can KO {name} at {hp}/{max_hp} HP" if crit else None
 
 
 def unknown_damage_line(theirs: list[dict], name: str) -> str | None:
@@ -1652,8 +1919,8 @@ def _redundant(moves: list) -> list[dict]:
     return out
 
 
-def _is_setup(m) -> bool:
-    return bool(_SETUP_RE.match(m.effect_name) or m.effect_name in _SETUP_NAMES) and m.category == 2
+def _is_setup(m, types) -> bool:
+    return not ghost_curse(m.effect_name, types) and bool(_SETUP_RE.match(m.effect_name) or m.effect_name in _SETUP_NAMES) and m.category == 2
 
 
 def _evo_text(e: dict, tables, names=None) -> dict:
@@ -1684,6 +1951,11 @@ def _evo_text(e: dict, tables, names=None) -> dict:
     return out
 
 
+def hm_moves(items: dict) -> set[int]:
+    """The move ids the HMs of an extracted items table teach."""
+    return {v["tm_move"] for v in items.values() if str(v.get("name", "")).lower().startswith("hm") and v.get("tm_move")}
+
+
 def move_learn_packet(mon, new_move_id: int, tables, rules: dict | None = None, *,
                       level_cap: int | None = None, notes: list | None = None) -> dict:
     """Everything needed to choose which move to forget (or skip) when learning `new_move_id`."""
@@ -1695,6 +1967,12 @@ def move_learn_packet(mon, new_move_id: int, tables, rules: dict | None = None, 
     cur_moves = [m for m, _ in cur]
     defending = defending_types(tables)
     base_cov = coverage(cur_moves, chart, defending)
+    hms, profile = set(), getattr(tables, "profile", None)
+    if (getattr(profile, "mechanics", None) or {}).get("can_forget_hm") is False:   # unknown: nothing is said
+        from pipeline import paths
+        from pipeline.nuzlocke.lookups import Extracted
+
+        hms = hm_moves(Extracted(paths.rom_dir(profile.rom_id) / "extracted").items)
 
     options = []
     for label, kept in [(f"forget slot {i}", cur_moves[:i] + [new] + cur_moves[i + 1:])
@@ -1710,11 +1988,14 @@ def move_learn_packet(mon, new_move_id: int, tables, rules: dict | None = None, 
                     loses.append(f"{t}: {b0}→{b1}")
         opt = {"option": label, "result": [m.name for m in kept], "coverage": cov,
                "gains": gains, "loses": loses, "redundant_with": _redundant(kept),
-               "keeps": {"status": any(m.category == 2 and not _is_setup(m) for m in kept),
-                         "setup": any(_is_setup(m) for m in kept),
+               "keeps": {"status": any(m.category == 2 and not _is_setup(m, v.types) for m in kept),
+                         "setup": any(_is_setup(m, v.types) for m in kept),
                          "priority": any(m.priority > 0 and m.category != 2 for m in kept)}}
         if label != "skip":
-            opt["forgets"] = cur_moves[int(label.split()[-1])].name
+            slot = int(label.split()[-1])
+            opt["forgets"] = cur_moves[slot].name
+            if v.moves[slot][0] in hms:
+                opt["not_possible"] = "an HM move: this game does not let it be forgotten"
         options.append(opt)
 
     ls = tables.learnset(v.species_id)

@@ -687,7 +687,8 @@ def test_cap_warning_says_at_the_cap_and_names_a_party_exp_share(env):
     eng, s = make_engine(env), Sink()
     party = [mon(1, 1, level=15, nick="Capped"), mon(2, 10, level=14, nick="Near")]
     r = eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=party), [], s)
-    assert "Capped is at the level cap (15): it must not gain a level" in r["warnings"]
+    assert ("Capped is at the level cap (15): it must not gain a level"
+            "; it is not known yet whether this game stops exp at the cap") in r["warnings"]
     assert "Near is within one level of the cap (15)" in r["warnings"]
     eng.exp_share_reader = lambda: {"have": True, "on": True, "kind": "party"}
     r = eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=party), [], s)
@@ -715,8 +716,8 @@ def test_cap_warnings_say_the_exp_left_to_the_next_level(env):
     capped.exp, near.exp = 15 ** 3 + 10, 14 ** 3        # medium fast: level n starts at n**3
     party = [capped, near]
     r = eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=party), [], s)
-    assert f"Capped is at the level cap (15): it must not gain a level ({16 ** 3 - 15 ** 3 - 10} exp to the next)" \
-        in r["warnings"]
+    assert (f"Capped is at the level cap (15): it must not gain a level ({16 ** 3 - 15 ** 3 - 10} exp to the next)"
+            "; it is not known yet whether this game stops exp at the cap") in r["warnings"]
     assert f"Near is within one level of the cap (15) ({15 ** 3 - 14 ** 3} exp to the next)" in r["warnings"]
 
 
@@ -725,7 +726,8 @@ def test_cap_warning_leaves_the_exp_out_without_growth_data(env):
     capped = mon(1, 1, level=15, nick="Capped")
     capped.exp = 4000
     r = eng.after("battle_turn", {}, {}, st("battle", party=[capped]), st("battle", party=[capped]), [], s)
-    assert r["warnings"] == ["Capped is at the level cap (15): it must not gain a level"]
+    assert r["warnings"] == ["Capped is at the level cap (15): it must not gain a level"
+                             "; it is not known yet whether this game stops exp at the cap"]
 
 
 def test_cap_warning_with_a_party_exp_share_gives_this_foes_estimate(env):
@@ -805,7 +807,8 @@ def test_a_catch_that_can_pass_the_cap_is_named_with_its_numbers(env):
     assert "a catch gives exp as a KO does" in note["note"] and "catching is still allowed" in note["note"]
     assert "Switching it out now does not help" in note["note"]
     w = eng.after("battle_turn", {}, {}, b, b, [], Sink())["warnings"]
-    assert eng.exp_cap_note(b)["note"] in w                  # the warning after a turn: battlers unknown
+    assert w == ["a KO or catch next turn could take past the level cap (15): Capped (Lv. 15, up to 24 exp) "
+                 "(details: battle_preview)"]                # the warning after a turn: battlers unknown
     # with the Exp. Share on a member not in front gains too: it is named, and the note says to switch the share off
     on = _seaglass_catch(env, 16 ** 3 - 10, share_on=True)[0].exp_cap_note(b, battlers=[2])
     assert on["members"][0]["name"] == "Capped" and "set_exp_share" in on["note"]
@@ -832,9 +835,233 @@ def test_exp_over_cap_in_a_trainer_battle(env):
                                 "from": "Rattata", "passes_cap": True}]     # gen 9: no trainer x1.5
     assert "catch" not in note["note"] and "Capped" in note["note"]
     started = eng.after("walk_to", {}, {}, st(party=b.party), b, [], Sink())["warnings"]
-    assert eng.exp_cap_note(b)["note"] in started             # the call in which the battle starts carries it
+    assert any(w.startswith("a KO next turn could take past the level cap (15): Capped (Lv. 15, up to 24 exp)")
+               for w in started)                            # the call in which the battle starts carries it
     b.enemy_party = [mon(9, 30, level=8, hp=0)]             # every foe down: nothing left to give exp
     assert eng.exp_cap_note(b, battlers=[1]) is None
+
+
+def _cap_fight(env):
+    """Capped, 10 exp short of passing the cap of 15 (gen 9, no known exp cap), and Low against a trainer's two foes."""
+    eng, b = _seaglass_catch(env, 16 ** 3 - 10)
+    del eng._profile["mechanics"]["exp_cap"]
+    eng.ledger.battle_kind = "trainer"
+    b.enemy_party = [mon(9, 30, level=8), mon(10, 30, level=8)]
+    return eng, b
+
+
+def _cap_warnings(r):
+    return [w for w in r["warnings"] if "level cap" in w]
+
+
+def _cap_turn(text="", hits=()):
+    return {"id": "e5", "type": "turn", "data": {"tool": "battle_turn", "text": text, "hits": list(hits)}}
+
+
+def test_the_cap_warning_is_said_once_and_ends_once_the_game_is_read_to_stop_the_exp(env):
+    eng, b = _cap_fight(env)
+    turn = lambda e, text, s, **k: e.after("battle_turn", {}, {"reason": "turn"}, b, b, [_cap_turn(text, **k)], s)  # noqa: E731
+    s = Sink()
+    for text in ("", "Low gained 0 Exp. Points!", "Capped gained 10 Exp. Points!"):     # not a read stop at the cap
+        r = turn(eng, text, s)
+        (w,) = _cap_warnings(r)                         # one line, not two
+        assert "Capped (Lv. 15, up to" in w and "not known yet" in w and not s.of("rule_note")
+    assert not _cap_warnings(turn(eng, "Capped gained\n0 EXP. Points!", s))
+    ((_, note, *_),) = s.of("rule_note")
+    assert note == {"note": "exp_stops_at_cap", "level": 15, "stops": True}
+    assert not _cap_warnings(turn(eng, "", s)) and eng.exp_cap_note(b) is None and len(s.of("rule_note")) == 1
+    assert not _cap_warnings(eng.after("walk_to", {}, {}, st(party=b.party), b, [], s))      # the next battle's start
+
+    # a restart folds the note from the log; the bench rule stays, and another cap needs its own evidence
+    (env[1] / "events.jsonl").write_text(json.dumps({"id": "e000001", "type": "rule_note", "data": note}) + "\n")
+    again = _cap_fight(env)[0]
+    assert not _cap_warnings(turn(again, "", Sink()))
+    b.party.append(mon(3, 1, level=16, nick="Big"))
+    assert [w[:4] for w in _cap_warnings(turn(again, "", Sink()))] == ["Big "]
+    b.party.pop()
+    again.cap = lambda badges, owned=None: 16
+    b.party[0].level = 16
+    assert any(w.startswith("Capped is at the level cap (16)") for w in _cap_warnings(turn(again, "", Sink())))
+
+
+def _told(r):
+    return [w for w in r["warnings"] if "stops exp at the cap" in w and "not known" not in w]
+
+
+def test_the_first_read_stop_is_told_once_and_never_after_a_restart(env):
+    eng, b = _cap_fight(env)
+    turn = lambda e, text, s: e.after("battle_turn", {}, {"reason": "turn"}, b, b, [_cap_turn(text)], s)  # noqa: E731
+    s, page = Sink(), "Capped gained 0 Exp. Points!"
+    assert [len(_told(turn(eng, t, s))) for t in ("", page, page, "")] == [0, 1, 0, 0]
+    ((_, note, *_),) = s.of("rule_note")
+    (env[1] / "events.jsonl").write_text(json.dumps({"id": "e000001", "type": "rule_note", "data": note}) + "\n")
+    again = _cap_fight(env)[0]
+    assert not _told(turn(again, page, Sink()))
+
+
+def test_a_shared_exp_warning_says_not_known_unless_the_rom_only_cuts_the_exp(env):
+    def says(**mech):
+        eng, b = _seaglass_catch(env, 15 ** 3, share_on=True)       # far from the next level: no KO passes the cap
+        eng._profile["mechanics"].update(mech)
+        (w,) = [w for w in eng.after("battle_turn", {}, {}, b, b, [], Sink())["warnings"] if w.startswith("Capped")]
+        return w
+    assert "it is not known yet whether this game stops exp" in says(exp_cap={}) and "still gains" not in says(exp_cap={})
+    assert "so it still gains exp from every battle" in says() and "not known" not in says()
+
+
+def test_the_one_line_warning_names_everyone_at_risk(env):
+    eng, b = _cap_fight(env)
+    near = mon(3, 1, level=15, nick="Near")
+    near.exp, near.held_item, near.ot_id, near.friendship = 16 ** 3 - 5, 0, 7, 70
+    b.party.append(near)
+    (w,) = _cap_warnings(eng.after("battle_turn", {}, {}, b, b, [], Sink()))
+    assert "Capped (Lv. 15, up to" in w and "Near (Lv. 15, up to" in w and "Low" not in w
+
+
+def test_a_read_gain_at_the_cap_is_still_known_after_a_restart(env):
+    from copy import deepcopy
+    eng, b = _cap_fight(env)
+    a, s = deepcopy(b), Sink()
+    a.party[0].exp += 5
+    turn = lambda e, x, y, s: _cap_warnings(e.after("battle_turn", {}, {"reason": "turn"}, x, y, [_cap_turn()], s))  # noqa: E731
+    assert "not known" not in turn(eng, b, a, s)[0]
+    (env[1] / "events.jsonl").write_text("".join(json.dumps({"id": "n", "type": t, "data": d}) + "\n" for t, d, *_ in s.calls))
+    assert "not known" not in turn(_cap_fight(env)[0], a, a, Sink())[0]
+
+
+def test_a_stop_first_read_inside_a_grind_is_told_in_its_result(env):
+    """As the recorder does it: one `after` per inner call, whose block grind drops, then one for the grind itself."""
+    eng, b = _cap_fight(env)
+    eng.after("battle_turn", {}, {"reason": "turn"}, b, b, [_cap_turn("Capped gained 0 Exp. Points!")], Sink())
+    assert _told(eng.after("grind", {}, {"status": "done"}, b, b, [], Sink()))
+
+
+def test_the_exp_note_counts_a_foe_as_what_it_can_copy_and_survives_an_unread_battle(env):
+    eng, b = _seaglass_catch(env, 15 ** 3 + 600)                # 121 exp short of Lv 16; this foe alone pays 24
+    eng.species[10]["exp_yield"] = 540
+    assert eng.exp_cap_note(b) is None
+    eng.exp_species_reader = lambda foes, team: [{30, 10} for _ in foes]
+    assert eng.exp_cap_note(b)["members"][0]["gain_up_to"] == 238 and not hasattr(b.enemy_party[0], "exp_yield")
+
+    def broken(foes, team):
+        raise OSError("bridge")
+    eng.exp_species_reader = broken
+    assert eng.exp_cap_note(b) is None
+
+
+def test_an_unread_exp_page_is_read_from_the_exp_after_a_ko(env):
+    from copy import deepcopy
+    ko = {"side": "you", "attacker": "Capped", "target": "Rattata", "hp_before": 4, "hp_after": 0}
+
+    def says(capped=0, low=0, reason="turn", **hit):
+        """Whether the cap warning stands after a turn in which the two gained this much."""
+        eng, b = _cap_fight(env)
+        a = deepcopy(b)
+        a.party[0].exp += capped
+        a.party[1].exp += low
+        return bool(_cap_warnings(eng.after("battle_turn", {}, {"reason": reason}, b, a, [_cap_turn(hits=[ko | hit])], Sink())))
+
+    assert not says(low=20)                     # the KO paid Low and not Capped, who took it
+    assert says()                               # no one gained: the battle may give no EXP at all
+    assert says(low=20, reason="stuck")         # the EXP may still be to come
+    assert says(low=20, hp_after=3) and says(low=20, attacker="Low")
+    assert says(low=20, capped=5)
+
+    eng, b = _cap_fight(env)                    # a later gain at the cap takes the finding back, for good
+    s, a = Sink(), deepcopy(b)
+    a.party[0].exp += 5
+    page = _cap_turn("Capped gained 0 Exp. Points!")
+    assert not _cap_warnings(eng.after("battle_turn", {}, {}, b, b, [page], s))
+    assert _cap_warnings(eng.after("battle_turn", {}, {}, b, a, [], s))
+    assert _cap_warnings(eng.after("battle_turn", {}, {}, a, a, [page], s))
+    assert [c[1]["stops"] for c in s.of("rule_note")] == [True, False]
+
+
+def test_a_member_at_the_cap_the_exp_share_gives_nothing_ends_the_warning(env):
+    """Arcas (at the cap, 4096 exp, never sent out) stayed there through KOs that paid the rest of the team."""
+    from copy import deepcopy
+
+    def says(share=True, fought=(3,), bench=30, capped=0, hp=20, hits=None):
+        eng, b = _cap_fight(env)
+        eng.exp_share_reader = lambda: {"have": True, "on": share, "kind": "party"}
+        lead = mon(3, 1, level=5, nick="Atlas")
+        lead.exp, lead.held_item, lead.ot_id, lead.friendship = 125, 0, 7, 70
+        b.party[0].exp, b.party[0].hp = 4096 - 10, hp
+        b.party.insert(0, lead)
+        eng.ledger.fought = None if fought is None else set(fought)
+        a = deepcopy(b)
+        for m, n in zip(a.party, (60, capped, bench)):
+            m.exp += n
+        ko = {"side": "you", "attacker": "Atlas", "target": "POLIWAG", "hp_before": 2, "hp_after": 0}
+        warned = bool(_cap_warnings(eng.after("battle_turn", {}, {"reason": "turn"}, b, a,
+                                              [_cap_turn(hits=[ko] if hits is None else hits)], Sink())))
+        return warned if hp else not warned and not eng._exp_stops     # a dead one gets no warning and proves no stop
+
+    assert not says()
+    assert says(share=False) and says(bench=0) and says(capped=5) and says(hp=0) and says(hits=[])
+    assert says(fought=None) and says(fought=(3, 2))        # Low may have fought: its EXP is no Exp. Share's
+
+
+def test_the_ledger_keeps_who_may_have_fought():
+    led = RunLedger()
+    p = [{"personality": i, "hp": hp} for i, hp in ((1, 0), (2, 9), (3, 9), (4, 9))]
+    led.apply({"id": "e1", "type": "battle_start", "data": {"kind": "wild", "party": p}})
+    led.apply({"id": "e2", "type": "turn", "data": {"action": {"move": 0}, "active": 4}})
+    assert led.fought == {2, 3, 4}
+    led.apply({"id": "e3", "type": "turn", "data": {"action": {"switch": 1}, "active": None}})
+    assert led.fought is None
+
+
+def _share_fight(env, action, active, share="party", **capped):
+    """A logged battle: Atlas leads, Idle is second, Capped (at the cap) and Low are on the bench; Atlas's KO pays all but
+    Capped. (engine, state after, whether the cap warning stands, the events in log order)"""
+    from copy import deepcopy
+    eng, b = _cap_fight(env)
+    eng.exp_share_reader = lambda: {"have": True, "on": True, "kind": share}
+    for k, v in ({"exp": 4096 - 10} | capped).items():
+        setattr(b.party[0], k, v)
+    for pers, nick in ((4, "Idle"), (3, "Atlas")):
+        m = deepcopy(b.party[-1])
+        m.personality, m.nickname = pers, nick
+        b.party.insert(0, m)
+    start = {"id": "e000001", "type": "battle_start", "data": {"kind": "trainer", "opponent": [], "party": [
+        {"personality": m.personality, "species": m.species, "level": m.level, "hp": m.hp} for m in b.party]}}
+    came = {"id": "e000002", "type": "turn", "data": {"tool": "battle_turn", "action": action, "active": active, "hits": []}}
+    for e in (start, came):
+        eng.ledger.apply(e)
+    a = deepcopy(b)
+    for m in a.party:
+        m.exp += 0 if m.nickname == "Capped" else 30
+    ko = _cap_turn(hits=[{"side": "you", "attacker": "Atlas", "target": "POLIWAG", "hp_before": 2, "hp_after": 0}])
+    s = Sink()
+    stands = bool(_cap_warnings(eng.after("battle_turn", {}, {"reason": "turn"}, b, a, [ko], s)))
+    log = [start, came, ko] + [{"id": "n", "type": t, "data": d} for t, d, *_ in s.calls]
+    return eng, a, stands, log
+
+
+@pytest.mark.parametrize("action, active, kw, stands", [
+    ({"move": 0}, 3, {}, False), ({"switch": 3}, 2, {}, True), ({"switch": 3}, None, {}, True),
+    ({"move": 0}, 3, {"is_egg": True}, True), ({"move": 0}, 3, {"share": "held"}, True),
+    ({"switch": 3}, 3, {}, True)],
+    ids=["live-case", "sent-out", "sent-out-unread", "egg", "held-exp-share", "sent-out-then-dragged-back"])
+def test_the_exp_share_evidence_needs_a_paid_member_that_never_fought(env, action, active, kw, stands):
+    assert _share_fight(env, action, active, **kw)[2] is stands
+
+
+def test_the_exp_share_evidence_is_the_same_after_a_refold_and_a_later_gain_withdraws_it(env):
+    from copy import deepcopy
+    eng, a, stands, log = _share_fight(env, {"move": 0}, 3)
+    (env[1] / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in log))
+    again = _cap_fight(env)[0]
+    turn = lambda e, x, y, s: bool(_cap_warnings(e.after("battle_turn", {}, {"reason": "turn"}, x, y, [_cap_turn()], s)))  # noqa: E731
+    assert not stands and again.ledger.fought == eng.ledger.fought == {3, 4}
+    assert not turn(again, a, a, Sink())
+    paid = deepcopy(a)
+    next(m for m in paid.party if m.nickname == "Capped").exp += 5
+    for e in (eng, again):
+        s = Sink()
+        assert turn(e, a, paid, s) and [c[1]["stops"] for c in s.of("rule_note")] == [False]
+        assert turn(e, paid, paid, Sink())
 
 
 def test_exp_over_cap_in_a_double_battle_lists_both_battlers(env):
@@ -919,6 +1146,20 @@ def test_boss_exp_with_unread_exp_takes_it_at_the_top_of_its_level(env):
     assert r["members"][0]["passes_cap"] is True and r["members"][0]["exp_to_next"] is None
     eng._exp_up_to = lambda m, f, state, cap, bag, trainer=False: 100
     assert eng.boss_exp(st(party=[m]), [mon(9, 30, level=33)], double=False)["members"][0]["passes_cap"] is False
+
+
+@pytest.mark.parametrize("setting, ko, boss", [(None, 122, 182), (0, 0, 0), (1, 61, 91), (1.5, 92, 137), (2, 122, 182)])
+def test_the_exp_bounds_follow_the_exp_setting_of_the_state(env, setting, ko, boss):
+    """Heart & Soul's rules, Capped 10 exp short of Lv 16: the wild Lv 8 foe pays 54 * 8 // 7 = 61, a trainer's 91."""
+    eng, b = _seaglass_catch(env, 16 ** 3 - 10)
+    eng._profile["mechanics"] = {"exp_gen": 4, "exp_cap": {"below_cap_boost": False, "setting_max": 2}}
+    b.exp_setting = setting
+    row = eng.boss_exp(b, b.enemy_party, double=False)["members"][0]
+    assert (row["gain_up_to"], row["passes_cap"]) == (boss, boss > 0)
+    note = eng.exp_cap_note(b, battlers=[1])
+    assert (note["members"][0]["gain_up_to"] if note else 0) == ko
+    if note:
+        assert ("highest (x2)" in note["note"]) is (setting is None)
 
 
 def test_a_double_battle_bounds_two_kos_in_one_turn(env):
@@ -3263,3 +3504,197 @@ def test_a_living_member_the_player_boxed_never_dies_from_a_0_hp_box_read(env):
     eng.pc_reader = lambda: _pc(_hp(B, 0))
     _walk(eng, s, [A], before=[A, poisoned], tool="press_buttons")
     assert _dead(s) == [200]
+
+
+# -- a table of species 0 is no encounter; anything real or unknown still stops ----------------------------------------
+def _tabs(**species):
+    return {m: {"slots": [{"species": s, "min": 2, "max": 3} for s in sp]} for m, sp in species.items()}
+
+
+def _risk_engine(env, by_map):
+    ext, _ = env
+    area = {"id": "route-101", "name": "Route 101", "maps": ["0.16", "0.18"]} | ({} if by_map is None else {"by_map": by_map})
+    (ext / "areas.json").write_text(json.dumps({"areas": [area]}))
+    eng = make_engine(env)
+    eng.bag_reader = lambda: BALLS
+    return eng
+
+
+HURT, WELL = [_hurt(1, 3), mon(2, 30)], [mon(1, 10), mon(2, 30)]
+
+
+def test_a_land_table_of_species_0_stops_no_walk_and_notes_nothing_but_water_and_rods_still_stop(env):
+    eng = _risk_engine(env, {"0.16": _tabs(land=[0, 0], water=[7], old_rod=[0, 7]), "0.18": _tabs(land=[10])})
+    assert eng.check("find_encounter", {"method": "land"}, st(party=HURT)) is None
+    assert eng.walk_encounter(st(party=HURT)) is None and eng.walk_encounter(st(party=WELL)) is None
+    assert eng.walk_encounter(st(party=HURT), method="water").startswith("encounter_at_risk")
+    assert "still unused" in eng.walk_encounter(st(party=WELL), method="water")
+    for tool, args in (("find_encounter", {"method": "water"}), ("find_encounter", {"method": "old_rod"}),
+                       ("fish", {"rod": "rod"}), ("fish", {"rod": "Old Rod"})):
+        assert eng.check(tool, args, st(party=HURT)).startswith("encounter_at_risk"), (tool, args)
+    assert eng.walk_encounter(st(map_=(0, 18), party=HURT)).startswith("encounter_at_risk")    # the area's other map
+
+
+@pytest.mark.parametrize("by_map", [None, {"0.16": _tabs(land=[10])}, {"0.16": _tabs(land=[0, 0, 10])}],
+                         ids=["no_by_map", "real", "one_real_slot"])
+def test_a_real_or_unknown_land_table_still_stops(env, by_map):
+    eng = _risk_engine(env, by_map)
+    assert eng.check("find_encounter", {}, st(party=HURT)).startswith("encounter_at_risk")
+    assert eng.walk_encounter(st(party=HURT)).startswith("encounter_at_risk")
+    assert "still unused" in eng.walk_encounter(st(party=WELL))
+
+
+@pytest.mark.parametrize("areas", [None, "", "{}", '{"areas": []}', '{"areas": null}'])
+def test_with_no_areas_data_the_risk_stop_stays(env, areas):
+    ext, _ = env
+    (ext / "areas.json").unlink() if areas is None else (ext / "areas.json").write_text(areas)
+    eng = make_engine(env)
+    assert eng.check("find_encounter", {}, st(party=HURT)).startswith("encounter_at_risk")
+    assert eng.walk_encounter(st(party=HURT)).startswith("encounter_at_risk")
+
+
+@pytest.mark.parametrize("rod", ["best", "any", "super", "good", "old", "old-rod", "Old Rod", "rod"])
+def test_every_rod_name_the_fish_tool_takes_still_stops(env, rod):
+    from pipeline.exec.fishing import rod_key
+    assert rod_key(rod)                                     # the fish tool casts with it
+    eng = _risk_engine(env, {"0.16": _tabs(old_rod=[7], super_rod=[7])})
+    assert (eng.check("fish", {"rod": rod}, st(party=HURT)) or "").startswith("encounter_at_risk")
+
+
+def test_a_method_it_does_not_know_is_not_no_table(env):
+    eng = _risk_engine(env, {"0.16": _tabs(land=[7])})
+    assert eng._no_table([0, 16], "water") and not eng._no_table([0, 16], "unknown")
+    assert eng.check("find_encounter", {"method": "x"}, st(party=HURT)).startswith("encounter_at_risk")
+    assert eng._grind_unused([0, 16], "x").startswith("rule_blocked")
+
+
+@pytest.mark.parametrize("rom_id", ["seaglass-3.0-b9f4d332", "emerald-us-f3ae0881", "pokemon-hns-79ee6df0"])
+def test_every_map_with_a_real_table_of_a_rom_still_stops(tmp_path, rom_id):
+    from pipeline.paths import rom_dir
+    ext = rom_dir(rom_id) / "extracted"
+    if not (ext / "encounters.json").exists() or not (ext / "areas.json").exists():
+        pytest.skip("extracted json not present")
+    eng = RulesEngine(tmp_path, load_rules(tmp_path), ext)
+    real = [(k, m) for k, r in json.loads((ext / "encounters.json").read_text()).items()
+            for m, t in r["methods"].items() if m != "hidden" and any(s["species"] for s in t["slots"])]
+    assert real
+    for k, m in real:
+        why = eng.check("find_encounter", {"method": m}, st(map_=tuple(map(int, k.split("."))), party=HURT))
+        assert why and why.startswith("encounter_at_risk"), (k, m)
+
+
+@pytest.mark.parametrize("order", ["team", "menu"])
+def test_a_fainted_partner_mon_is_refused_as_the_partners_in_either_order(env, order):
+    """The partner's own faint is no death of ours; even one the ledger called dead is refused as the partner's."""
+    eng, _ = _partner_engine(env)
+    s = _p("partner", party=_battle_party(hp={3: 0}, partner_hp={7: 0}))
+    if order == "menu":
+        s.party, s.party_order = [s.party[i] for i in (0, 3, 1, 2, 4, 5)], "menu"
+    eng.ledger.apply({"id": "d1", "type": "death", "data": {"personality": 3}})
+    eng.ledger.dead[7] = "x1"
+    slot = {m.personality: i for i, m in enumerate(s.party)}
+    for form in (lambda o: {"action": o}, lambda o: {"action": {"orders": [{"pos": "left", **o}]}}):
+        for o in (lambda i: {"switch": i}, lambda i: {"item": "Potion", "target": i}):
+            for p in PARTNER:
+                why = eng.check("battle_turn", form(o(slot[p])), s)
+                assert why.startswith("rule_blocked") and "partner's" in why and "dead" not in why, (p, why)
+            why = eng.check("battle_turn", form(o(slot[3])), s)
+            assert "dead" in why and "partner" not in why, why        # our own dead one
+            assert "partner" not in (eng.check("battle_turn", form(o(slot[1])), s) or "")
+    eng._partner_keys.clear()                                     # as after a restart: only this read tells
+    assert [m.personality for m in eng._ours(s)] == [2, 1, 3]
+    eng.after("battle_turn", {}, {}, s, s, [], sink := Sink())
+    assert not sink.of("gift") and not set(PARTNER) & set(eng.ledger.party_mons)
+    s.party[slot[7]] = {"bad_checksum": True}
+    assert eng.check("battle_turn", {"action": {"switch": slot[7]}}, s).startswith("rule_check_failed")
+
+
+@pytest.mark.parametrize("level, said", [(15, "Alive is at the level cap (15)"), (14, "Alive is within one level of the cap (15)")])
+def test_cap_warnings_leave_out_the_dead(env, level, said):
+    eng, s = make_engine(env), Sink()
+    party = [mon(1, 1, level=level, nick="Alive"), mon(2, 10, level=level, nick="Fallen", hp=0),
+             mon(3, 10, level=level, nick="Revived")]
+    eng.ledger.dead[3] = {}                             # dead by the rules, healed by a nurse
+    r = eng.after("battle_turn", {}, {}, st("battle", party=party), st("battle", party=party), [], s)
+    (w,) = [w for w in r["warnings"] if "cap (15)" in w]
+    assert w.startswith(said) and "Fallen" not in w and "Revived" not in w, r["warnings"]
+
+
+# -- shiny gifts (the shiny clause covers gifts) ---------------------------------------------------------------
+SHINY_WHY = "shiny clause: always usable, does not use the area"
+
+
+def _gift_on_route(eng, s, gift, party=FULL[:4]):
+    """`party` is owned already; `gift` joins it in the field on Route 101."""
+    _own(eng, party)
+    eng.after("interact", {}, {}, st(party=party), st(party=[*party, gift]), [], s)
+    return s.of("gift")[-1][1]
+
+
+@pytest.mark.parametrize("used", [False, True])
+def test_a_shiny_gift_uses_no_area_and_is_usable(env, used):
+    eng, s = make_engine(env), Sink()
+    if used:
+        _used_area(eng, s, FULL[:4])
+    before = dict(eng.ledger.areas_used)
+    g = _gift_on_route(eng, s, mon(77, 30, shiny=True))
+    assert (g["counts"], g["why"]) == (False, SHINY_WHY) and "usable" not in g
+    assert eng.ledger.areas_used == before and not eng.ledger.unusable and 30 in eng.ledger.families_caught
+    assert [c[1]["note"] for c in s.of("rule_note") if c[1]["note"] == "unusable_in_party"] == []
+    party = [*FULL[:4], mon(77, 30, shiny=True)]
+    assert eng.check("choose_party", {"slots": [5, 1, 2]}, st(party=party)) is None
+    if not used:                                # the area's real encounter is still there to be had
+        wild(eng, s, species=10, party=party)
+        assert s.of("encounter")[0][1]["verdict"] == "counts"
+
+
+def test_a_shiny_gift_with_the_clause_off_is_judged_like_any_other(env):
+    eng, s = make_engine(env, encounters={"shiny_clause": False}), Sink()
+    _used_area(eng, s, FULL[:4])
+    g = _gift_on_route(eng, s, mon(77, 30, shiny=True))
+    assert g["why"] == "area already used" and g["usable"] is False and eng.ledger.unusable == {77}
+
+
+def test_a_shiny_egg_uses_no_area(env):
+    eng, s = make_engine(env), Sink()
+    egg = mon(77, 30, level=1, shiny=True)
+    egg.is_egg = True
+    g = _gift_on_route(eng, s, egg)
+    assert (g["counts"], g["why"], g["egg"]) == (False, SHINY_WHY, True) and not eng.ledger.areas_used
+
+
+def test_a_shiny_starter_is_still_the_starter(env):
+    eng, s = make_engine(env), Sink()
+    eng.after("interact", {}, {}, st(), st(party=[mon(1, 1, shiny=True)]), [], s)
+    assert s.of("gift")[0][1]["why"] == "starter" and eng.ledger.starter == 1
+
+
+@pytest.mark.parametrize("shiny", [True, False])
+def test_a_shiny_gift_sent_to_the_pc_on_a_used_area_is_usable(env, shiny):
+    eng, s = make_engine(env), Sink()
+    _used_area(eng, s)
+    eng.pc_reader = lambda: _pc(mon(77, 351, nick="Doldrums", shiny=shiny))
+    _box_gift(eng, s)
+    g = [c[1] for c in s.of("gift") if c[1]["personality"] == 77][0]
+    assert g["why"] == (SHINY_WHY if shiny else "area already used")
+    assert eng.ledger.unusable == (set() if shiny else {77}) and 77 in eng.ledger.boxed
+    assert (eng.check("pc_withdraw", {"box": 1, "box_slot": 1}, st(party=FULL[:5])) is None) is shiny
+
+
+def _old_gifts(shiny):
+    """The log as written before the change: a shiny judged like any gift (it used an area, or was never to be fielded)."""
+    rows = [{"personality": 7, "species": 10, "area_key": "route-101", "counts": True,
+             "why": "gift uses the area's encounter", "shiny": shiny},
+            {"personality": 8, "species": 30, "area_key": "route-102", "counts": False, "why": "area already used",
+             "usable": False, "shiny": shiny}]
+    return [{"id": f"e{i:06d}", "type": "gift", "data": d} for i, d in enumerate(rows, 1)]
+
+
+@pytest.mark.parametrize("shiny, clause, used, unusable", [
+    (True, True, [], set()), (True, False, ["route-101"], {8}),
+    (False, True, ["route-101"], {8}), (None, True, ["route-101"], {8})])      # None: the log could not read it
+def test_an_old_log_refolds_a_shiny_gift_by_the_clause(env, shiny, clause, used, unusable):
+    (env[1] / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in _old_gifts(shiny)))
+    led = make_engine(env, encounters={"shiny_clause": clause}).ledger          # the engine hands the run's rule to the fold
+    assert list(led.areas_used) == used and led.unusable == unusable
+    assert led.families_caught == {10, 30} and {7, 8} <= set(led.party_mons)

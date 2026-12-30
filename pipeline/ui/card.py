@@ -8,6 +8,8 @@ from typing import Callable
 Species = Callable[[int], tuple[str, str | None]]
 
 # Plain view keys, plus "_keep": reducer memory the page ignores (encounters by area, last party, the pending decision).
+# The battle card's "said" is the narration that goes before "reason" in the voice box: {"id": its feed item,
+# "action": whether "action" belongs with it (False: it is an earlier turn's)}, or None.
 _SKIP_ACTIONS = ("advance", "answer", "evolution")  # dialogue turns: nothing decided, card unchanged
 
 
@@ -21,10 +23,11 @@ def update(card: dict, event: dict, species: Species) -> dict:
             foe = _mon(species, o.get("species"), level=o.get("level"), hp_pct=None)
         # the trainer's opponent list stays in "_keep" (stripped before sending): only the mon now out is shown
         return {"mode": "battle", "ours": None, "foe": foe, "rows": [], "action": None, "foe_max": None,
-                "reason": None, "_keep": {**keep, "next": None, "party_start": data.get("party") or [],
-                                          "opponent": data.get("opponent") or [], "active": None, "nicks": {},
-                                          "gone": [], "out": 0, "about": None, "foe_hp": {},  # slot 0 leads
-                                          "before": None, "fell": False}}
+                "reason": None, "said": None,
+                "_keep": {**keep, "next": None, "party_start": data.get("party") or [],
+                          "opponent": data.get("opponent") or [], "active": None, "nicks": {},
+                          "gone": [], "out": 0, "about": None, "foe_hp": {},  # slot 0 leads
+                          "before": None, "fell": False}}
     if kind == "party_change":
         keep["names"] = {**(keep.get("names") or {}),
                          **{str(p.get("personality")): p.get("nickname") for p in data.get("party") or []}}
@@ -47,6 +50,12 @@ def update(card: dict, event: dict, species: Species) -> dict:
         return _area_card(keep.get("area"), keep)
     if card.get("mode") != "battle":
         return card
+    if kind == "narration" and data.get("text") and data.get("kind") != "note":
+        said, ahead = {"id": event.get("id"), "action": False}, keep.get("before")
+        keep["used"] = False  # no turn was played since
+        if ahead:  # the card already shows the coming turn; the one under it must know the narration too
+            keep["before"] = {**ahead, "said": said}
+        return {**card, "said": {**said, "action": bool(ahead)}, "_keep": keep}
     decided = kind == "decision" and data.get("kind") in ("battle_turn", "catch")
     if decided or kind in ("turn", "recovery"):  # the last decision's card was only a look ahead
         card, keep["before"] = {**card, **(keep.get("before") or {}), "_keep": keep}, None
@@ -57,6 +66,7 @@ def update(card: dict, event: dict, species: Species) -> dict:
         keep["next"] = {"reason": data.get("reason")}
         return _decided(card, data.get("chosen") or {}, context.get("preview"), keep, species)
     if kind == "recovery":  # an older state was loaded: who is out and who fell is unknown again
+        keep["used"] = True  # the turn a narration was about is gone: the next reason replaces it
         return {**card, "_keep": {**keep, "active": None, "out": None, "gone": []}}
     if kind == "ko":
         fell, gone = data.get("target") or {}, keep.get("gone") or []
@@ -204,8 +214,13 @@ def _turn(card: dict, data: dict, keep: dict, species: Species) -> dict:
         foe = _foe_out(foes, hp, keep, species, "switch" in action)
     if sent is not None:
         keep["out"] = sent
+    said = card.get("said")
+    if said:  # it stays through the turn it was said before, then until a turn with a decision of its own
+        said = None if nxt and keep.get("used") else {**said, "action": True}
+    keep["used"] = True
     return {"mode": "battle", "ours": ours, "foe": foe, "rows": rows, "action": text,
-            "foe_max": max(maxes) if maxes else None, "reason": nxt.get("reason"), "_keep": keep}
+            "foe_max": max(maxes) if maxes else None, "reason": nxt.get("reason"),
+            "said": said, "_keep": keep}
 
 
 def _words(name) -> list[str]:

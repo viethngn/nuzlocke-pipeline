@@ -237,6 +237,48 @@ def test_choose_moves_cursor_then_a():
     assert sim.presses[:3] == ["Up", "Up", "A"]
 
 
+def _with(st, **kw):
+    for k, v in kw.items():
+        setattr(st, k, v)
+    return st
+
+
+def _named(names, cursor=0):
+    """A prompt whose list has these names (None: not read)."""
+    sim = Sim(["Menu", "Bye"], prompt_at=0, cursor=cursor)
+    read = sim.read
+    sim.read = lambda c, p: _with(read(c, p), options=names, choices=len(names or [0, 0]))
+    return sim
+
+
+@pytest.mark.parametrize("names, option, at", [
+    (["REPEL", "MAX REPEL", "CANCEL"], " max repel ", 1), (["2", "5", "10", "EXIT"], "5", 1), (["2", "5", "10", "EXIT"], 2, 2),
+    (["TEA", "TEA", "EXIT"], "exit", 2), (["TEA", "TEA", "EXIT"], 1, 1),
+    (["A", None, "C"], "C", 2), (None, 1, 1), (None, "1", 1), ([f"F{i}" for i in range(12)], "f11", 11)])
+def test_choose_takes_an_options_name_or_its_index(names, option, at):
+    sim = _named(names)
+    assert ex(sim).choose(option)["status"] == "done"
+    assert sim.presses[:at + 1] == ["Down"] * at + ["A"]
+
+
+@pytest.mark.parametrize("names, option, said", [
+    (["REPEL", "MAX REPEL"], "SUPER REPEL", "no option"), (["REPEL", "MAX REPEL"], "MAX", "no option"),
+    (["TEA", "Tea"], "tea", "2 options"), (["TEA", "MILK"], "", "no option"), (["TEA", "MILK"], "-1", "no option"),
+    (["A", None], "None", "no option"), (None, "YES", "cannot be read")])
+def test_choose_presses_nothing_for_a_name_that_is_not_one_options(names, option, said):
+    sim = _named(names)
+    r = ex(sim).choose(option)
+    assert (r["status"], r["reason"]) == ("failed", "bad_option") and said in r["hint"] and sim.presses == []
+
+
+def test_the_choose_tool_takes_a_number_and_a_string():
+    import asyncio
+
+    from pipeline.mcp_server import mcp
+    tool = next(t for t in asyncio.run(mcp.list_tools()) if t.name == "choose")
+    assert {x["type"] for x in tool.input_schema["properties"]["option"]["anyOf"]} == {"integer", "string"}
+
+
 def test_choose_requires_prompt():
     sim = Sim(["Hello"])
     r = ex(sim).choose(0)
@@ -362,6 +404,31 @@ def test_advance_script_lock_on_unknown_screen_points_to_look():
     r = ex(sim).advance_dialog()
     assert r["reason"] == "script_lock" and sim.presses == []
     assert "`look`" in r["hint"] and "new_game" in r["hint"]
+
+
+def test_a_shops_buy_list_points_to_buy_not_to_a_new_game():
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(frame=0, mode="unknown", map_group=0, map_num=0, x=0, y=0, screen="mart_list")
+    for r in (ex(sim).advance_dialog(), ex(sim).choose(0)):
+        assert "buy(item, qty)" in r["hint"] and "new_game" not in r["hint"] and sim.presses == [], r
+    said = ex(sim)._not_walkable(sim.read(None, None))[3]
+    assert "buy(item, qty)" in said and "new_game" not in said
+
+
+def test_a_locked_field_is_named_for_what_holds_it():
+    """_not_walkable (walk_to, buy, use_item, ...): the start menu, a call and a lock without text are three things."""
+    def said(call_unread=False, **kw):
+        st = GameState(frame=0, mode="dialogue", map_group=0, map_num=0, x=0, y=0, **kw)
+        st.call_unread = call_unread
+        sim = Sim([])
+        sim.read = lambda c, p: st
+        return ex(sim)._not_walkable(st)[3]
+    menu = said(prompt_open=True, screen="start_menu")
+    assert "start menu is open" in menu and "choose" not in menu
+    for call in (said(screen="match_call"), said(call_unread=True)):
+        assert "phone call is open" in call and "cutscene" not in call
+    assert "no message text is on screen" in said() and "call" not in said()
+    assert "choose(n)" in said(prompt_open=True)
 
 
 def test_a_script_that_opens_the_party_screen_says_so():
@@ -832,3 +899,62 @@ def test_wait_printed_cost_on_a_full_ewram():           # informational: prints 
     t = time.perf_counter(); _wait_printed(c); typical = time.perf_counter() - t
     print(f"\n_wait_printed 256 KiB: worst {worst * 1000:.0f} ms ({PRINT_POLLS} polls), short {typical * 1000:.0f} ms")
     assert worst < 5
+
+
+def test_advance_on_the_pick_who_fights_screen_names_choose_party():
+    sim = Sim([])
+    sim.read = lambda c, p: GameState(frame=0, mode="unknown", screen="choose_party", map_group=0, map_num=0, x=0, y=0)
+    r = ex(sim).advance_dialog()
+    assert r["status"] == "interrupted" and "choose_party(slots)" in r["hint"] and sim.presses == [], r
+
+
+@pytest.mark.parametrize("tool", ["interact", "advance_dialog"])
+@pytest.mark.parametrize("polls, reason", [(7, "battle"), (60, "battle"), (61, "script_lock")])
+def test_a_press_with_no_text_waits_for_the_battle_it_starts(tool, polls, reason):
+    """A static Pokémon that only cries: a lock without text, our A, then the battle's intro reads unknown."""
+    sim = Sim([])
+    modes = iter(["overworld", "dialogue"] if tool == "interact" else ["dialogue"])     # interact presses on the field
+
+    def read(c, p):
+        sim.polls = getattr(sim, "polls", 0)
+        mode = next(modes, None)
+        if mode is None:
+            sim.polls += 1
+            mode = "unknown" if sim.polls <= polls else "battle"
+        return GameState(frame=0, mode=mode, map_group=0, map_num=0, x=0, y=0)
+    sim.read = read
+    r = getattr(ex(sim), tool)()
+    assert r["reason"] == reason and sim.presses == ["A"], r
+
+
+@pytest.mark.parametrize("polls, reason", [(6, "battle"), (7, "script_lock")])
+def test_advance_without_a_press_still_stops_after_six_unknown_polls(polls, reason):
+    sim = Sim([])
+    seen = {"n": 0}
+
+    def read(c, p):
+        seen["n"] += 1
+        return GameState(frame=0, mode="unknown" if seen["n"] <= polls else "battle", map_group=0, map_num=0, x=0, y=0)
+    sim.read = read
+    r = ex(sim).advance_dialog()
+    assert r["reason"] == reason and sim.presses == [], r
+
+
+@pytest.mark.parametrize("after,moved", [((0, 1, 0), [1, 0]), ((0, 0, 0), None), ((7, 3, 4), None)])
+def test_interact_says_when_the_games_script_moved_the_player(after, moved):
+    """The A press opens a dialogue; its script then leaves him on the same map elsewhere (said), where he stood or on
+    another map (a warp: not said)."""
+    sim = Sim([])
+
+    def read(c, p):
+        a = sim.presses.count("A")
+        num, x, y = after if a >= 2 else (0, 0, 0)
+        return GameState(frame=0, mode="dialogue" if a == 1 else "overworld", map_group=0, map_num=num,
+                         x=x, y=y, facing="up", text="Hi")
+    sim.read = read
+    r = ex(sim).interact("up")
+    assert r["status"] == "done" and sim.presses == ["A", "A"]
+    if moved is None:
+        assert "moved" not in r
+    else:
+        assert (r["moved"]["from"], r["moved"]["to"]) == ([0, 0], moved) and "script" in r["moved"]["why"]

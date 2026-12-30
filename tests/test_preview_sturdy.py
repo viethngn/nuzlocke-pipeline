@@ -55,6 +55,19 @@ def test_a_mold_breaker_attacker_or_an_ability_ignoring_move_kos():
     assert r["survives_at_1"] == "Focus Sash"
 
 
+def test_an_ability_shield_keeps_sturdy_against_a_breaker_and_an_unread_attacker():
+    foe = bmon(3, moves=(1,), ability="Sturdy", item="Ability Shield")
+    for ability in ("Mold Breaker", ""):
+        assert _mine(foe, me=bmon(1, moves=(SURF,), ability=ability))["survives_at_1"] == "Sturdy"
+    MOVES[96] = Move(96, "Sheer Cold", 16, 1, 1, 30, 5, effect_name="EFFECT_OHKO")
+    try:
+        me = bmon(1, moves=(96,), ability="Mold Breaker")
+        assert _mine(foe, me=me)["maxPct"] == 0
+        assert _mine(bmon(3, moves=(1,), ability="Sturdy"), me=me)["maxPct"] == 100
+    finally:
+        del MOVES[96]
+
+
 def test_focus_band_never_promises_a_ko_and_is_never_relied_on():
     r = _mine(bmon(3, moves=(1,), ability="", item="Focus Band", hp=30))
     assert "survives_at_1" not in r and r["may_survive_at_1"].startswith("Focus Band")

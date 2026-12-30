@@ -8,12 +8,15 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from pipeline.battle.screen import PRINTER_ACTIVE, PRINTER_SIZE, printer_state, text_wait_printer
-from pipeline.battle.seats import battle_format
+from pipeline.battle.seats import MENU_PARTNER_ROWS, PARTNER_SLOTS, battle_format, partner_slots
 from pipeline.emu.client import EmuClient
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.profile import Profile, ProfileError, require
 from pipeline.state.pokemon import PARTY_MON_SIZE, Mon, decode_party_mon
 
+CAP_SETTING = "gSaveblock3.levelCapSetting"   # the game's own level cap setting, masked; its caps: mechanics exp_cap.game_cap
+ABILITY_SETTING = "gSaveblock3.abilitySetting"   # masked: on, mechanics ability_setting.by_species replaces a species' ability slot 0
+EXP_SETTING = "gSaveblock3.expSetting"   # a player's exp setting, masked; its factors: mechanics exp_cap.setting_factors
 BATTLE_FLAG = "gMain.inBattle"   # a bit set only in a battle (discover --only battle_flag); its mask in the symbol
 Mode = Literal["overworld", "battle", "dialogue", "unknown"]
 ROM_BASE = 0x08000000
@@ -28,12 +31,51 @@ MENU_BYTES = 12          # struct Menu: cursorPos @2, windowId @5
 WINDOW_BYTES = 12        # struct Window: bg @0 (0xFF = free)
 WINDOW_COUNT = 32
 VARS_START = 0x4000      # the engine's first saved variable; 0x8000 and up are the special vars, not in SaveBlock1
+REPEL_STEPS_VAR = 0x4021  # VAR_REPEL_STEP_COUNT (pokeemerald, expansion 1.9.3 and 1.15.2): steps left
+REPEL_IS_LURE = 0x8000    # its top bit on the expansion (REPEL_LURE_MASK): the steps are a Lure's
 TEXT_BYTES = 1000         # gStringVar4's size: a long speech is one string over many pages
 BOX_BYTES = 0x1000       # cap on the read of window 0's pixel buffer (Emerald's box: 27x4 tiles = 0xD80)
 # 1.9.3 src/match_call.c sMatchCallTextWindow: bg 0, left 1, top 15, 28x4, palette 15, baseBlock 0x200: the whole
 # 8-byte template a gWindows entry copies (four other templates share the geometry; this one is in the ROM once)
 MATCH_CALL_WINDOW = bytes([0, 1, 15, 28, 4, 15]) + (0x200).to_bytes(2, "little")
+# pokenav_match_call_gfx.c sCallMsgBoxWindowTemplate, the same way: the PokéNav's Match Call page, from its first call on
+POKENAV_CALL_WINDOW = bytes([1, 1, 12, 28, 4, 1]) + (10).to_bytes(2, "little")
+# 1.15.2 field_name_box.c TrySpawnNamebox (the speaker's name over a message or a call): bg, left, top; the width follows the name
+NAME_BOX = bytes([0, 2, 13])
+CALL_UNREAD = "a phone call is open and its text cannot be read here: `look` shows it"
+NO_BOX_NOTE = ("no message text is on screen: the game holds the controls (a door, a fade, a script); `look` shows the "
+               "screen")
+# 1.15.2 (the engines with sFirstTextPrinter): struct TextPrinter in the linked list, and struct ListMenu in a task's data
+LISTED_WINDOW, LISTED_FLAGS, LISTED_STATE = 8, 35, 36   # windowId (its union is word-aligned); the byte of `active`; state
+LISTED_ACTIVE, LISTED_WAITS = 0x40, (1, 2, 3)           # RENDER_STATE_WAIT, _CLEAR, _SCROLL_START: a page waits for A
+TASK_SIZE, TASK_ACTIVE, TASK_DATA = 40, 4, 8
+LIST_NAMES = 32          # entries whose names are read
+LIST_NAME_BYTES = 48
+SCRIPT_RUNNING = 1       # ScriptContext.mode (script.c SCRIPT_MODE_BYTECODE): also while its last command waits
 MATCH_CALL_FILL = 8      # the call clears its window with PIXEL_FILL(8), not 1: a glyph pixel is any colour but 0 and 8
+
+
+SCREEN_NOTES = {
+    "pokenav": "the PokéNav (Pokégear) is open: no tool reads or drives it, a call made from it included. `look` shows it; "
+               "press_buttons A turns a call's pages and ends it after the last one, B backs out",
+    "mart_list": "a shop's BUY list is open: buy(item, qty) buys from here too (it closes the list first); "
+                 "press_buttons B leaves it",
+    "choose_party": "the party screen that picks who fights is open: choose_party(slots) picks them, the first leads",
+    "bag_choose": "a script opened the bag for you to choose one item from the pocket it shows: use_item(item), without a "
+                  "slot, picks it (the script may take it); press_buttons B chooses none",
+    "battle_lineup": "both teams are shown before a battle beside a partner; it goes on by itself: "
+                     "battle_turn({'advance': true})",
+}
+# struct PartyMenu's menuType, the low 4 bits of the byte before slotId (gPartyMenuCursor), in vanilla and expansion:
+# include/constants/party_menu.h PARTY_MENU_TYPE_CHOOSE_HALF, _MULTI_SHOWCASE
+# struct BagPosition: the open bag's location @4 and pocket @5 (FireRed's differs). Bag_ChooseBerry opens it at 4, where A
+# picks at once: item_menu.h ITEMMENULOCATION_BERRY_TREE, the same number in Emerald and expansion
+BAG_LOCATION, BAG_POCKET, BAG_CHOOSE = 4, 5, 4
+PARTY_MENU_KINDS = {4: "choose_party", 5: "battle_lineup"}
+MENU_ORDER = ("the party menu is open in a battle and the team order could not be read back: this list is in the menu's "
+              "order, so name a Pokémon by its nickname, not its slot")
+PARTY_GAP = ("the game is moving a Pokémon in or out of the party right now: this list is incomplete. Whoever is missing is "
+             "not known to be gone: read it again once the screen has settled")
 
 
 @dataclass
@@ -44,6 +86,7 @@ class Obj:
     elevation: int
     graphics_id: int
     is_follower: bool
+    loaded: bool = True     # False: taken from its ROM template, too far away to be loaded (navigator.known_objects)
 
 
 def decode_objects(raw: bytes) -> tuple[list[Obj], int, str | None]:
@@ -105,7 +148,8 @@ class GameState:
     player_gender: str | None = None   # "male" / "female" from SaveBlock2 playerGender; None unread or not 0/1
     box_sig: int | None = None     # hash of window 0's pixels (a new page of the message changes it); None when unread
     screen: str | None = None      # "match_call" while a PokéNav call's window is up (field locked); "title" / "main_menu"
-                                   # / "pokenav" / "party_menu" when the profile's signatures name the screen (mode unknown;
+                                   # / "bag_choose" (bag_asks) / "choose_party" / "battle_lineup" (PARTY_MENU_KINDS)
+                                   # / "pokenav" / "party_menu" / "mart_list" when the profile's signatures name the screen (mode unknown;
                                    # the party menu inside a battle is mode battle when the profile has gMain.inBattle);
                                    # "start_menu" (mode dialogue: the menu locks the field) set by menus.mark_start_menu
     call_waits: bool = False       # that call's page waits for A (its printer pages, or its message has printed)
@@ -114,7 +158,44 @@ class GameState:
     # Not dataclass fields (set by read_state after construction): get_state's asdict output stays as it was, raw bytes
     # being no JSON. dataclasses.replace drops them, which reads as unread (None), never as a wrong value.
     vars = b""                     # the SaveBlock1 vars array (u16 from VARS_START), b"" when the profile has no sb1.vars
+    exp_setting = None             # the factor the player's exp setting has now (EXP_SETTING); None when not read
+    game_level_cap = None          # the level at which the game itself stops exp now (CAP_SETTING; 100: it is off); None when not read
+    ability_overrides = {}         # {species: ability name of slot 0} while the ABILITY_SETTING is on
     trainer_flags_start = None     # profile.mechanics flag_bases.trainer_flags_start; None when absent
+    choices = 0                    # prompt_open: how many entries the open list has (0: not read)
+    options = None                 # prompt_open: the entries' names, top first; None when they cannot be read
+    pc_menu = False                # that list is the PC's own ("Which PC should be accessed?")
+    list_menu = False              # that list is a ListMenu (a script's scrolling list), not sMenu's: never the start menu
+    party_gap = False              # an empty slot before a filled one, or a member past the count left out: the game is changing the party (PARTY_GAP)
+    call_unread = False            # a call's window is up and this profile has nothing that tells what it prints
+
+    def notes(self) -> dict:
+        """What a state read must say beside its fields: dialogue_notes, a named screen no tool reads, a moving party."""
+        out = {"note": SCREEN_NOTES[self.screen]} if self.screen in SCREEN_NOTES else self.dialogue_notes()
+        why = party_note(self)
+        return {**out, "party_note": why} if why else out
+
+    def partner_slots(self, ledger=None) -> set[int]:
+        return partner_slots(self.battle_format, self.party, ledger, self.party_order)
+
+    def dialogue_notes(self) -> dict:
+        """`options` or `note` for a dialogue read whose text and cursor alone would mislead: a list, a call without
+        text, a held field with no box."""
+        if self.mode != "dialogue" or self.screen == "start_menu":
+            return {}
+        if self.prompt_open:
+            if self.options:
+                return {"options": self.options}
+            what = f"the PC's menu ({self.choices} options)" if self.pc_menu else f"a list of {self.choices} options"
+            return {"note": f"{what} is open and their names cannot be read: `look` shows "
+                            "them, then choose(n) with 0 for the top one"} if self.choices > 2 else {}
+        if self.text:
+            return {}
+        if self.call_unread:
+            return {"note": CALL_UNREAD}
+        if self.screen == "match_call":
+            return {"note": "a phone call is open: it rings or its page has no text yet"}
+        return {"note": NO_BOX_NOTE}
 
     def flag(self, n: int) -> bool:
         i = n // 8
@@ -131,7 +212,9 @@ class GameState:
             return None
         return self.flag(self.trainer_flags_start + tid)
 
-    def summary(self) -> dict:
+    def summary(self, ledger=None) -> dict:
+        """`ledger` (the run's): tells the partner's Pokémon in a party read in the menu's order."""
+        partner = self.partner_slots(ledger)
         out = {
             "frame": self.frame,
             "mode": self.mode,
@@ -141,7 +224,8 @@ class GameState:
             "facing": self.facing,
             "player": self.player_name,
             "player_gender": self.player_gender,
-            "party": [_mon_summary(m) for m in self.party],
+            "party": [{**_mon_summary(m), **({"partner": True} if i in partner else {})}
+                      for i, m in enumerate(self.party)],
             "enemy": None
             if self.enemy_party is None
             else [_mon_summary(m) for m in self.enemy_party],
@@ -153,7 +237,14 @@ class GameState:
             out["prompt_open"] = self.prompt_open
             if self.prompt_open:
                 out["cursor"] = self.cursor
+        out.update(self.notes())
         return start_menu_view(out)
+
+
+def party_note(state) -> str | None:
+    """What a party list of `state` must say beside its rows: incomplete, or in the open menu's order."""
+    return PARTY_GAP if getattr(state, "party_gap", False) else \
+        MENU_ORDER if getattr(state, "party_order", "team") == "menu" else None
 
 
 def _mon_summary(m) -> dict:
@@ -191,7 +282,7 @@ def start_menu_view(out: dict) -> dict:
     """A state dict read with the start menu open shown as the menu it is (note 344): mode `menu`, `menu` "start", none
     of the text-box fields (its clock window reads as text, its list as a prompt)."""
     if out.get("screen") == "start_menu":
-        for k in ("screen", "text", "prompt_open", "cursor", "box_sig", "call_waits"):
+        for k in ("screen", "text", "prompt_open", "cursor", "box_sig", "call_waits", "options", "note"):
             out.pop(k, None)
         out.update(mode="menu", menu="start")
     return out
@@ -201,6 +292,8 @@ def menu_window_ok(win: bytes) -> bool:
     """`win` (a struct Window) is allocated and narrower than the field message box a stale sMenu can still name.
     20 tiles is not an engine rule: it is chosen between the widest menu measured (14) and the message box (26-27).
     Height is not checked: grids, scrolling lists and titled menus are not 2 tiles per entry."""
+    if win[:3] == NAME_BOX and win[4] == 2:     # it can take the window id a stale sMenu still names
+        return False
     # shortcut: a real prompt drawn in a window 20+ tiles wide reads as no prompt; read the menu's own state when a ROM shows one
     return win[0] != 0xFF and win[3] < 20
 
@@ -217,6 +310,19 @@ def battle_flag_on(p: Profile, flag: int | None) -> bool:
 def battle_menu_open(p: Profile, callback2: int, flag: int | None) -> bool:
     """The party menu is open in a battle: its callback2, with gMain.inBattle's bit (`flag`; None: not discovered)."""
     return battle_flag_on(p, flag) and p.mode_signatures.get("party_menu") == callback2
+
+
+def bag_asks(c: EmuClient, p: Profile) -> bool:
+    """With the bag open: a script opened it for the player to choose an item (BAG_CHOOSE)."""
+    bp, pocket = _optional(p, "gBagPosition"), _optional(p, "gBagPosition.pocket")
+    return bp is not None and pocket is not None and pocket.addr - bp.addr == BAG_POCKET \
+        and c.read(bp.addr + BAG_LOCATION, 1)[0] == BAG_CHOOSE
+
+
+def party_menu_kind(c: EmuClient, p: Profile) -> str | None:
+    """With the party menu open: its PARTY_MENU_KINDS name; None for any other kind, or without gPartyMenuCursor."""
+    sym = _optional(p, "gPartyMenuCursor")
+    return PARTY_MENU_KINDS.get(c.read(sym.addr - 1, 1)[0] & 0xF) if sym is not None else None
 
 
 def team_order(mons: list, menu_open: bool, battle: bool = False) -> list | None:
@@ -241,6 +347,14 @@ def team_order(mons: list, menu_open: bool, battle: bool = False) -> list | None
         left.remove(i)
         out.append(mons[i])
     return out
+
+
+def number_team(team: list, partner: bool) -> None:
+    """Each Mon's team slot as its `slot`, after team_order put the open menu's rows (`slot` until now) back. Beside a
+    partner theirs start at slot 3 even with fewer than three of ours."""
+    ours = len(team) - sum(m.slot in MENU_PARTNER_ROWS for m in team) if partner else len(team)
+    for i, m in enumerate(team):
+        m.slot = i if i < ours else PARTNER_SLOTS[0] + i - ours
 
 
 def _engine_badge_flags(p) -> list[int] | None:
@@ -352,10 +466,24 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if count > 6:
         count = 0
         mode = "unknown"
+    # The count can lag the slots: a catch swapped into slot 2 of a full party sets it to 3 (GiveMonToPlayer) until the
+    # game counts again. A Pokémon past it with the OT of one before it is the player's (a tag partner's never is).
+    slots = _decode_slots(party_raw, 6, p.layout) if 0 < count < 6 else []
+    ots = {getattr(m, "ot_id", None) for m in slots if getattr(m, "slot", 6) < count} - {None}
+    if any(getattr(m, "slot", 0) >= count and m.ot_id in ots for m in slots):
+        count = 6
+    left_out = any(getattr(m, "slot", 0) >= count for m in slots)    # another OT's: a traded member, or a tag partner's
     # The mode stays unknown there: every caller already presses nothing on unknown and never takes its party as real.
     # The party menu is named; inside a battle its mode is battle only through gMain.inBattle (above): without that
     # symbol it stays unknown (gBattleTypeFlags outlives a battle; only expansion clears gBattleMons)
-    screen = next((n for n in ("title", "main_menu", "pokenav", "party_menu") if p.mode_signatures.get(n) == callback2), None)
+    screen = next((n for n in ("title", "main_menu", "pokenav", "party_menu", "mart_list") if p.mode_signatures.get(n) == callback2), None)
+    if mode == "unknown" and screen == "party_menu":
+        screen = party_menu_kind(c, p) or screen
+    if mode == "unknown" and callback2 in (p.mode_signatures.get("bag"), p.mode_signatures.get("field_bag")) and bag_asks(c, p):
+        screen = "bag_choose"
+    if mode == "unknown" and screen is None and POKENAV_CALL_WINDOW in (
+            wins[i: i + 8] for i in range(0, len(wins), WINDOW_BYTES)):
+        screen = "pokenav"      # a profile without its signature still knows it by the call window
 
     if not EWRAM_START <= sb1_base <= EWRAM_END - 8:
         # Garbage SaveBlock1 pointer (title screen / mid-load): nothing pointer-relative is valid.
@@ -386,6 +514,18 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     if gender_sym:
         gender_idx = len(ranges2)
         ranges2.append((sb2_base + gender_sym.addr, 1))
+    exp_sym, exp_idx = _optional(p, EXP_SETTING), -1
+    if exp_sym:
+        exp_idx = len(ranges2)
+        ranges2.append((exp_sym.addr, 1))
+    cap_sym, cap_idx = _optional(p, CAP_SETTING), -1
+    if cap_sym:
+        cap_idx = len(ranges2)
+        ranges2.append((cap_sym.addr, 1))
+    abil_sym, abil_idx = _optional(p, ABILITY_SETTING), -1
+    if abil_sym:
+        abil_idx = len(ranges2)
+        ranges2.append((abil_sym.addr, 1))
     btype_sym = _optional(p, "gBattleTypeFlags") if mode == "battle" else None
     btype_idx = -1
     if btype_sym:
@@ -412,18 +552,26 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     # still holds the last field message: its text is current only while that window's printer reads gStringVar4.
     # gTextPrinters[windowId] (gflib text.c AddTextPrinter), counted from the verified printer of window 0 (B_WIN_MSG).
     printers = text_wait_printer(p) if mode == "dialogue" else None
-    call_id = None if printers is None else next(
+    # 1.15.2 keeps its printers in a linked list and frees one when its message has printed
+    head, tp = _optional(p, "sFirstTextPrinter"), p.layouts.get("TextPrinter")
+    listed = head if mode == "dialogue" and tp and tp["next"] > LISTED_STATE else None
+    call_id = None if mode != "dialogue" else next(
         (i for i in range(1, len(wins) // WINDOW_BYTES) if wins[i * WINDOW_BYTES: i * WINDOW_BYTES + 8] ==
          MATCH_CALL_WINDOW), None)
     call_idx = printer_idx = -1
-    if call_id is not None:
+    call_unread = call_id is not None and printers is None and listed is None
+    if call_id is not None and not call_unread:
         w = wins[call_id * WINDOW_BYTES: (call_id + 1) * WINDOW_BYTES]
         call_ptr = struct.unpack_from("<I", w, 8)[0]
         if EWRAM_START <= call_ptr < EWRAM_END:
             call_idx = len(ranges2)
             ranges2.append((call_ptr, min(w[3] * w[4] * 32, BOX_BYTES, EWRAM_END - call_ptr)))
             printer_idx = len(ranges2)
-            ranges2.append((printers + call_id * PRINTER_SIZE, PRINTER_SIZE))
+            ranges2.append((listed.addr, 4) if printers is None else (printers + call_id * PRINTER_SIZE, PRINTER_SIZE))
+    tasks_sym, tasks_idx = _optional(p, "gTasks") if listed else None, -1
+    if tasks_sym:
+        tasks_idx = len(ranges2)
+        ranges2.append((tasks_sym.addr, tasks_sym.size))
     if box_idx >= 0 or call_idx >= 0:
         text_idx = len(ranges2)
         ranges2.append((text_sym.addr, TEXT_BYTES))
@@ -435,31 +583,54 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
     player = decode_text(res2[2]) if name_sym else ""
 
     prompt_open = win_idx >= 0 and menu_window_ok(res2[win_idx])
+    choices = menu_raw[4] - menu_raw[3] + 1 if prompt_open else 0
+    options, listing = None, _open_list(c, res2[tasks_idx], wins) if tasks_idx >= 0 else None
+    if listing:         # sMenu is left from an earlier menu then
+        prompt_open, (cursor, choices, options) = True, listing
     shown = box_idx >= 0 and any(b & 0xEE for b in res2[box_idx])   # some 4bpp pixel >= 2
     text = decode_text(res2[text_idx]) if shown else ""
+    own_pc = None
+    if player and text.casefold().replace("’", "'") == f"{player}'s PC".casefold():
+        own_pc, text = text, ""     # the PC list builds its own entry in gStringVar4 (CreatePCMultichoice): not the question on screen
     box_sig = hash(res2[box_idx]) if box_idx >= 0 else None
     call_waits = False
     if call_idx >= 0 and not shown:
         pix, prn = res2[call_idx], res2[printer_idx]
         drawn = any(b & 0xF not in (0, MATCH_CALL_FILL) or b >> 4 not in (0, MATCH_CALL_FILL) for b in pix)
-        reads_msg = text_sym.addr <= struct.unpack_from("<I", prn, 0)[0] < text_sym.addr + TEXT_BYTES
+        waits = printers is not None and printer_state(prn) == "paging"
+        printed = printers is not None and not prn[PRINTER_ACTIVE]
+        if printers is None:
+            prn = _listed_printer(c, struct.unpack("<I", prn)[0], tp["next"], call_id)
+            waits, printed = prn is not None and prn[LISTED_STATE] in LISTED_WAITS, prn is None
+        reads_msg = prn is None or \
+            text_sym.addr <= struct.unpack_from("<I", prn, 0)[0] < text_sym.addr + TEXT_BYTES
         screen, box_sig = "match_call", hash(pix)
         text = decode_text(res2[text_idx]) if drawn and reads_msg else ""
         # A at a \p page (the "……" one too), or once the message has printed (PrintMessage then waits for A or B)
-        call_waits = drawn and (printer_state(prn) == "paging" or (reads_msg and not prn[PRINTER_ACTIVE]))
+        call_waits = drawn and (waits or (reads_msg and printed))
 
-    raw_mons = _decode_slots(party_raw, count, p.layout)
+    fmt = battle_format(struct.unpack("<I", res2[btype_idx])[0]) if btype_idx >= 0 else \
+        "partner" if screen == "battle_lineup" else None       # the partner's three are in the party already
+    # beside a partner empty slots are normal (fewer than three of ours) and the count stops at the first one
+    raw_mons = _decode_slots(party_raw, 6 if fmt == "partner" and count else count, p.layout)
+    # before team_order below: it renumbers these same Mons
+    party_gap = any(getattr(m, "slot", i) != i and (i == 0 or m.ot_id in {getattr(x, "ot_id", None) for x in raw_mons[:i]})
+                    for i, m in enumerate(raw_mons))
     mons = team_order(raw_mons, battle_menu_open(p, callback2, res[-1][0] if inbattle_sym else None), in_battle)
     party_order = "team" if mons is not None else "menu"
     mons = raw_mons if mons is None else mons
     if mons is not raw_mons:
-        for i, m in enumerate(mons):
-            m.slot = i      # its team slot (all are Mons: team_order matched each by personality)
+        number_team(mons, fmt == "partner")      # all are Mons: team_order matched each by personality
     enemy_mons = None
     if mode == "battle" and enemy_raw is not None:
         enemy_mons = _decode_slots(enemy_raw, 6, p.layout)
 
     flags = res2[flags_idx] if flags_idx >= 0 else b""
+    pc_menu = own_pc is not None and prompt_open and not listing
+    if pc_menu:
+        text, options = _pc_menu(p, own_pc, choices, flags)
+    elif prompt_open and not listing and mode == "dialogue":
+        options = _script_list(c, p, choices)
     badges = None
     badge_flags = p.mechanics.get("badge_flags") or _engine_badge_flags(p)
     if flags and badge_flags and max(badge_flags) // 8 < len(flags):   # a flag past the read: unknown, not unowned
@@ -480,11 +651,139 @@ def read_state(c: EmuClient, p: Profile) -> GameState:
         player_id=struct.unpack("<I", res2[tid_idx])[0] if tid_idx >= 0 else None,
         player_gender={0: "male", 1: "female"}.get(res2[gender_idx][0]) if gender_idx >= 0 else None,
         box_sig=box_sig, screen=screen, call_waits=call_waits,
-        battle_format=battle_format(struct.unpack("<I", res2[btype_idx])[0]) if btype_idx >= 0 else None,
+        battle_format=fmt,
     )
     st.vars = res2[vars_idx] if vars_idx >= 0 else b""
+    st.pc_menu = pc_menu
+    st.choices, st.options, st.list_menu, st.call_unread = choices, options, listing is not None, call_unread
+    # a tag partner's start at slot 3, after at most three of ours: past a higher count, or in a battle without a partner,
+    # it is a traded member. shortcut: with 3 or fewer outside such a battle the two look alike and nothing is said
+    st.party_gap = fmt != "partner" and (party_gap or left_out and (count > 3 or fmt in ("single", "double")))
+    if exp_idx >= 0:
+        factors = (p.mechanics.get("exp_cap") or {}).get("setting_factors") or []
+        n = res2[exp_idx][0] & (exp_sym.mask if exp_sym.mask is not None else 0xFF)
+        st.exp_setting = factors[n] if n < len(factors) else None
+    if cap_idx >= 0:
+        st.game_level_cap = _game_level_cap((p.mechanics.get("exp_cap") or {}).get("game_cap") or {},
+                                            res2[cap_idx][0], cap_sym.mask or 0xFF, badges, flags)
+    if abil_idx >= 0:
+        st.ability_overrides = set_abilities(p, res2[abil_idx][0], mons)
     st.trainer_flags_start = p.mechanics.get("flag_bases", {}).get("trainer_flags_start")
     return st
+
+
+def set_abilities(p: Profile, raw: int, mons: list) -> dict[int, str]:
+    """{species: the ability in its slot 0} while the ABILITY_SETTING byte `raw` is on ({} when off), written on `mons`."""
+    if not raw & p.symbols[ABILITY_SETTING].mask:
+        return {}
+    by = {int(k): v for k, v in p.mechanics["ability_setting"]["by_species"].items()}
+    for m in mons:
+        if getattr(m, "ability_slot", None) == 0:
+            m.ability_name = by.get(m.species)
+    return by
+
+
+def _game_level_cap(game: dict, raw: int, mask: int, badges: list | None, flags: bytes) -> int | None:
+    """The level at which the game itself stops exp now (mechanics exp_cap.game_cap): 100 while its setting is off, the level
+    of the first set flag in ``flags``, else the setting's row by badge count (its last entry from there on). None: unread."""
+    by_setting, n = game.get("by_setting") or [], (raw & mask) // (mask & -mask)
+    if n >= len(by_setting):
+        return None
+    if by_setting[n] is None:
+        return 100
+    for flag, level in game.get("flags") or []:
+        if flag // 8 >= len(flags):
+            return None
+        if flags[flag // 8] >> (flag % 8) & 1:
+            return level
+    return by_setting[n][min(len(badges), len(by_setting[n]) - 1)] if badges is not None else None
+
+
+def _pc_menu(p: Profile, own: str, choices: int, flags: bytes) -> tuple[str, list | None]:
+    """(question, names or None) of the open PC menu, from what the ROM's code draws (layouts.PCStorage.pc_menu, per
+    ROM): the storage PC under the name its flag picks, ``own`` (the player's), then the rest for this many entries."""
+    pc = (p.layouts.get("PCStorage") or {}).get("pc_menu") or {}
+    storage, rest = pc.get("storage"), (pc.get("rest") or {}).get(str(choices))
+    names = None
+    if storage and rest and storage["flag"] // 8 < len(flags):      # a flag past the read: unknown, not clear
+        known = flags[storage["flag"] // 8] >> (storage["flag"] % 8) & 1
+        names = [storage["set" if known else "clear"], own, *rest]
+    return pc.get("question", ""), names
+
+
+def _script_list(c: EmuClient, p: Profile, choices: int) -> list | None:
+    """The names of the list the running script waits on, else None: a `multichoice` command's ROM list, or one that a
+    `callnative` before a `waitstate` drew from item ids in variables (layouts.ScriptLists.natives). gStringVar4 and
+    sMenu do not hold them; the script's last command says which list it is. The count must be the open menu's."""
+    ctx, lay = _optional(p, "sGlobalScriptContext"), p.layouts.get("ScriptLists") or {}
+    if ctx is None or not lay:
+        return None
+    raw = c.read(ctx.addr, 12)
+    at = struct.unpack_from("<I", raw, 8)[0]
+    if raw[1] != SCRIPT_RUNNING or not ROM_BASE + 6 <= at < ROM_BASE + 0x02000000:
+        return None
+    cmd = c.read(at - 6, 6)
+    word = lambda a: struct.unpack("<I", c.read(a, 4))[0]       # noqa: E731
+    if cmd[1] == 0x6F or cmd[0] in (0x70, 0x71):                # multichoice; multichoicedefault, multichoicegrid
+        n = cmd[4] if cmd[1] == 0x6F else cmd[3]
+        if n >= lay["count"]:
+            return None
+        entries, count = struct.unpack("<IB", c.read(lay["multichoice"] + 8 * n, 5))
+        if count != choices or not ROM_BASE < entries < ROM_BASE + 0x02000000:
+            return None
+        ptrs = [struct.unpack_from("<I", c.read(entries, 8 * count), 8 * i)[0] for i in range(count)]
+    elif cmd[0] == 0x23 and cmd[5] == 0x27 and (
+            nat := (lay.get("natives") or {}).get(f"0x{struct.unpack_from('<I', cmd, 1)[0]:08X}")):
+        from pipeline.rom.layout import load_layout
+        items = p.rom_tables["items"]
+        name = int(str(items["addr"]), 0) + load_layout(p).structs["item"]["name_ptr"]
+        if not 1 < choices <= len(nat["item_vars"]) + 1:
+            return None
+        ids = [int.from_bytes(c.read(a, 2), "little") for a in nat["item_vars"][:choices - 1]]
+        if not all(0 < i < items["count"] for i in ids):
+            return None
+        ptrs = [*(word(name + items["stride"] * i) for i in ids), nat["last_text"]]
+    else:
+        return None
+    if not all(ROM_BASE < a <= ROM_BASE + 0x02000000 - LIST_NAME_BYTES for a in ptrs):
+        return None
+    names = [decode_text(t).strip() for t in c.read_many([(a, LIST_NAME_BYTES) for a in ptrs])]
+    return names if all(names) else None
+
+
+def _open_list(c: EmuClient, tasks: bytes, wins: bytes) -> tuple[int, int, list | None] | None:
+    """(cursor, entries, names or None) of the ListMenu a task holds (list_menu.c: a script's dynamic multichoice), else
+    None. Its task function is unknown, so every field must read as one: code and data pointers, counts, the window."""
+    for i in range(0, len(tasks) - TASK_SIZE + 1, TASK_SIZE):
+        d = tasks[i + TASK_DATA: i + TASK_SIZE]
+        items, move, show, counts = struct.unpack_from("<4I", d, 0)
+        total, rows, win = counts & 0xFFF, counts >> 12 & 0xFFF, d[16]
+        scroll, row = struct.unpack_from("<2H", d, 24)
+        code = lambda a: a & 1 and ROM_BASE < a < ROM_BASE + 0x02000000  # noqa: E731
+        data = lambda a, n: EWRAM_START <= a <= EWRAM_END - n or ROM_BASE < a <= ROM_BASE + 0x02000000 - n  # noqa: E731
+        if tasks[i + TASK_ACTIVE] != 1 or items % 4 or not data(items, 8) or not code(move) or not (show == 0 or code(show)) \
+                or not (0 < rows <= total and row < rows and scroll + rows <= total) \
+                or win >= WINDOW_COUNT or wins[win * WINDOW_BYTES] == 0xFF:
+            continue
+        names = None
+        if total <= LIST_NAMES and not d[23] & 0x80 and data(items, 8 * total):     # 0x80 isDynamic: names not in memory
+            ptrs = [a for a, _id in struct.iter_unpack("<Ii", c.read(items, 8 * total))]
+            if all(data(a, LIST_NAME_BYTES) for a in ptrs):
+                names = [decode_text(t).strip() for t in c.read_many([(a, LIST_NAME_BYTES) for a in ptrs])]
+        return scroll + row, total, names if names and all(names) else None
+    return None
+
+
+def _listed_printer(c: EmuClient, at: int, next_off: int, window: int) -> bytes | None:
+    """The live text printer of `window` in the linked list that starts at `at`; None when none is alive."""
+    for _ in range(WINDOW_COUNT):
+        if at % 4 or not EWRAM_START <= at <= EWRAM_END - next_off - 4:
+            return None
+        raw = c.read(at, next_off + 4)
+        if raw[LISTED_WINDOW] == window and raw[LISTED_FLAGS] & LISTED_ACTIVE:
+            return raw
+        at = struct.unpack_from("<I", raw, next_off)[0]
+    return None
 
 
 def check_rom(c: EmuClient, p: Profile) -> None:

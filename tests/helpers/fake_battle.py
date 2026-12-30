@@ -34,7 +34,10 @@ from __future__ import annotations
 import struct
 from types import SimpleNamespace as NS
 
+import pytest
+
 from pipeline.battle.seats import BATTLE_TYPE_INGAME_PARTNER, BATTLE_TYPE_MULTI
+from pipeline.emu.client import EmuClient, KeyPress
 from pipeline.rom.charmap import encode_text
 from pipeline.rom.profile import Profile, Symbol
 from pipeline.world.rom_image import ROM_BASE, RomImage
@@ -173,7 +176,7 @@ class FakeTables:
     rom = make_pm_rom()
 
     def species(self, i): return NS(name=f"Sp{i}", gender_ratio=255)
-    def move(self, i): return NS(name=self.move_names.get(i, f"Mv{i}"), type=11, category=1, power=40, accuracy=100)
+    def move(self, i): return NS(name=self.move_names.get(i, f"Mv{i}"), type=11, category=1, power=40, accuracy=100, effect_name="EFFECT_HIT")
     def ability(self, i): return NS(name=f"Ab{i}")
     def item(self, i):
         name, pocket, usage, ftype = ITEMS.get(i, (f"It{i}", 1, 0, 0))
@@ -192,6 +195,9 @@ def pad(text: str, n: int = 400) -> bytes:
 
 
 class FakeBattle:
+    lag = 0            # frames the game runs on at each read outside a batch, as the real bridge lets it
+    batching, step = False, None      # inside `batch`; the whole KeyPress whose chunk is played
+
     def __init__(self, nodes: dict, start: str, *, party=None, player=None, foe=None, trainer=False,
                  vals=None, bag=None, double=False, items=None, ally=None, foe2=None, partner=False):
         self.nodes, self.cur = nodes, start
@@ -301,7 +307,7 @@ class FakeBattle:
     def press(self, seq):
         for s in seq:
             for k in s.keys:
-                self.holds.append((self.cur, k, s.hold, s.release))
+                self.holds.append((self.cur, k, (self.step or s).hold, (self.step or s).release))
                 self._key(k)
             self._time(s.hold + s.release)
         return self.frame
@@ -309,6 +315,26 @@ class FakeBattle:
     def advance(self, n):
         self._time(n)
         return self.frame
+
+    def batch(self, cmds):
+        """The bridge's batch as `EmuClient.watch` sends it (the `watching` / `both_paths` fixtures)."""
+        out, down, self.batching = [], None, True
+        try:
+            for cmd, a in cmds:
+                if cmd == "read_ranges":
+                    out.append([b.hex() for b in self.read_many([tuple(r) for r in a["ranges"]])])
+                    continue
+                keys, n = (a["seq"][0]["keys"], a["seq"][0]["hold"]) if cmd == "press" else (None, a["frames"])
+                if keys and keys != down:            # a key held over several presses is one press for the game
+                    self.step = self.steps.pop(0)
+                    self.press([KeyPress(tuple(keys), n, 0)])
+                else:
+                    self.advance(n)
+                down = keys
+                out.append({"frame": self.frame})
+        finally:
+            self.batching, self.step = False, None
+        return out
 
     def read(self, addr, n):
         return self.read_many([(addr, n)])[0]
@@ -395,6 +421,8 @@ class FakeBattle:
                     if lo < hi:
                         buf[lo - a:hi - a] = d[lo - base:hi - base]
                 out.append(bytes(buf))
+        if self.lag and not self.batching:
+            self._time(self.lag)
         return out
 
     # -- helpers for tests
@@ -406,6 +434,23 @@ class FakeBattle:
         mode = n.get("gmode", "overworld")
         return NS(mode=mode, text=n.get("gtext", ""),
                   summary=lambda: {"mode": mode, "text": n.get("gtext", ""), "map": [0, 0]})
+
+
+def _watch(self, seq, ranges, every):
+    self.steps = [s for s in seq if s.keys]
+    return EmuClient.watch(self, seq, ranges, every)
+
+
+@pytest.fixture(params=[False, True], ids=["press", "watch"])
+def both_paths(request, monkeypatch):
+    """The test on a client that only presses, and on one with `watch`, the path real play takes."""
+    if request.param:
+        monkeypatch.setattr(FakeBattle, "watch", _watch, raising=False)
+
+
+@pytest.fixture
+def watching(monkeypatch):
+    monkeypatch.setattr(FakeBattle, "watch", _watch, raising=False)
 
 
 # -- node builders ------------------------------------------------------------------------------

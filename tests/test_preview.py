@@ -1,8 +1,11 @@
+import json
 import math
+from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import pytest
 
+from pipeline import paths
 from pipeline.battle.mechanics import rules_for
 from pipeline.battle.conditions import Conditions, Entry
 from pipeline.battle.preview import (STAT_KEYS, _kills, battle_preview, calc_stats,
@@ -370,6 +373,60 @@ def test_rain_with_real_calc():
     assert wet["mine"][0]["maxPct"] > dry["mine"][0]["maxPct"] * 1.3
 
 
+def test_gastro_acid_with_real_calc():
+    """A suppressed ability gives the numbers of a Pokemon with none, never the species' own (Torchic's, Fakemon's)."""
+    import shutil
+    from pipeline.calc.service import CALC_DIR
+    if shutil.which("node") is None or not (CALC_DIR / "node_modules").is_dir():
+        pytest.skip("node/calc not installed")
+    svc = CalcService()
+
+    def top(move, me, foe):
+        r = battle_preview(state(bmon(3, moves=(move,), **me), bmon(3, moves=(1,), **foe)), T, svc)["mine"][0]
+        assert "error" not in r and "ability_unmodelled" not in r
+        return r["maxPct"], r.get("no_effect")
+    none, off = {"ability": "Ball Fetch"}, {"gastro_acid": True}
+    try:
+        tackle, quake = top(1, none, none)[0], top(8, none, none)[0]
+        huge, coat = {"ability": "Huge Power"}, {"ability": "Fur Coat"}
+        assert top(1, huge, none)[0] > 1.7 * tackle and top(1, {**huge, **off}, none)[0] == tackle
+        assert top(1, none, coat)[0] < 0.6 * tackle and top(1, none, {**coat, **off})[0] == tackle
+        lev = {"ability": "Levitate"}
+        assert top(8, none, lev) == (0, "ability: Levitate") and top(8, none, {**lev, **off}) == (quake, None)
+        assert top(1, {**huge, **off}, {**coat, **off})[0] == tackle
+        # Mold Breaker's own Gastro Acid gives the target's ability back
+        breaker = {"ability": "Mold Breaker"}
+        assert top(8, breaker, lev)[0] == quake and top(8, {**breaker, **off}, lev)[0] == 0
+        # a species whose own first ability the calc would fill in: Bronzor's Levitate
+        SPECIES[905] = Species(905, "Bronzor", SPECIES[3].base, (NORMAL, NORMAL), (0, 0, 0), 45)
+        foe = bmon(905, moves=(1,), ability="Levitate", gastro_acid=True)
+        assert battle_preview(state(bmon(3, moves=(8,), **none), foe), T, svc)["mine"][0]["maxPct"] == quake
+        foe = bmon(905, moves=(1,), ability="Levitate", smack_down=True)
+        r = battle_preview(state(bmon(3, moves=(8,), **none), foe), T, svc)["mine"][0]
+        assert r["maxPct"] == quake and "grounded" in r
+    finally:
+        SPECIES.pop(905, None)
+        svc.close()
+
+
+@pytest.mark.parametrize("shield", [None, "Ability Shield"])
+def test_an_ability_shield_keeps_shell_armor_from_a_sure_no_crit_row(shield):
+    foe = bmon(3, moves=(1,), ability="Shell Armor", item=shield)
+    r = battle_preview(state(bmon(1, moves=(1,), ability="Mold Breaker"), foe), T, FakeCalc())["mine"][0]
+    assert (r["crit_chance"] == 0) is (r["critMaxPct"] == r["maxPct"]) is bool(shield)
+
+
+@pytest.mark.parametrize("ability", ["Contrary", "Simple", "Color Change", "Ripen"])
+def test_item_notes_leave_out_an_ability_under_gastro_acid(ability):
+    def notes(**v):
+        foe = bmon(2, moves=(1,), ability=ability, item="Oran Berry", **v)
+        p = battle_preview(state(bmon(1), foe), _BerryTables(), FakeCalc())
+        assert p["facts"]["foe"]["ability"] == ability
+        return " ".join(p["item_notes"]["foe"])
+    plain = "Oran Berry: heals 10 HP when its holder falls to half HP or less"
+    assert ability in notes() and notes(gastro_acid=True) == plain
+
+
 def test_crit_worst_case_row():
     p = battle_preview(state(bmon(1, moves=(2, 4)), bmon(3, moves=(1,), ability="")), T, FakeCalc())
     r = p["mine"][0]
@@ -731,10 +788,10 @@ def test_grows_to_is_lifted_by_an_unmodelled_foe_ability():
     assert p["theirs"][0]["grows_to"] == 1920
 
 
-def test_our_rollout_keeps_base_power_but_says_how_far_it_grows():
+def test_our_rollout_shows_its_next_use_and_how_far_it_grows():
     p = battle_preview(_rollout_state({"you": ("rollout", 2), "foe": ("", 0)}), T, FakeCalc())
     row = p["mine"][0]
-    assert row["maxPct"] == 60 and "power_assumed" not in row     # our rows are never raised
+    assert row["maxPct"] == 240 and row["power_assumed"] == "x4: its next use in a row"
     assert isinstance(row["grows"], str) and row["grows_to"] == 960
     assert row["next_hit"] == [204.0, 240.0]                       # the third use in a row: x4
     unknown = battle_preview(_rollout_state({"you": None, "foe": None}), T, FakeCalc())["mine"][0]
@@ -1132,11 +1189,11 @@ def test_our_move_with_no_pp_is_blocked_and_never_assumed():
     assert p["order"]["basis"]["you"] == "Tackle"
 
 
-def test_a_foe_move_with_no_pp_keeps_its_numbers_and_is_never_assumed():
+def test_a_foe_move_with_no_pp_keeps_its_numbers_but_is_blocked_and_never_assumed():
     """Item 245: Torkoal's Overheat at 0 PP was the foe's assumed move."""
     p = battle_preview(state(bmon(1), _pp(bmon(3, moves=(6, 1), ability=""), 0, 5)), T, FakeCalc())
     ft = p["theirs"][0]
-    assert ft["no_pp"] is True and ft["maxPct"] == 180 and "blocked" not in ft
+    assert ft["no_pp"] is True and ft["maxPct"] == 180 and ft["blocked"] == "no PP left"
     assert p["order"]["basis"]["foe"] == "Tackle" and "foe_struggle" not in p
 
 
@@ -1640,10 +1697,10 @@ class _NoCritCalc(FakeCalc):
         return super().calc(a, d, {**m, "isCrit": False}, field)
 
 
-def _countered(foe_moves, foe_hp=50, calc=None):
+def _countered(foe_moves, foe_hp=50, calc=None, pp=10):
     from dataclasses import replace
     me = replace(bmon(1, moves=(ROCK_SMASH, 2), hp=90), max_hp=90)
-    foe = replace(bmon(3, moves=foe_moves, hp=foe_hp, ability=""), max_hp=100)
+    foe = _pp(replace(bmon(3, moves=foe_moves, hp=foe_hp, ability=""), max_hp=100), *[pp] * len(foe_moves))
     rows = battle_preview(state(me, foe), T, calc or _NoCritCalc())["mine"]
     return {r["move"]: r.get("countered") for r in rows}
 
@@ -1657,6 +1714,7 @@ def test_our_rows_show_what_a_foe_counter_would_return():
     assert _countered((METAL_BURST,), foe_hp=75) == {"Rock Smash": {"move": "Metal Burst", "maxPct": 63.4},  # 57/90
                                                      "Ember": {"move": "Metal Burst", "maxPct": 124.5}}   # 112/90
     assert _countered((1,)) == {"Rock Smash": None, "Ember": None}
+    assert _countered((21,), pp=0) == {"Rock Smash": None, "Ember": None}        # it cannot use it
     # our critical hit counts: Rock Smash crit 57 HP of the foe's 100 -> 114 back of our 90; Ember's 120 capped at 100
     assert _countered((21, METAL_BURST), foe_hp=100, calc=FakeCalc()) == {
         "Rock Smash": {"move": "Counter", "maxPct": 126.7}, "Ember": {"move": "Metal Burst", "maxPct": 166.7}}
@@ -2254,3 +2312,370 @@ def test_a_move_that_cannot_be_used_gives_no_self_ko_warning():
     me = bmon(1, moves=(90, 1), hp=40)
     me.moves[0]["pp"] = 0
     assert not [w for w in battle_preview(state(me, bmon(3)), T, FakeCalc())["warnings"] if "can faint it" in w]
+
+
+# -- a foe's move at 0 PP -----------------------------------------------------------------------------------------
+def _pp_threat(pps, moves=(6, 1), last=None, hidden=None, tables=T, item=None, first=None, disabled=None, **volatile):
+    """The preview of a foe with `moves` at `pps`, and the danger its rows tell a Pokémon coming in."""
+    st = state(bmon(1), _pp(bmon(3, moves=moves, ability="", item=item, **volatile), *pps))
+    st.conditions = Conditions(last_move={"you": None, "foe": last}, first_move={"you": None, "foe": first})
+    if hidden:
+        st.conditions.vol["foe"]["semi_invulnerable"] = Entry(move=hidden, state="underground")
+    if disabled:
+        st.conditions.vol["foe"]["disable"] = Entry(move=disabled)
+    p = battle_preview(st, tables, BoostCalc())
+    worst = compact_switch_ins([{"slot": 1, "theirs": p["theirs"]}])[0].get("worst_hit", {}).get("move")
+    return p, worst, switch_warning(p["theirs"], "Gull", 40, 40) or ""
+
+
+@pytest.mark.parametrize("pps, kw, threat", [
+    ((0, 5), {}, False), ((1, 5), {}, True), ((None, 5), {}, True), ((None, 0), {}, True),
+    ((0, 5), {"lock_confuse_turns": 2, "last": "flamethrower"}, True),       # its last PP started what it is locked in
+    ((0, 0), {"multiple_turns": True, "last": "Flamethrower"}, True),
+    ((0, 5), {"lock_confuse_turns": 2}, True),                               # which move is not known
+    ((0, 5), {"lock_confuse_turns": 2, "last": "tackle"}, False),
+    ((0, 5), {"lock_confuse_turns": 0, "last": "flamethrower"}, False)])
+def test_a_foe_move_at_0_pp_is_a_threat_only_while_it_is_locked_in(pps, kw, threat):
+    p, worst, warning = _pp_threat(pps, **kw)                                # Flamethrower 180%, Tackle 80%
+    assert (worst == "Flamethrower", "Flamethrower" in warning, p["order"]["basis"]["foe"] == "Flamethrower") == \
+        (threat,) * 3
+    assert "foe_struggle" not in p
+
+
+def test_a_foe_underground_on_its_last_pp_still_lands():
+    p, _, _ = _pp_threat((0, 5), moves=(DIG, 1), hidden="dig")
+    assert p["order"]["basis"]["foe"] == "Dig" and "blocked" not in p["theirs"][0]
+    assert any("Dig lands this turn" in w for w in p["warnings"])
+
+
+def test_a_foes_setup_move_at_0_pp_warns_of_nothing():
+    warned = [any("(setup move)" in w for w in _pp_threat((pp, 5), moves=(19, 12))[0]["warnings"]) for pp in (5, None, 0)]
+    assert warned == [True, True, False]
+
+
+def test_an_encore_whose_move_has_no_pp_left_is_over():
+    st = state(bmon(1), _pp(bmon(3, moves=(6, 1), ability=""), 0, 5))
+    st.conditions = Conditions()
+    st.conditions.vol["foe"]["encore"] = Entry(move="flamethrower")
+    p = battle_preview(st, _Struggles(), BoostCalc())
+    assert "foe_struggle" not in p and [("blocked" in r) for r in p["theirs"]] == [True, False]
+
+
+class _Struggles(FakeTables):
+    def move_id(self, name): return STRUGGLE if name.lower() == "struggle" else None
+
+
+@pytest.mark.parametrize("pps, kw", [
+    ((0, 0), {}), ((0, 5), {"item": "Choice Band", "first": "Flamethrower", "last": "Flamethrower"}),
+    ((0, 5), {"disabled": "tackle"})], ids=["all-at-0", "choice-locked-into-0", "disabled-and-0"])
+def test_a_foe_with_no_move_it_can_use_struggles(pps, kw):
+    p, worst, _ = _pp_threat(pps, tables=_Struggles(), **kw)
+    assert p.get("foe_struggle") is True and worst == p["order"]["basis"]["foe"] == "Struggle"
+
+
+# -- a Ghost's Curse, and a foe's Pursuit on our switch ----------------------------------------------------------------
+MOVES[96] = Move(96, "Pursuit", 18, PHYS, 40, 100, 20, effect_name="EFFECT_PURSUIT", flags={"contact"})
+
+
+def _foe_row(foe, me=None, last=None, calc=None, **kw):
+    """The foe's first row, and the warnings on leaving, setting up or being cursed."""
+    st = state(me or bmon(1), foe)
+    st.conditions = Conditions(last_move={"you": None, "foe": last}, first_move={"you": None, "foe": last})
+    p = battle_preview(st, T, calc or FakeCalc(), **kw)
+    return p["theirs"][0], [w for w in p["warnings"] if "switches out" in w or "(setup move)" in w]
+
+
+@pytest.mark.parametrize("gen", [3, 9])
+def test_a_foe_ghosts_curse_warns_of_its_drain_and_is_no_setup(gen):
+    rules = rules_for({"gen": gen})
+    row, (warn,) = _foe_row(bmon(3, moves=(93, 1), types=["Ghost"]), rules=rules)
+    assert row["works"] is True and "if_used" not in row and "(10 HP)" in warn and "Curse" in warn
+    row, (warn,) = _foe_row(bmon(3, moves=(93, 1)), rules=rules)
+    assert row["if_used"]["boosts"] == {"atk": 1, "def": 1, "spe": -1} and "(setup move)" in warn
+    for me in ({"cursed": True}, {"substitute": True}, {"ability": "Magic Guard"}):
+        row, warns = _foe_row(bmon(3, moves=(93, 1), types=["Ghost"]), bmon(1, **me), rules=rules)
+        assert warns == [] and row["works"] is (me == {"ability": "Magic Guard"}), me
+    spent = _pp(bmon(3, moves=(93, 1), types=["Ghost"]), 0, 5)
+    assert _foe_row(spent, rules=rules)[1] == []
+
+
+def test_a_foes_pursuit_shows_its_doubled_numbers_on_our_switch():
+    row, (warn,) = _foe_row(bmon(3, moves=(96,)))
+    assert row["maxPct"] == 80 and row["if_you_switch"] == {"minPct": 136, "maxPct": 160, "critMaxPct": 240}
+    assert "136.0-160.0%" in warn and "can KO it at 40/40 HP" in warn
+    row, (warn,) = _foe_row(bmon(3, moves=(96,), ability="Weirdness"))         # not modelled: the bound, doubled too
+    assert row["if_you_switch"]["could_be_up_to"] == 320 and "-320.0%" in warn
+    assert "if_you_switch" in compact_row(row)
+
+    class Boom(FakeCalc):
+        def calc(self, *a, **k):
+            raise CalcError("boom")
+    row, (warn,) = _foe_row(bmon(3, moves=(96,)), calc=Boom())
+    assert row["if_you_switch"] == {"error": "boom"} and "damage unknown" in warn and "None" not in warn
+
+
+class NoEffect(FakeCalc):
+    def calc(self, *a, **k):
+        return {**super().calc(*a, **k), "minPct": 0, "maxPct": 0, "noEffect": "immune"}
+
+
+@pytest.mark.parametrize("pps, kw, last, there", [
+    ((None, 5), {}, None, True), ((0, 5), {}, None, False),
+    ((5, 5), {"item": "Choice Band"}, "tackle", False), ((5, 5), {"item": "Choice Band"}, "pursuit", True),
+    ((5, 5), {"lock_confuse_turns": 2}, "tackle", False), ((5, 5), {"recharge": True}, "tackle", False)])
+def test_a_pursuit_the_foe_cannot_pick_says_nothing_of_our_switch(pps, kw, last, there):
+    foe = lambda: _pp(bmon(3, moves=(96, 1), **kw), *pps)      # noqa: E731
+    row, warns = _foe_row(foe(), last=last)
+    assert ("if_you_switch" in row, len(warns)) == (there, int(there))
+    row, warns = _foe_row(foe(), last=last, calc=NoEffect())
+    assert "if_you_switch" not in row and warns == []
+
+
+def test_real_calc_doubles_pursuit_once():
+    svc = CalcService()
+    try:
+        row, _ = _foe_row(bmon(3, moves=(96,)), calc=svc)
+        assert 1.7 < row["if_you_switch"]["maxPct"] / row["maxPct"] < 2.1
+    finally:
+        svc.close()
+
+
+def test_switch_ins_rows_do_not_speak_of_leaving_again():
+    from pipeline.battle.preview import switch_ins
+    st, m = state(bmon(1), bmon(3, moves=(96,))), NS(species=1, level=20, hp=40, max_hp=40, moves=[1], pp=[10], status=0,
+        ability_slot=0, stats={"atk": 40, "def": 40, "spe": 50, "spa": 40, "spd": 40}, held_item=0, personality=5, nature=0,
+        ivs={k: 31 for k in ("hp", *STAT_KEYS)}, evs={}, nickname="Gull", friendship=70)
+    (row,) = switch_ins(st, T, FakeCalc(), [(1, m)], R9, Conditions())
+    assert row["theirs"][0]["maxPct"] == 80 and "if_you_switch" not in row["theirs"][0], row
+    assert "switches out" not in row.get("warning", "")
+
+
+def test_a_ghosts_curse_is_not_kept_as_setup_when_learning_a_move():
+    for types, setup in ((["Ghost"], False), (["Normal"], True)):
+        skip = move_learn_packet(bmon(3, moves=(93, 1), types=types), 9, T, R9)["options"][-1]
+        assert (skip["keeps"]["setup"], skip["keeps"]["status"]) == (setup, not setup), types
+
+
+@pytest.mark.parametrize("allowed", [True, False, None])     # None: the profile does not say
+def test_move_learn_packet_marks_an_hm_row_only_when_the_game_refuses(monkeypatch, tmp_path, allowed):
+    """Item table: HM01 teaches Ember (2), TM01 teaches Tackle (1). `not_possible` sits on the HM row alone."""
+    (tmp_path / "extracted").mkdir()
+    items = tmp_path / "extracted" / "items.json"
+    items.write_text(json.dumps({"1": {"name": "Hm01", "tm_move": 2}, "2": {"name": "Tm01", "tm_move": 1}}))
+    monkeypatch.setattr(paths, "rom_dir", lambda rom_id: tmp_path)
+    mech = {} if allowed is None else {"can_forget_hm": allowed}
+    monkeypatch.setattr(T, "profile", NS(rom_id="x", mechanics=mech, symbols={}))
+
+    def marked(moves, new):
+        pk = move_learn_packet(bmon(1, moves=moves), new, T, R9)
+        assert [o["option"] for o in pk["options"]] == [f"forget slot {i}" for i in range(len(moves))] + ["skip"]
+        return {o["option"]: o["not_possible"] for o in pk["options"] if "not_possible" in o}
+
+    got = marked((1, 2, 7, 4), 8)
+    assert list(got) == (["forget slot 1"] if allowed is False else []) and all("HM" in why for why in got.values())
+    assert marked((1, 7, 4, 8), 2) == {}          # the HM move is the new one: every row is open
+    assert marked((1, 7, 4, 6), 8) == {}          # a party member with no HM
+    items.write_text(json.dumps({"2": {"name": "Tm01", "tm_move": 1}}))
+    assert marked((1, 2, 7, 4), 8) == {}          # an item table without HMs
+
+
+# -- a switch that a trap stops, Last Resort -------------------------------------------------------------------------
+MOVES.update({190: Move(190, "U-turn", 7, PHYS, 70, 100, 20, effect_name="EFFECT_HIT_ESCAPE"),
+              191: Move(191, "Last Resort", NORMAL, PHYS, 140, 100, 5, effect_name="EFFECT_LAST_RESORT"),
+              192: Move(192, "Rest", 14, STAT, 0, 0, 10, effect_name="EFFECT_REST", flags={"healing"})})
+
+
+def test_a_trapped_pokemon_is_told_it_cannot_switch_and_its_u_turn_stays():
+    def out(foe="Keen Eye", bench=((1, None),), field=None, **vol):
+        return battle_preview(state(bmon(3, moves=(190,), **vol), bmon(1, ability=foe), field), T, FakeCalc(), bench=list(bench))
+    for q in (out(cant_escape=True), out("Shadow Tag"), out(field=fld(fairy_lock=True))):
+        assert q["switch_blocked"] and any("cannot switch out" in w for w in q["warnings"])
+        assert "blocked" not in q["mine"][0] and q["mine"][0]["maxPct"] > 0
+    for q in (out(), out("Shadow Tag", bench=())):                       # nobody to switch to: nothing to say
+        assert not {"switch_blocked", "switch_unknown"} & set(q) and not any("switch out" in w for w in q["warnings"])
+    assert "unread" in out("")["switch_unknown"]
+
+
+@pytest.mark.parametrize("used, fails", [(0, "Tackle, U-turn"), (0b001, "U-turn"), (0b101, "U-turn"), (0b011, None), (None, None)])
+@pytest.mark.parametrize("side", ["mine", "theirs"])
+def test_last_resort_fails_until_the_others_were_used(side, used, fails):
+    vol = {} if used is None else {"used_moves": used}
+    a, b = bmon(3, moves=(1, 190, 191), **vol), bmon(3)
+    row = battle_preview(state(*((a, b) if side == "mine" else (b, a))), T, FakeCalc())[side][2]
+    assert ("may_fail" in row) == (used is None) and (row["maxPct"] > 0) == (fails is None)
+    assert row.get("fails") is None if fails is None else row["fails"].endswith(f"not yet {fails}")
+
+
+def test_last_resort_alone_fails_and_an_unconfirmed_status2_never_names_moves():
+    row = battle_preview(state(bmon(3, moves=(191,), used_moves=0), bmon(3)), T, FakeCalc())["mine"][0]
+    assert row["fails"] == "its user knows no other move"
+
+    class Inferred(type(T)):
+        profile = NS(symbols={"gBattleMons": NS(evidence=["inferred status2 (zero at discovery)"])}, mechanics={})
+    row = battle_preview(state(bmon(3, moves=(1, 191), used_moves=0), bmon(3)), Inferred(), FakeCalc())["mine"][1]
+    assert "fails" not in row and "not known" in row["may_fail"]
+
+
+def test_heal_block_stops_a_rest_row():
+    row = battle_preview(state(bmon(3, moves=(192,), hp=20, heal_block=True), bmon(1)), T, FakeCalc())["mine"][0]
+    assert "Heal Block" in row["blocked"]
+
+
+def test_the_trap_warning_names_only_a_known_move_that_still_switches():
+    def line(*moves, pp=10):
+        me = bmon(3, moves=moves, cant_escape=True)
+        me.moves[-1]["pp"] = pp
+        return next(w for w in battle_preview(state(me, bmon(1)), T, FakeCalc(), bench=[(1, None)])["warnings"] if "switch out" in w)
+    assert "U-turn" in line(1, 190)
+    assert "does not stop" not in line(1) and "does not stop" not in line(1, 190, pp=0)
+
+
+@pytest.mark.parametrize("item", ["Iron Ball", "Air Balloon"])
+@pytest.mark.parametrize("name, kind", [("Acrobatics", FLYING), ("Knock Off", 18)])
+def test_an_embargoed_item_is_still_held_for_acrobatics_and_knock_off(item, name, kind):
+    """Both read gBattleMons[].item, not the hold effect (hns battle_util.c:6421, :6619; 1.9.3 :8949, :9149): Embargo
+    changes neither."""
+    MOVES[902] = Move(902, name, kind, PHYS, 60, 100, 20, effect_name="EFFECT_" + name.upper().replace(" ", "_"))
+    svc = CalcService(gen=9)
+
+    def top(**vol):
+        a, b = (bmon(1, moves=(902,), item=item, **vol) for _ in range(2))
+        return battle_preview(state(a, b), T, svc)["mine"][0]["maxPct"]
+    assert top(embargo=True) == top() > 0
+
+
+# -- a foe whose battle stats are below what its IVs give (a script filled them before the IVs were rolled) -------
+def _ram_foe(evs=None, ivs=31, **stats):
+    """A level 50 Combusken whose RAM stats are those of EV `evs` and IV `ivs`, then `stats`."""
+    foe = bmon(2, level=50)
+    real = calc_stats(SPECIES[2].base, 50, {k: ivs for k in STAT_KEYS}, {**dict.fromkeys(STAT_KEYS, 0), **(evs or {})},
+                      "Hardy")
+    real.update(stats)
+    foe.max_hp = foe.hp = real.pop("hp")
+    foe.stats = real
+    return foe
+
+
+def test_a_foe_below_its_ivs_is_calculated_from_its_battle_stats():
+    foe = _ram_foe(ivs=0)
+    calc = FakeCalc()
+    p = battle_preview(state(bmon(1), foe), T, calc, rules=R9)
+    spec = next(a for a, d, m, f in calc.calls if a["overrides"]["baseStats"]["atk"] == SPECIES[2].base["atk"])
+    got = calc_stats(SPECIES[2].base, 50, spec["ivs"], spec["evs"], spec["nature"])
+    assert got == {**foe.stats, "hp": foe.max_hp}
+    assert "below what its IVs give" in p["stats_note"] and "atk" in p["stats_note"]
+    assert foe.ivs["atk"] == 31                                   # the state's own IVs are left alone
+
+
+def test_stat_ivs_leaves_evs_to_infer_evs_and_never_fails_on_stats_it_cannot_explain():
+    from pipeline.battle.preview import stat_ivs
+    assert stat_ivs(_ram_foe(), T) == (None, None)
+    trained = _ram_foe(evs={"atk": 252, "spe": 252})
+    assert stat_ivs(trained, T) == (None, None) and infer_evs(trained, T)[0]["atk"] > 0
+    ivs, note = stat_ivs(_ram_foe(evs={"spe": 252}, ivs=31, atk=calc_stats(SPECIES[2].base, 50, dict.fromkeys(STAT_KEYS, 4),
+                                                                          dict.fromkeys(STAT_KEYS, 0), "Hardy")["atk"]), T)
+    assert ivs["atk"] <= 4 and ivs["spe"] == 31 and "atk" in note and "spe" not in note
+    for odd in (_ram_foe(atk=1), replace(_ram_foe(), level=80)):        # hand-edited, a level that does not match
+        before = stat_ivs(odd, T)
+        assert before[0] is None or all(0 <= v <= 31 for v in before[0].values())
+        assert battle_preview(state(bmon(1), odd), T, FakeCalc(), rules=R9)["stats_note"]
+    assert stat_ivs(replace(_ram_foe(ivs=0), ivs={}), T) == (None, None)        # IVs unread
+
+
+# -- a one-hit KO at the current HP -----------------------------------------------------------
+def _ko_warns(me, foe, **kw):
+    return [w for w in battle_preview(state(me, foe), T, FakeCalc(), rules=R9, **kw)["warnings"] if " can KO " in w]
+
+
+@pytest.mark.parametrize("hp, want", [      # FakeCalc's Tackle on 40 max HP: 32 at most, 48 with a critical hit
+    (32, ["the foe's Tackle can KO your Torchic in one hit at 32/40 HP"]),
+    (33, ["a critical hit from the foe's Tackle can KO your Torchic at 33/40 HP"]),
+    (40, ["a critical hit from the foe's Tackle can KO your Torchic at 40/40 HP"])])
+def test_a_foe_hit_that_can_ko_at_the_current_hp_is_warned(hp, want):
+    assert _ko_warns(bmon(1, hp=hp), bmon(2, moves=(1,))) == want
+
+
+def test_no_ko_warning_when_no_foe_move_can():
+    assert _ko_warns(bmon(1), bmon(2, moves=(7,))) == []                                   # only a setup move
+    assert _ko_warns(bmon(1, hp=33, ability="Shell Armor"), bmon(2, moves=(1,))) == []     # never a critical hit
+    assert _ko_warns(bmon(1, hp=33, ability="Shell Armor"), bmon(2, moves=(1,), ability="Mold Breaker")) != []
+    assert _ko_warns(bmon(1, hp=32, ability="Shell Armor"), bmon(2, moves=(1,))) != []     # the plain hit still can
+    s = state(bmon(1, hp=33), bmon(2, moves=(1,)))
+    s.conditions = Conditions()
+    s.conditions.side["you"]["lucky_chant"] = Entry(turns=3)
+    assert not [w for w in battle_preview(s, T, FakeCalc(), rules=R9)["warnings"] if " can KO " in w]
+
+
+def test_an_unmodelled_abilitys_bound_alone_is_warned_once():
+    (crit, bound) = _ko_warns(bmon(1, hp=33), bmon(2, moves=(1,), ability="Madeup"))
+    assert crit.startswith("a critical hit from") and "if its ability Madeup boosts it" in bound
+    assert _ko_warns(bmon(1, hp=20), bmon(2, moves=(1,), ability="Madeup")) == [
+        "the foe's Tackle can KO your Torchic in one hit at 20/40 HP"]
+
+
+# -- Roost: the foe's moves after it ----------------------------------------------------------
+ROOSTS = {82: Move(82, "Roost", FLYING, STAT, 0, 0, 10, effect_name="EFFECT_ROOST", target=16),
+          83: Move(83, "Rock Slide", 6, PHYS, 75, 90, 10, effect_name="EFFECT_HIT"),
+          84: Move(84, "Thunderbolt", ELEC, SPEC, 90, 100, 10, effect_name="EFFECT_HIT"),
+          85: Move(85, "Ice Beam", 16, SPEC, 90, 100, 10, effect_name="EFFECT_HIT")}
+
+
+class ChartCalc(FakeCalc):
+    """FakeCalc at a tenth of its damage, by the type chart."""
+    def calc(self, a, d, m, field=None):
+        r = super().calc(a, d, m, field)
+        k = math.prod(_chart()[m["overrides"]["type"]].get(t, 1) for t in d["overrides"]["types"]) / 10
+        return {**r, "minPct": r["minPct"] * k, "maxPct": r["maxPct"] * k}
+
+
+def _roost(monkeypatch, types=("Flying",), spe=90, hp=10, foe_moves=(8, 83, 84, 85), calc=None):
+    for i, m in ROOSTS.items():
+        monkeypatch.setitem(MOVES, i, m)
+    p = battle_preview(state(bmon(3, moves=(82,), types=list(types), spe=spe, hp=hp, ability=""),
+                             bmon(2, moves=foe_moves, spe=50)), T, calc or ChartCalc(), rules=R9)
+    now = {r["move"]: r["maxPct"] for r in p["theirs"]}
+    return p, now, {r["move"]: r["maxPct"] for r in p["mine"][0].get("hits_after", [])}
+
+
+@pytest.mark.parametrize("types, stays", [(("Flying",), 1), (("Water", "Flying"), 2)])
+def test_roost_shows_the_foes_hits_on_the_types_left(monkeypatch, types, stays):
+    _, now, after = _roost(monkeypatch, types)
+    assert now["Earthquake"] == 0 and after["Earthquake"] == pytest.approx(20)        # the ground reaches it
+    for move in ("Rock Slide", "Thunderbolt", "Ice Beam"):                           # Flying's weakness is gone
+        assert after[move] == pytest.approx(now[move] / 2), move
+    assert after["Thunderbolt"] == pytest.approx(18 * stays)                         # Water's own stays; pure Flying is Normal
+
+
+def test_roost_has_no_hits_after_when_the_foe_moves_first_or_it_fails(monkeypatch):
+    for kw in ({"spe": 10}, {"hp": 40}, {"types": ("Water",)}):
+        p, _, after = _roost(monkeypatch, **kw)
+        assert after == {} and not any("Roost" in w for w in p["warnings"]), kw
+
+
+def test_roost_warns_of_a_hit_that_can_ko_it_on_the_ground(monkeypatch):
+    class Big(ChartCalc):
+        def calc(self, a, d, m, field=None):
+            r = super().calc(a, d, m, field)
+            return {**r, "minPct": r["minPct"] * 4, "maxPct": r["maxPct"] * 4}
+    p, _, _ = _roost(monkeypatch, foe_moves=(8,), calc=Big())      # Earthquake 80% of 40 = 32 HP, over the healed 30
+    assert [w for w in p["warnings"] if "can KO" in w] == [
+        "after your Fakemon's Roost, not Flying until the turn ends, the foe's Earthquake can KO it at 30/40 HP"]
+
+
+def test_each_foe_ko_is_warned_once_and_a_delayed_hit_names_its_turn():
+    def ko(moves, hp, **kw):
+        p = battle_preview(state(bmon(1, hp=hp), bmon(3, moves=moves, ability="")), T, BoostCalc(), rules=R9, **kw)
+        return [w for w in p["warnings"] if "can KO" in w]
+    plain, setup = "the foe's Tackle can KO your Torchic in one hit at 30/40 HP", "after Dragon Dance (setup move), the foe's Tackle can KO Torchic"
+    assert ko((19, 1), 30, bench=[]) == [plain]                    # the boost adds nothing
+    assert ko((19, 1), 30) == [plain, setup]                       # matchup drops the plain line itself
+    crit, added = ko((19, 1), 40, bench=[])                        # a crit KO, which the boost makes a plain one
+    assert crit.startswith("a critical hit from") and added == setup
+    (one,) = ko((5,), 1, bench=[])                                 # Quick Attack: its priority line says it
+    assert "goes first and can KO" in one
+    for turns, when in ((1, "this turn"), (2, "the next turn"), (3, "the turn after next")):
+        st = state(bmon(1), bmon(3, moves=(1,)))
+        st.conditions = Conditions()
+        st.conditions.side["you"]["future_sight"] = Entry(turns=turns, move="Future Sight", by="gone")
+        (w,) = [w for w in battle_preview(st, T, FakeCalc(), rules=R9)["warnings"] if "Future Sight" in w]
+        assert f"lands at the end of {when}, after the moves" in w

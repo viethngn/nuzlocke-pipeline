@@ -82,9 +82,10 @@ class SwitchMixin:
         return v
 
     # -- cursor ---------------------------------------------------------------------------------
-    def _pm_cursor_to(self, call, idx: int, n: int) -> str | None:
-        """Down until gPartyMenu.slotId is `idx`; each press must land on the next slot of the ring."""
-        ring = [*range(n), CANCEL_SLOT]
+    def _pm_cursor_to(self, call, idx: int, party: list) -> str | None:
+        """Down until gPartyMenu.slotId is `idx`; each press must land on the next slot of the ring. `party`: _party in
+        menu order; beside a partner the cursor skips its empty rows (party_menu.c GetNewSlotDoubleLayout)."""
+        ring = [*(i for i, m in enumerate(party) if m is not None or self._format != "partner"), CANCEL_SLOT]
         for _ in range(len(ring)):
             cur = self._pm_view().cursor
             if cur == idx:
@@ -142,7 +143,7 @@ class SwitchMixin:
             if view.cursor != idx:
                 return fail("menu_desync", "a party submenu is open for another slot; nothing was pressed")
         else:
-            if self._pm_cursor_to(call, idx, len(party)) or self._pm_view().cursor != idx:
+            if self._pm_cursor_to(call, idx, party) or self._pm_view().cursor != idx:
                 return fail("menu_desync", "the party cursor did not follow the keys; A was not pressed")
             if not self._cursor_is(pers, idx):
                 return fail("menu_desync", "the party slot under the cursor is not the chosen Pokémon (checked by "

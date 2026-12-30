@@ -18,7 +18,9 @@ from dataclasses import dataclass
 from dataclasses import field as dfield
 
 from pipeline.battle import condition_phrases as cph
-from pipeline.battle.field import FieldTracker, line_side, normalize
+from pipeline.battle.field import FieldTracker, line_side, normalize, turns_left
+from pipeline.rom.layout import load_layout
+from pipeline.rom.tables import from_layout
 
 SIDES = ("you", "foe")
 COUNTED = {"spikes", "toxic_spikes", "perish"}
@@ -46,6 +48,8 @@ def prefix_side(who: str, ours, foes, line: bool = False) -> str | None:
     return "you" if mine > theirs else "foe" if theirs > mine else "unknown"
 
 
+TARGET_MISS_RE = re.compile(r"(?:^|[.!?…] )([^.!?…]+?) (?:avoided the attack|protected itself|is unaffected)")
+OWN_MISS_RE = re.compile(r"(?:^|[.!?…] )([^.!?…]+?)'s attack missed")
 MAX_LAYERS = {"spikes": 3, "toxic_spikes": 2}
 
 # status2-backed names: the RAM is authoritative for these (see `apply_ram`).
@@ -90,6 +94,7 @@ class Entry:
     hp: int | None = None          # Substitute HP at creation (damage taken is not shown by the text)
     autodec: bool = True
     state: str | None = None       # semi_invulnerable: "underground" | "air" | "underwater" | "vanished"
+    by: str | None = None          # future_sight: the name of the Pokemon that used it, normalized
 
     def compact(self, name: str):
         extra = {}
@@ -99,6 +104,8 @@ class Entry:
             extra["hp_at_start"] = self.hp
         if self.state:
             extra["state"] = self.state
+        if self.by:
+            extra["by"] = self.by
         left = None
         if self.turns is not None:
             left = f"≈{self.turns}" if self.approx else self.turns
@@ -108,6 +115,8 @@ class Entry:
             return {**({"turns": left} if left is not None else {}), **extra}
         if name in COUNTED:
             return self.count
+        if left is None and self.approx and name.endswith("_turns"):     # weather_turns, terrain_turns
+            return "unknown"
         return left if left is not None else True
 
 
@@ -339,6 +348,12 @@ class ConditionsTracker:
         if not any(w in low for w in ("missed", "avoided", "protected itself", "doesn't affect", "unaffected",
                                       "had no effect", "but it failed")):
             return
+        if m := OWN_MISS_RE.search(low):       # it names whose chain ends, also when that move's "used" line was not read
+            mover = self._first_side(m.group(1) + " ", line=False) or mover
+            key = _battler_key(m.group(1), self._prefix_side(m.group(1), line=False))
+        elif not self.ram_confirmed and mover == "foe" and self._mover is None and ("but it failed" in low or (m := TARGET_MISS_RE.search(low)) and
+                                                         self._first_side(m.group(1) + " ", line=False) == mover):
+            return        # it can be of our move whose "used" line was not read: the foe's chain is never shown less
         if mover and self.streak[mover] is not None:
             self.streak[mover] = (self.streak[mover][0], 0)
         if key in self.by_name:
@@ -425,7 +440,10 @@ class ConditionsTracker:
                 n = min(MAX_LAYERS[name], (cur.count if cur else 0) + 1)
                 self.side[who][name] = Entry(count=n, source="text")
             elif cur is None:
-                self.side[who][name] = Entry(turns=p.turns, source="text")
+                user = _opp(who)
+                self.side[who][name] = Entry(turns=p.turns, source="text", **(
+                    {"move": "Doom Desire" if "destiny" in p.match else "Future Sight", "by": self.names[user]}
+                    if name == "future_sight" else {}))
             else:
                 return None
             if cur is None:
@@ -543,8 +561,7 @@ class ConditionsTracker:
         for s in SIDES:
             c.vol[s] = {n: Entry(**vars(e)) for n, e in self.vol[s].items()}
             c.side[s] = {n: Entry(**vars(e)) for n, e in self.side[s].items()}
-            for n in fe["side"][s]:
-                cnt = fe["counters"]["side"][s].get(n) or {}
+            for n, cnt in fe["counters"]["side"][s].items():
                 c.side[s][n] = _field_entry(cnt)
         c.field = {n: Entry(**vars(e)) for n, e in self.fld.items()}
         for key, ct in (("trick_room", fe["counters"]["trick_room"]),):
@@ -552,22 +569,25 @@ class ConditionsTracker:
                 c.field[key] = _field_entry(ct or {})
         for key in ("weather", "terrain"):
             if fe[key] and fe["counters"][key]:
-                c.field[f"{key}_turns"] = _field_entry(fe["counters"][key])
+                c.field[f"{key}_turns"] = _field_entry(fe["counters"][key], up=None not in fe[f"{key}_may_be"])
         return c
 
 
-def _field_entry(counter: dict) -> Entry:
-    """FieldTracker counter {"elapsed", "lasts"} -> Entry (exact turns left, or a range)."""
+def _field_entry(counter: dict, up: bool = False) -> Entry:
+    """FieldTracker counter {"elapsed", "lasts"} -> Entry (exact turns left, or a range; 0 = it may be over; every length
+    passed = unknown). `up`: it is known to be up, so at least 1 turn is left."""
     lasts, el = counter.get("lasts"), counter.get("elapsed")
     if lasts in (None, "unknown") or el is None:
         return Entry(approx=True, lasts=None if lasts in (None, "unknown") else lasts)
     if lasts == "permanent":
         return Entry()
-    nums = [int(x) for x in re.findall(r"\d+", lasts)]
-    left = [max(n - el, 0) for n in nums]
+    left = turns_left(counter)
+    if not any(left):
+        return Entry(approx=True, autodec=False)
+    left = [max(n, int(up)) for n in left]
     if len(left) == 1:
-        return Entry(turns=max(left[0], 1), approx=False, autodec=False)
-    return Entry(lasts="-".join(str(max(x, 1)) for x in left), approx=True, autodec=False)
+        return Entry(turns=left[0], autodec=False)
+    return Entry(lasts="-".join(map(str, left)), approx=True, autodec=False)
 
 
 def _battler_key(who: str, side: str | None) -> tuple[str, str]:
@@ -603,6 +623,13 @@ def conditions_from_state(state) -> Conditions:
 
 
 def status2_confirmed(profile) -> bool:
-    """False while the profile only infers the status2 offset ("inferred (zero at discovery)")."""
+    """False while the profile only infers the status2 offset ("inferred (zero at discovery)"). On an engine with its own
+    layout file (1.15.2) an inferred offset stands when the fields found by value on both sides of the block (personality,
+    otId) and the block itself are where the engine's struct has them."""
     sym = getattr(profile, "symbols", {}).get("gBattleMons")
+    if from_layout(profile):
+        lay, eng = (getattr(profile, "layouts", None) or {}).get("BattlePokemon") or {}, load_layout(profile).structs["battle_pokemon"]
+        if all(lay.get(k) == eng[e] for k, e in (("personality", "personality"), ("status1", "status1"),
+                                                 ("status2", "volatiles"), ("otId", "ot_id"))):
+            return True
     return not any(str(e).startswith("inferred") and "status2" in str(e) for e in (sym.evidence if sym else []))

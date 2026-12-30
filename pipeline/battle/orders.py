@@ -15,6 +15,9 @@ SINGLES_FORM = "action must be exactly one of {'move': 0-3}, {'switch': 0-5}, {'
 ORDERS_FORM = ("a double battle takes {'orders': [{'pos': 'left', 'move': 0-3, 'target': "
                "'foe_left'|'foe_right'|'ally'|'self'}, {'pos': 'right', 'switch': 0-5}, "
                "{'pos': ..., 'item': name, 'target': party slot 0-5}]}: one order per Pokémon of yours that acts")
+PARTNER_FORM = ("beside a partner you order only your own Pokémon, on the left: {'orders': [{'pos': 'left', 'move': 0-3, "
+                "'target': 'foe_left'|'foe_right'|'ally'|'self'}]}, or {'pos': 'left', 'switch': 0-5}, or "
+                "{'pos': 'left', 'item': name, 'target': party slot 0-5} as the one order")
 TARGETS = ("foe_left", "foe_right", "ally", "self")
 # status2 states in which the game gives the battler no action menu this turn
 LOCKED = ("recharge", "multiple_turns", "bide_turns", "uproar_turns", "lock_confuse_turns")
@@ -93,7 +96,7 @@ def parse_orders(action: dict, fmt: str) -> tuple[list[Order] | None, tuple[str,
             return None, ("bad_action", "this is a single battle: no 'orders'; " + SINGLES_FORM)
         return None, ("bad_action", SINGLES_FORM)
     if set(action) != {"orders"} or not isinstance(action["orders"], list) or not action["orders"]:
-        return None, ("bad_action", ORDERS_FORM)
+        return None, ("bad_action", PARTNER_FORM if fmt == "partner" else ORDERS_FORM)
     out = []
     for d in action["orders"]:
         o, err = _parse_one(d)

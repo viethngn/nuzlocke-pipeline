@@ -1,14 +1,16 @@
 import copy
+import struct
 from types import SimpleNamespace as NS
 
 import pytest
 
 from pipeline.exec.executor import Executor
 from pipeline.exec.field import FieldMixin
-from pipeline.state.reader import GameState, Obj
+from pipeline.state.reader import REPEL_STEPS_VAR, VARS_START, GameState, Obj
 from pipeline.world import behaviors as B
 from pipeline.world.mapdata import MapData, ObjectEvent
 from pipeline.world.world import World
+from tests.test_travel import _door_sim
 
 W, H = 8, 6
 GW = W + 15
@@ -261,7 +263,7 @@ def test_not_in_overworld_and_bad_method():
     sim.s.mode, sim.s.text = "dialogue", "DAD: So, did it work out?"
     r = sim.find_encounter("land")
     assert r["reason"] == "not_in_overworld" and sim.walks == []
-    assert r["hint"] == ("the screen is a message is open ('DAD: So, did it work out?'): advance_dialog, or "
+    assert r["hint"] == ("a message is open ('DAD: So, did it work out?'): advance_dialog, or "
                          "choose at a question; nothing pressed")                    # task-24 live, fault 19: it was empty
 
 
@@ -942,6 +944,27 @@ def test_the_no_table_refusal_trusts_the_encounter_data_over_older_area_data(tmp
     assert r["reason"] == "no_encounter_tiles" and sim.walks == []
 
 
+@pytest.mark.parametrize("species,reason", [([0, 0], "no_encounter_tiles"), ([0, 7], "battle")])
+def test_a_land_table_of_species_0_is_no_table(tmp_path, monkeypatch, species, reason):
+    import json
+    from pipeline.exec.travel import Nav
+    from pipeline.world.graph import Graph
+    ext = tmp_path / "rom-x" / "extracted"
+    ext.mkdir(parents=True)
+    monkeypatch.setattr("pipeline.rom.profile.rom_dir", lambda rom_id: tmp_path / rom_id)
+    tabs = {"land": {"slots": [{"species": s, "min": 2, "max": 3} for s in species]}}
+    (ext / "world_graph.json").write_text(json.dumps(Graph(nodes=[], edges=[]).to_json()))
+    (ext / "areas.json").write_text(json.dumps({"areas": [{"id": "town", "name": "Town", "maps": ["0.0"],
+                                                           "by_map": {"0.0": tabs}}]}))
+    for enc in ({"0.0": {"methods": tabs}}, None):          # the encounters; without them the areas decide
+        (ext / "encounters.json").write_text(json.dumps(enc))
+        sim = Sim(make_world({(x, y): B.MB_CAVE for x in range(W) for y in range(H)}))
+        sim.profile = NS(rom_id="rom-x", layouts={})
+        sim._nav = lambda: Nav.load(ext)
+        sim.battle_after = 1
+        assert sim.find_encounter("land")["reason"] == reason, enc
+
+
 def test_a_map_whose_area_data_has_no_table_for_the_method_is_refused_before_pacing():
     """Review of 0455389: a cave map with no table paced for the whole step budget."""
     cave = {(x, y): B.MB_CAVE for x in range(W) for y in range(H)}
@@ -1077,8 +1100,154 @@ def test_a_nurse_that_heals_without_asking_counts_only_when_a_hurt_party_is_now_
                           ([mon(3), mon(0)], [mon(20), {"bad_checksum": True}])):
         sim = _silent_nurse(before, after)
         r = sim.heal_at_center()
-        assert (r["status"], r["reason"], r["healed"]) == ("failed", "no_heal_prompt", False) and sim.saves == 0, r
+        assert (r["status"], r["reason"]) == ("failed", "no_heal_prompt") and sim.saves == 0, r
+        assert r["healed"] is (None if before[0].hp == 20 and before == after else False), r     # None: it cannot tell
 
 
 def test_a_silent_nurse_with_the_party_unread_after_her_is_not_a_heal():
     assert _silent_nurse([mon(3)], []).heal_at_center().get("healed") is not True
+
+
+def test_a_silent_nurse_whose_heal_only_the_pp_shows_or_nothing_shows():
+    """A party at full HP: PP that rose is a heal; with nothing to measure her own words make it unverified, and with no
+    words either it is unknown. A member still hurt is a failure whatever she says."""
+    def m(hp, pp):
+        return NS(**vars(mon(hp)), personality=7, moves=[33, 45, 0, 0], pp=[*pp, 0, 0])
+
+    def run(before, after, said="We hope to see you again!"):
+        sim = _silent_nurse([before], [after])
+        silent = sim.interact
+        sim.interact = lambda direction=None: {**silent(direction), "hint": said}
+        r = sim.heal_at_center()
+        assert sim.chooses == [], r
+        return r, (r["status"], r["reason"], r["healed"] if "healed" in r else "-"), sim.saves
+    done = "Your Pokémon have been restored to full health!"
+    for said in (done, "We hope to see you again!"):
+        assert run(m(20, (3, 40)), m(20, (35, 40)), said)[1:] == (("done", "healed", True), 1)
+    r, got, _ = run(m(20, (35, 40)), m(20, (35, 40)), done)
+    assert got[:2] == ("done", "healed_unverified") and got[2] is not True, r
+    r, got, saves = run(m(20, (35, 40)), m(20, (35, 40)))
+    assert got == ("failed", "no_heal_prompt", None) and saves == 0 and "unknown" in r["hint"], r
+    assert "no heal happened" not in r["hint"]
+    for said in (done, "We hope to see you again!"):
+        r, got, saves = run(m(3, (35, 40)), m(3, (35, 40)), said)
+        assert got == ("failed", "no_heal_prompt", False) and saves == 0 and "3/20" in r["hint"], r
+
+
+def _unverified(kind):
+    """A heal nothing can prove: her words on a full party, or a slot unread after her yes/no."""
+    if kind == "unread":
+        sim = center_sim()
+        sim.after_choose = lambda: setattr(sim.s, "party", [mon(20), {"bad_checksum": True}])
+        return sim
+    sim = _silent_nurse([mon(20)], [mon(20)])
+    silent = sim.interact
+    sim.interact = lambda direction=None: {**silent(direction), "hint": "Your Pokemon are fighting fit!"}
+    return sim
+
+
+@pytest.mark.parametrize("kind", ["full", "unread"])
+def test_an_unverified_heal_saves_and_says_how_the_save_went(kind):
+    for result, told in (
+            ({"status": "done", "reason": "saved", "saved": True}, {"saved": True}),
+            ({"status": "failed", "reason": "no_run_battery", "hint": "nothing pressed", "saved": False},
+             {"saved": False, "save": {"status": "failed", "reason": "no_run_battery", "hint": "nothing pressed"}}),
+            (RuntimeError("boom"),
+             {"saved": False, "save": {"status": "failed", "reason": "error", "hint": "RuntimeError: boom"}})):
+        sim = _unverified(kind)
+        sim.save_result = result
+        r = sim.heal_at_center()
+        assert (r["status"], r["reason"], sim.saves) == ("done", "healed_unverified", 1), r
+        assert {k: r[k] for k in ("saved", "save") if k in r} == told
+
+
+def test_a_verified_heal_saves_once():
+    sim = center_sim()
+    r = sim.heal_at_center()
+    assert (r["reason"], r["saved"], sim.saves) == ("healed", True, 1) and "save" not in r
+
+
+def test_a_party_that_reads_shorter_after_a_silent_nurse_is_not_saved():
+    sim = _silent_nurse([mon(3), mon(0)], [mon(20)])
+    r = sim.heal_at_center()
+    assert (r["status"], r["reason"], r["saved"], sim.saves) == ("done", "healed_unverified", False, 0), r
+    assert "was not saved; check `team`" in r["hint"] and "healed" not in r and "save" not in r
+
+
+def test_a_full_party_that_reads_shorter_after_a_silent_nurse_is_not_saved():
+    sim = _unverified("full")
+    sim.s.party = [mon(20), mon(20)]        # the silent nurse leaves one member
+    assert sim.heal_at_center()["saved"] is False and sim.saves == 0
+
+
+def test_heal_stopped_at_a_prompt_door_says_the_question_and_to_call_heal_again():
+    sim, door = center_sim(), _door_sim("Go back to the entrance?", True, needs=())
+    sim.travel_to = lambda *a, **k: door.travel_to([8, 1, 5, 5])
+    r = sim.heal_at_center()
+    assert (r["status"], r["reason"], r["healed"], sim.saves) == ("interrupted", "prompt_door", False, 0), r
+    assert "'Go back to the entrance?'" in r["hint"] and "warp leading to map 8.1:" in r["hint"]
+    assert "call heal_at_center again" in r["hint"] and "travel_to" not in r["hint"]
+    assert r["resume"] == "choose(0) (YES), then call heal_at_center again" and r["door"]["at"] == [1, 0]
+
+
+def _repel_sim(tmp_path, monkeypatch, party, var=50, table=True):
+    """GRASS map whose land table is Rattata Lv2-3 and Pidgey Lv4-6, VAR_REPEL_STEP_COUNT = `var`."""
+    import json
+    monkeypatch.setattr("pipeline.rom.profile.rom_dir", lambda rom_id: tmp_path / rom_id)
+    ext = tmp_path / "rom-x" / "extracted"
+    ext.mkdir(parents=True)
+    slots = [{"species": i, "species_name": n, "min": lo, "max": hi, "chance": 50}
+             for i, n, lo, hi in ((1, "Rattata", 2, 3), (2, "Pidgey", 4, 6))]
+    if table:
+        (ext / "encounters.json").write_text(json.dumps({"0.0": {"methods": {"land": {"rate": 10, "slots": slots}}}}))
+    sim = Sim(make_world(GRASS), party=party)
+    sim.profile = NS(rom_id="rom-x", layouts={})
+    sim.s.vars = struct.pack("<H", var).rjust(2 * (REPEL_STEPS_VAR - VARS_START + 1), b"\0")
+    assert sim.s.var(REPEL_STEPS_VAR) == var
+    sim.battle_after = 1
+    return sim
+
+
+def _lv(level, hp=20, egg=False):
+    m = mon(hp)
+    m.level, m.is_egg = level, egg
+    return m
+
+
+def test_a_repel_nothing_here_can_pass_stops_before_any_press(tmp_path, monkeypatch):
+    sim = _repel_sim(tmp_path, monkeypatch, [_lv(10)])
+    r = sim.find_encounter("land")
+    assert (r["status"], r["reason"]) == ("failed", "repel_blocks") and sim.walks == []
+    assert r["repel"] == {"steps_left": 50, "lead_level": 10, "highest": 6, "can_pass": [],
+                          "blocked": ["Pidgey Lv4-6", "Rattata Lv2-3"]}
+    assert "50 more steps" in r["hint"] and "Lv. 10" in r["hint"]
+
+
+@pytest.mark.parametrize("level", [5, 6])     # 6: a wild level equal to the lead's passes
+def test_a_repel_some_can_pass_walks_and_lists_both(tmp_path, monkeypatch, level):
+    sim = _repel_sim(tmp_path, monkeypatch, [_lv(level)])
+    r = sim.find_encounter("land")
+    assert r["reason"] == "battle" and sim.walks
+    assert (r["repel"]["can_pass"], r["repel"]["blocked"]) == (["Pidgey Lv4-6"], ["Rattata Lv2-3"])
+
+
+@pytest.mark.parametrize("var", [0, 0x8000 | 50])     # no repel; a lure's steps (the top bit)
+def test_no_repel_or_a_lure_says_nothing(tmp_path, monkeypatch, var):
+    r = _repel_sim(tmp_path, monkeypatch, [_lv(10)], var=var).find_encounter("land")
+    assert r["reason"] == "battle" and "repel" not in r
+
+
+def test_a_repel_with_an_unreadable_table_is_said_and_walks(tmp_path, monkeypatch):
+    sim = _repel_sim(tmp_path, monkeypatch, [_lv(10)], table=False)
+    r = sim.find_encounter("land")
+    assert r["reason"] == "battle" and r["repel"]["steps_left"] == 50 and "could not be read" in r["repel"]["note"]
+    assert "can_pass" not in r["repel"]
+
+
+@pytest.mark.parametrize("party,lead", [([_lv(3, egg=True), _lv(10)], 10),     # an egg never counts
+                                        ([_lv(10, hp=0), _lv(3)], 3),         # a fainted lead: the lower level,
+                                        ([_lv(3, hp=0), _lv(10)], 3)])        # whichever the engine takes
+def test_the_repel_lead_level_skips_an_egg_and_is_never_too_strict_on_a_fainted_lead(tmp_path, monkeypatch, party, lead):
+    r = _repel_sim(tmp_path, monkeypatch, party).find_encounter("land")
+    assert r["repel"]["lead_level"] == lead
+    assert r["reason"] == ("repel_blocks" if lead > 6 else "battle")

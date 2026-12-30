@@ -403,6 +403,23 @@ def test_trigger_view_says_the_condition_in_plain_words():
     assert trigger_view(weather, str)["what"] == "a step trigger at (17,38) changes the weather"
 
 
+def test_a_chain_of_checks_reads_as_one_condition_and_records_by_value_as_one():
+    """Heart & Soul 0.14 (27,10): "unless flag 88 is set or while flag 88 is set and unless flag 551 is set or ..."."""
+    from pipeline.exec.navigator import trigger_views
+    f = lambda n, on: {"flag": n, "set": on}  # noqa: E731
+    push = [[f(88, False)], [f(88, True), f(551, False)], [f(88, True), f(551, True), f(511, False)]]
+    chain = [{"when": w, "classes": ["push_back"]} for w in push]
+    recs = [trig((27, 10), var=0x4091, value=v, branches=chain) for v in (1, 2, 4)]
+    assert [v["what"] for v in trigger_views(recs, str)] == [
+        "a step trigger at (27,10) pushes you back unless flag 88 is set and flag 551 is set and flag 511 is set; "
+        "it runs only while variable 0x4091 is 1, 2 or 4"]
+    always = trig((1, 1), branches=[{"when": [f(5, on)], "classes": ["push_back"]} for on in (True, False)])
+    assert trigger_view(always, str)["what"].startswith("a step trigger at (1,1) pushes you back;")
+    two = trig((1, 1), branches=[{"when": [f(1, True), f(2, False)], "classes": ["push_back"]},
+                                 {"when": [f(3, False)], "classes": ["push_back"]}])
+    assert "while flag 1 is set and flag 2 is not set or while flag 3 is not set;" in trigger_view(two, str)["what"]
+
+
 def test_a_trigger_that_warps_names_the_map_it_warps_to():
     """Review of 109c74a: a scene that warps read as "code the reader can not follow"."""
     rec = trig((1, 1), kind="unknown_effect", branches=[{"when": [], "classes": ["unknown_effect"], "warps": [[1, 2, 3, 4, 5]],
@@ -608,3 +625,63 @@ def test_a_muddy_slope_is_ridden_only_up_and_only_after_the_run_up():
     assert ride_lines(w, {(2, 4), (2, 3)}, {(2, 1)}) == []
     assert ride_lines(_strip(B.MB_MUDDY_SLOPE, top_wall=False), {(2, 1), (2, 0)}, {(2, 3), (2, 4), (2, 5)}) == []
 
+
+
+def _meant(text, env):
+    """A trigger condition's plain words judged for the values `env` ({(kind, id): value}), as a reader takes them."""
+    import re
+
+    from pipeline.exec.navigator import _OPS
+    is_ = {"is": "==", **{v: k for k, v in _OPS.items()}}
+    ops = {"==": int.__eq__, "!=": int.__ne__, "<": int.__lt__, ">": int.__gt__, "<=": int.__le__, ">=": int.__ge__}
+
+    def atom(t):
+        if m := re.fullmatch(r"(item|flag) (\d+) is (not )?(?:set|in the bag)", t):
+            return env[m[1], int(m[2])] != bool(m[3])
+        if m := re.fullmatch(r"variable (0x\w+) (is(?: not| below| above| at most| at least)?) (\d+)", t):
+            return ops[is_[m[2]]](env["var", int(m[1], 16)], int(m[3]))
+        m = re.fullmatch(r"its (.+) check is (true|false)", t)
+        return env["check", m[1]] == (m[2] == "true")
+
+    def part(p):
+        word, rest = p.split(" ", 1)
+        return all(map(atom, rest.split(" and "))) == (word == "while")
+    return not text or any(all(map(part, re.split(r" and (?=while |unless )", alt)))
+                           for alt in re.split(r" or (?=while |unless )", text))
+
+
+def _same_condition(paths):
+    from itertools import product
+
+    from pipeline.exec.navigator import _any_of
+    says = {"item": "held", "flag": "set", "check": "taken"}
+    ops = {"==": int.__eq__, "!=": int.__ne__, "<": int.__lt__, ">": int.__gt__, "<=": int.__le__, ">=": int.__ge__}
+    key = lambda c: next((k, c[k]) for k in ("item", "flag", "var", "check") if k in c)  # noqa: E731
+    text, dom = _any_of(paths, str), {}
+    for c in (c for p in paths for c in p):
+        dom.setdefault(key(c), set()).update({c["value"] + d for d in (-1, 0, 1)} if "var" in c else {True, False})
+    for vals in product(*dom.values()):
+        env = dict(zip(dom, vals))
+        real = any(all(ops[c["op"]](env[key(c)], c["value"]) if "var" in c else env[key(c)] == c[says[key(c)[0]]]
+                       for c in p) for p in paths)
+        assert _meant(text, env) == real, (text, paths, env)
+
+
+def test_the_simplified_condition_means_what_the_branches_mean():
+    """Every value of every variable, over handmade branch lists and every push-back of the extracted ROMs."""
+    import json
+    from pathlib import Path
+    f = lambda n, on: {"flag": n, "set": on}  # noqa: E731
+    i = lambda n, on: {"item": n, "held": on}  # noqa: E731
+    v = lambda op, n: {"var": 0x4001, "op": op, "value": n}  # noqa: E731
+    g = lambda on: {"check": "GENDER", "taken": on}  # noqa: E731
+    for paths in ([[]], [[f(1, True)], [f(1, False)]], [[f(1, True)], [f(1, False), i(2, False)]],
+                  [[f(1, False)], [f(1, True), i(2, False)], [f(1, True), i(2, True), v("<", 3)]],
+                  [[v("==", 2)], [v("!=", 2), v("==", 4)], [v("!=", 2), v("!=", 4), g(True)]],
+                  [[f(1, True), f(2, False)], [f(1, False), f(2, True)]], [[f(1, False), i(2, False)]],
+                  [[v(">=", 2), g(False)], [v("<", 2), f(3, False)]]):
+        _same_condition(paths)
+    for file in (Path(__file__).parents[1] / "roms").glob("*/extracted/triggers.json"):     # git-ignored: none on a clone
+        for r in (r for rs in json.loads(file.read_text()).values() for r in rs):
+            if whens := [b["when"] for b in r["branches"] if "push_back" in b["classes"]]:
+                _same_condition(whens)

@@ -13,6 +13,12 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     19,
+     11
+    ]
    ]
   },
   {
@@ -28,6 +34,12 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     19,
+     7
+    ]
    ]
   },
   {
@@ -43,6 +55,12 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     19,
+     2
+    ]
    ]
   },
   {
@@ -58,6 +76,12 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     24,
+     2
+    ]
    ]
   },
   {
@@ -73,6 +97,12 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     27,
+     5
+    ]
    ]
   },
   {
@@ -88,6 +118,12 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     24,
+     7
+    ]
    ]
   },
   {
@@ -103,6 +139,12 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     22,
+     5
+    ]
    ]
   },
   {
@@ -118,6 +160,12 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     24,
+     11
+    ]
    ]
   },
   {
@@ -133,6 +181,12 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     19,
+     13
+    ]
    ]
   },
   {
@@ -148,6 +202,16 @@
    "size": [
     1,
     2
+   ],
+   "squares": [
+    [
+     24,
+     3
+    ],
+    [
+     16,
+     2
+    ]
    ]
   },
   {
@@ -163,6 +227,12 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     24,
+     5
+    ]
    ]
   },
   {
@@ -178,6 +248,16 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     19,
+     10
+    ],
+    [
+     13,
+     11
+    ]
    ]
   },
   {
@@ -193,6 +273,16 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     14,
+     10
+    ],
+    [
+     9,
+     11
+    ]
    ]
   },
   {
@@ -208,6 +298,16 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     12,
+     4
+    ],
+    [
+     7,
+     5
+    ]
    ]
   },
   {
@@ -223,6 +323,16 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     10,
+     13
+    ],
+    [
+     6,
+     12
+    ]
    ]
   },
   {
@@ -238,6 +348,16 @@
    "size": [
     1,
     2
+   ],
+   "squares": [
+    [
+     8,
+     8
+    ],
+    [
+     5,
+     7
+    ]
    ]
   },
   {
@@ -253,6 +373,16 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     10,
+     2
+    ],
+    [
+     6,
+     3
+    ]
    ]
   },
   {
@@ -268,6 +398,16 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     6,
+     4
+    ],
+    [
+     3,
+     6
+    ]
    ]
   },
   {
@@ -283,6 +423,16 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     4,
+     11
+    ],
+    [
+     1,
+     9
+    ]
    ]
   },
   {
@@ -298,6 +448,16 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     15,
+     2
+    ],
+    [
+     9,
+     3
+    ]
    ]
   },
   {
@@ -313,6 +473,16 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     18,
+     2
+    ],
+    [
+     12,
+     3
+    ]
    ]
   },
   {
@@ -328,6 +498,16 @@
    "size": [
     1,
     5
+   ],
+   "squares": [
+    [
+     24,
+     6
+    ],
+    [
+     16,
+     8
+    ]
    ]
   },
   {
@@ -343,6 +523,16 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     15,
+     0
+    ],
+    [
+     9,
+     1
+    ]
    ]
   },
   {
@@ -358,6 +548,16 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     20,
+     5
+    ],
+    [
+     14,
+     7
+    ]
    ]
   },
   {
@@ -373,12 +573,23 @@
    "size": [
     1,
     1
+   ],
+   "squares": [
+    [
+     2,
+     9
+    ],
+    [
+     0,
+     7
+    ]
    ]
   }
  ],
  "evidence": [
   "sMapHealLocations at 0x08d4d1cc: 125 u8[3] {group, num, heal location} entries, entry i's map has mapsec i (maps.json); the 25 with a heal location are the towns",
   "visited flags from sFlyLocations at 0x08d4d020 (42 {regionMapType, flag, mapsec} entries, the first entry per mapsec; expansion 1.15.2 src/region_map.c FlyLocation); heal entries with no fly location (not destinations): mapsec 2, 9, 112",
-  "square/size: gRegionMapEntries at 0x08D55DEC {x, y, width, height}, from the Fly map grid's top-left square (expansion 1.9.3 region_map.c GetMapSecIdAt)"
+  "square/size: gRegionMapEntries at 0x08D55DEC {x, y, width, height}, from the Fly map grid's top-left square (expansion 1.9.3 region_map.c GetMapSecIdAt)",
+  "squares: the town's first square on each of the 2 region maps (u8[15][28] mapsec grids at 0x08d569fc, 0x08d56858); the first is the one most towns' `square` fits; a town on one map only lists that one"
  ]
 }

@@ -3,7 +3,7 @@
   import type { End } from "../view";
   import Sprite from "./Sprite.svelte";
   import VoiceBox from "./VoiceBox.svelte";
-  let { end }: { end: End } = $props();
+  let { end, narrator }: { end: End; narrator?: string } = $props();
   const result = $derived({ badge: `Badge ${end.badge} won`, won: "Run won", lost: "Run lost" }[end.result]);
   const size = $derived(end.deaths.length && alive.length ? 64 : 96); // both rows: smaller, so the card fits
   const alive = $derived(end.team.filter((m) => m.hp == null || m.hp > 0));
@@ -15,7 +15,7 @@
   <div class="left">
     <div class="px ep">Episode {end.episode}</div>
     <div class="px result {end.result}">{result}</div>
-    {#if end.goodbye}<VoiceBox say={{ id: null, text: end.goodbye, action: null }} big />{/if}
+    {#if end.goodbye}<VoiceBox say={{ id: null, text: end.goodbye, action: null }} big {narrator} />{/if}
     {#if alive.length}
       <h2 class="px">{end.result === "lost" ? "Still standing" : "The team"}</h2>
       <div class="mons">

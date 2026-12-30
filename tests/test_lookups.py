@@ -113,12 +113,14 @@ def test_boss_info(ex):
     out = L.boss_info(ex, name_or_id="roxanne-265")
     assert out["team"][0]["moves"] and out["cap"] == 15
     assert L.boss_info(ex, name_or_id="Roxanne")["id"] == "roxanne-265"
-    many = L.boss_info(ex, name_or_id="Brendan")    # 16 rival sheets: the badge-1 ones in full, the rest as ids (D-289)
+    many = L.boss_info(ex, name_or_id="Brendan")    # 16 rival sheets: the badge-1 ones as sheets, the rest in other_teams
     hits = [b for b in ex.bosses if b["name"].lower() == "brendan"]
     assert {(s["segment"], *s["maps"]) for s in many["sheets"]} == {("badge-1", "Route 103")}
-    assert len(many["sheets"]) + len(many["other_ids"]) == len(hits) > 12
-    assert L.boss_info(ex, name_or_id="Winona")["other_ids"] == [
-        {"id": f"winona-{i}", "segment": None} for i in range(790, 794)]
+    assert len(many["sheets"]) + len(many["other_teams"]) == len(hits) > 12
+    assert all(t["team"] for t in many["other_teams"])
+    assert [(t["id"], t["segment"], t["what"].split(":")[0], len(t["team"]) > 3) for t in
+            L.boss_info(ex, name_or_id="Winona")["other_teams"]] == [
+        (f"winona-{i}", None, "rematch", True) for i in range(790, 794)]
     bad = L.boss_info(ex, name_or_id="Roxane")
     assert "error" in bad and bad["did_you_mean"]
 
@@ -233,10 +235,10 @@ def test_boss_info_rival_lists_every_variant_with_its_tags(ex):
     for name in ("May", "Brendan"):
         every = L.boss_info(ex, name_or_id=name)
         out = L.boss_info(ex, led, None, Rules(), name_or_id=name)
-        assert out == every and "variants_left_out" not in out      # the run's starter picks nothing
+        assert out == {**every, "level_cap": 15} and "variants_left_out" not in out      # the run's starter picks nothing
         # D-289: the upcoming fight is Route 103 (the Rustboro fight of the same segment is another fight)
         assert {m["for_starter"] for m in out["sheets"]} == {"Mudkip", "Treecko", "Torchic"}   # not the run's alone
-        assert all(m["maps"] == ["Route 103"] and m["team_note"] == L.TEAM_NOTE for m in out["sheets"])
+        assert all(m["maps"] == ["Route 103"] for m in out["sheets"]) and out["team_note"] == L.TEAM_NOTE
         r103 = {m["for_starter"]: m for m in out["sheets"]}
         assert [t["species"] for t in r103["Mudkip"]["team"]] == ["Treecko"] or name == "Brendan"
         team = L.boss_info(ex, led, None, Rules(), name_or_id=r103["Mudkip"]["id"])
@@ -258,11 +260,20 @@ def test_find_item_keeps_gift_quantity(ex):
     assert sorted(g.get("quantity") for g in gifts if g.get("quantity")) == [3, 4, 5]
 
 
+def test_find_item_lists_what_a_rock_can_hold_apart_from_the_gifts():
+    hns = L.Extracted(EXT.parent.parent / "pokemon-hns-79ee6df0" / "extracted")
+    out = L.find_item(hns, name="Yellow Shard", flag_set=lambda f: False)
+    assert out["obstacles"] and all(r["obstacle"] == "rock_smash" and r["one_of_several"] and "taken" not in r and r["area_name"]
+                                    for r in out["obstacles"])
+    assert not any("obstacle" in r for r in out["gifts"])
+    assert "obstacles" not in L.find_item(hns, name="Potion")                       # only where there are some
+
+
 def test_item_info_net_ball(ex):
     out = L.item_info(ex, name="Net Ball")
     assert out["ball"]["modifier"] == 1.0 and out["ball"]["modifier_when"] > 1.0
     assert "Bug" in out["ball"]["when"]
-    assert L.item_info(ex, name="Net Ball", bag={"Net Ball": 3})["in_bag"] == 3
+    assert L.item_info(ex, name="Net Ball", bag={L.item_info(ex, name="Net Ball")["id"]: 3})["in_bag"] == 3
 
 
 def test_held_ball_items_are_not_poke_balls(ex):
@@ -422,6 +433,18 @@ def _area_with_trainers(tmp_path):
     for k, v in files.items():
         (tmp_path / f"{k}.json").write_text(json.dumps(v))
     return L.Extracted(tmp_path)
+
+
+def test_area_info_shows_no_land_for_a_table_of_species_0_and_keeps_water_and_rods(tmp_path):
+    import json
+    tab = lambda *sp: {"slots": [{"species": s, "species_name": f"S{s}", "min": 2, "max": 3, "chance": 50} for s in sp]}  # noqa: E731
+    tabs = {"land": tab(0, 0), "water": tab(7, 7), "old_rod": tab(7, 0)}
+    (tmp_path / "areas.json").write_text(json.dumps({"areas": [
+        {"id": "route-9", "name": "Route 9", "maps": ["0.9"], "encounters": tabs, "by_map": {"0.9": tabs}}]}))
+    (tmp_path / "species.json").write_text(json.dumps({"7": {"name": "S7", "family": 7, "evolutions": []}}))
+    m = L.area_info(L.Extracted(tmp_path), RunLedger(), None, Rules(), area="route-9")["by_map"][0]["methods"]
+    assert sorted(m) == ["old_rod", "water"]
+    assert [f["family_name"] for f in m["old_rod"]["families"]] == ["S7"]
 
 
 def test_area_info_lists_trainers_and_which_are_beaten(tmp_path):
@@ -807,8 +830,8 @@ def test_boss_info_name_gives_every_sheet_of_the_upcoming_fight(tmp_path):
     out = L.boss_info(ex, name_or_id="Kai")                     # no run: the earliest fight, both its sheets in full
     assert out["segment"] == "badge-1" and [s["id"] for s in out["sheets"]] == ["kai-10", "kai-11"]
     assert all(s["team"] for s in out["sheets"]) and "player's call" in out["note"] and "team" not in out
-    assert out["other_ids"] == [{"id": f"kai-{i}", "segment": s} for i, s in
-                                ((14, "badge-1"), (15, "badge-1"), (12, "badge-3"), (13, "badge-3"))]
+    assert [(t["id"], t["segment"], t["what"]) for t in out["other_teams"]] == [
+        (f"kai-{i}", s, "later fight") for i, s in ((14, "badge-1"), (15, "badge-1"), (12, "badge-3"), (13, "badge-3"))]
     one = NS(badges=1)                              # no run log: the fights behind the badge count are skipped
     assert [s["id"] for s in L.boss_info(ex, None, one, Rules(), name_or_id="Kai")["sheets"]] == ["kai-12", "kai-13"]
     led = RunLedger()
@@ -822,7 +845,7 @@ def test_boss_info_name_gives_every_sheet_of_the_upcoming_fight(tmp_path):
     assert L.boss_info(ex, led, None, Rules(), name_or_id="Kai")["segment"] == "badge-1"
     led.trainer_battles = [(0, "RIVAL KAI", "won", None), (3, "RIVAL KAI", "won", None), (3, "RIVAL KAI", "won", None)]
     gone = L.boss_info(ex, led, None, Rules(), name_or_id="Kai")
-    assert "sheets" not in gone and "team" not in gone and len(gone["other_ids"]) == 6 and "behind" in gone["note"]
+    assert "sheets" not in gone and "team" not in gone and len(gone["other_teams"]) == 6 and "behind" in gone["note"]
 
 
 def test_boss_info_id_in_another_spelling_is_that_sheet_even_behind_the_run(ex):
@@ -831,10 +854,12 @@ def test_boss_info_id_in_another_spelling_is_that_sheet_even_behind_the_run(ex):
     assert "behind" in L.boss_info(ex, led, None, Rules(), name_or_id="Roxanne")["note"]
     for q, want in (("ROXANNE-265", "roxanne-265"), ("Roxanne-265", "roxanne-265"), ("MAY-529", "may-529"),
                     ("may 529", "may-529")):
+        name = next(b["name"] for b in ex.bosses if b["id"] == want)
+        rest = [b["id"] for b in ex.bosses if b["name"] == name and b["id"] != want]
         out = L.boss_info(ex, led, None, Rules(), name_or_id=q)
-        assert out["id"] == want and out["team"] and "other_ids" not in out, q
+        assert out["id"] == want and out["team"] and [t["id"] for t in out.get("other_teams", ())] == rest, q
         out = L.boss_info(ex, None, NS(badges=5), Rules(), name_or_id=q)      # no run log, badge-1 behind
-        assert out["id"] == want and out["team"] and "other_ids" not in out, q
+        assert out["id"] == want and out["team"] and [t["id"] for t in out.get("other_teams", ())] == rest, q
 
 
 def test_boss_info_rival_follows_the_runs_wins_not_its_extracted_segment(ex):
@@ -858,9 +883,11 @@ def test_boss_info_rival_follows_the_runs_wins_not_its_extracted_segment(ex):
 def test_boss_info_gym_name_flat_with_rematch_ids_and_id_lookup_unchanged(tmp_path):
     ex = _fights_rom(tmp_path)
     out = L.boss_info(ex, name_or_id="Gym")
-    assert out["id"] == "gym-20" and out["team"] and out["other_ids"] == [{"id": "gym-21", "segment": None}]
+    assert out["id"] == "gym-20" and out["team"] and [t["id"] for t in out["other_teams"]] == ["gym-21"]
     one = L.boss_info(ex, name_or_id="kai-13")
-    assert one["id"] == "kai-13" and one["team"] and "other_ids" not in one and "sheets" not in one
+    assert one["id"] == "kai-13" and one["team"] and "sheets" not in one
+    assert {t["id"]: t["what"] for t in one["other_teams"]} == {
+        "kai-12": "same fight", **{f"kai-{i}": "another fight" for i in (10, 11, 14, 15)}}
 
 
 def test_next_boss_shows_every_sheet_of_the_segment_fight(tmp_path):
@@ -898,3 +925,189 @@ def test_area_info_names_a_rom_s_method_note():
     assert rs and all("Headbutt" in m["rom_note"] for m in rs)
     assert all("rom_note" not in m for g in hns["by_map"] for k, m in g["methods"].items() if k != "rock_smash")
     assert L.Extracted(root / "seaglass-3.0-b9f4d332/extracted").method_notes == {}
+
+
+# -- boss_info's `level_cap`: the cap in force beside the boss's own `cap` (D-539) ----------------------------------
+def _free_order_rom(tmp_path):
+    import json
+    kinds = ["badge"] * 8 + ["elite_four", "champion"]
+    segs = [{"id": f"seg-{n}", "kind": k, "cap": 10 * n, "boss": f"b-{n}", **({"badge": n} if n < 9 else {})}
+            for n, k in enumerate(kinds, 1)]
+    team = [{"species": 1, "species_name": "Treecko", "level": 5}]
+    boss = lambda i, name, n: {"id": i, "trainer": n, "name": name, "class_name": "Boss", "kind": kinds[n - 1],  # noqa: E731
+                               "segment": f"seg-{n}", "cap": 10 * n, "maps": [], "team": team}
+    files = {"species": {"1": {"name": "Treecko"}},
+             "trainers": [{"id": i, "name": n, "party": team} for i, n in ((99, "Ed"), (100, "Twin"), (101, "Twin"))],
+             "bosses": {"segments": segs, "bosses": [boss(f"b-{n}", f"Name{n}", n) for n in range(1, 11)]
+                        + [boss("kai-1", "Kai", 6), boss("kai-2", "Kai", 6)]}}
+    for k, v in files.items():
+        (tmp_path / f"{k}.json").write_text(json.dumps(v))
+    return L.Extracted(tmp_path)
+
+
+def _with_badges(n):
+    led = RunLedger()
+    led.badges = n
+    return led
+
+
+FREE = NS(badges=[1, 2, 3, 4, 7])        # the 7th leader beaten 5th: the count alone gives leader 6's cap, 60
+
+
+@pytest.mark.parametrize("q, own", [("b-6", 60), ("B 6", 60), ("Name6", 60), ("b-1", 10), ("Ed", None)])
+def test_boss_info_gives_the_bosss_own_cap_and_the_one_in_force(tmp_path, q, own):
+    out = L.boss_info(_free_order_rom(tmp_path), _with_badges(5), FREE, Rules(), name_or_id=q)
+    assert (out["cap"], out["level_cap"]) == (own, 50) and "unknown" not in out
+
+
+def test_boss_info_sheets_and_a_beaten_name_carry_level_cap_once_at_the_top(tmp_path):
+    ex, led = _free_order_rom(tmp_path), _with_badges(5)
+    out = L.boss_info(ex, led, FREE, Rules(), name_or_id="Kai")
+    assert out["level_cap"] == 50 and [(s["cap"], "level_cap" in s) for s in out["sheets"]] == [(60, False)] * 2
+    led.trainer_battles = [(4, "BOSS NAME1", "won", None)]
+    gone = L.boss_info(ex, led, FREE, Rules(), name_or_id="Name1")
+    assert "behind" in gone["note"] and gone["level_cap"] == 50
+
+
+def test_boss_info_level_cap_without_the_badge_numbers(tmp_path):
+    ex, led = _free_order_rom(tmp_path), _with_badges(5)
+    assert L.boss_info(ex, led, None, Rules(), name_or_id="b-1")["level_cap"] == 60        # no emulator: the count's
+    out = L.boss_info(ex, led, NS(badges=None), Rules(), name_or_id="b-1")                 # unreadable: said, no guess
+    assert (out["cap"], out["level_cap"], out["unknown"]) == (10, None, ["level_cap"])
+
+
+@pytest.mark.parametrize("q", ["Twin", "Nobody", "Name", "", None])
+def test_boss_info_errors_carry_no_level_cap(tmp_path, q):
+    out = L.boss_info(_free_order_rom(tmp_path), _with_badges(5), FREE, Rules(), name_or_id=q)
+    assert "error" in out and not {"level_cap", "level_cap_lifted", "unknown"} & set(out)
+
+
+def test_boss_info_has_no_level_cap_with_the_rule_off_or_without_a_run(tmp_path):
+    ex, off = _free_order_rom(tmp_path), Rules.from_dict({"level_cap": {"enabled": False}})
+    for out in (L.boss_info(ex, _with_badges(5), FREE, off, name_or_id="b-6"), L.boss_info(ex, name_or_id="b-6")):
+        assert out["cap"] == 60 and not {"level_cap", "level_cap_lifted", "unknown"} & set(out)
+
+
+def test_boss_info_level_cap_is_null_and_lifted_in_the_league(tmp_path):
+    ex, led, champ = _free_order_rom(tmp_path), _with_badges(8), Rules(league_cap="champion")
+    st = NS(badges=list(range(1, 9)))
+    assert L.boss_info(ex, led, st, champ, name_or_id="b-9")["level_cap"] == 100       # before it: the Champion's
+    led.trainer_begun = [{"badges": 8, "trainer": "BOSS NAME9", "outcome": None}]
+    for s in (st, None, NS(badges=None)):
+        out = L.boss_info(ex, led, s, champ, name_or_id="b-9")
+        assert (out["cap"], out["level_cap"], out["level_cap_lifted"]) == (90, None, L.LIFTED) and "unknown" not in out
+
+
+def test_next_boss_and_vs_party_keep_their_views(tmp_path, monkeypatch):
+    from pipeline import mcp_server as M
+    ex, led = _free_order_rom(tmp_path), _with_badges(5)
+    nb = L.next_boss(ex, led, FREE, Rules())
+    assert (nb["cap"], nb["boss"]["id"]) == (50, "b-5") and "level_cap" not in nb and "level_cap" not in nb["boss"]
+    monkeypatch.setattr(M, "_lookup_env", lambda *a: (ex, led, FREE, Rules(), None, None, None))
+    monkeypatch.setattr(M, "_vs_party", lambda *views: [{"matchup": v["id"]} for v in views])
+    out = M.boss_info("Kai", vs_party=True)
+    assert out["level_cap"] == 50 and [s["matchup"] for s in out["sheets"]] == ["kai-1", "kai-2"]
+    assert not any("level_cap" in s for s in out["sheets"])
+    one = M.boss_info("b-6", vs_party=True)
+    assert (one["cap"], one["level_cap"], one["matchup"]) == (60, 50, "b-6")
+
+
+# -- a fight's label: the game's trainer flag, then the log's trainer ids, then names --------------------------------
+def test_the_trainer_flags_decide_which_fights_are_behind(tmp_path):
+    ex, led = _fights_rom(tmp_path), RunLedger()
+    flags = lambda *on: NS(badges=0, trainer_beaten=lambda tid: tid in on)   # noqa: E731
+    out = L.boss_info(ex, led, flags(10), Rules(), name_or_id="Kai")          # one variant's flag: the fight is beaten
+    assert [s["id"] for s in out["sheets"]] == ["kai-14", "kai-15"]
+    assert {t["id"]: t["what"] for t in out["other_teams"]}["kai-10"] == "beaten"
+    led.trainer_battles = [(0, "RIVAL KAI", "won", None)]                     # flags read unset: a name does not count
+    assert L.boss_info(ex, led, flags(), Rules(), name_or_id="Kai")["sheets"][0]["id"] == "kai-10"
+
+
+def test_a_won_trainer_id_marks_its_own_fight_not_the_first_of_the_name(tmp_path):
+    ex, led = _fights_rom(tmp_path), RunLedger()
+    led.trainer_battles = [(0, "RIVAL KAI", "won", None)]
+    led.trainer_begun = [{"trainer": "RIVAL KAI", "trainer_id": 14, "outcome": "won"}]
+    out = L.boss_info(ex, led, None, Rules(), name_or_id="Kai")
+    assert [s["id"] for s in out["sheets"]] == ["kai-12", "kai-13"]
+    said = {t["id"]: t["what"] for t in out["other_teams"]}
+    assert said["kai-14"] == "beaten" and said["kai-10"] == "not beaten, though a later one is"
+
+
+@pytest.mark.parametrize("name", ["???", ""])
+def test_one_win_over_an_unnamed_opponent_marks_only_that_boss(tmp_path, name):
+    import json
+    bosses = [{"id": f"unk-{n}", "trainer": n, "name": name, "class_name": "Boss", "kind": "gym",
+               "segment": f"badge-{n}", "maps": [], "team": []} for n in (1, 2)]
+    (tmp_path / "bosses.json").write_text(json.dumps({"segments": [{"id": f"badge-{n}", "badge": n} for n in (1, 2)],
+                                                      "bosses": bosses}))
+    led = RunLedger()
+    led.trainer_battles = [(0, f"Boss {name}", "won", None)]
+    led.trainer_begun = [{"trainer": f"Boss {name}", "trainer_id": 1, "outcome": "won"}]
+    out = L.boss_info(L.Extracted(tmp_path), led, None, Rules(), name_or_id="unk-1")
+    assert [(t["id"], t["what"]) for t in out["other_teams"]] == [("unk-2", "upcoming fight")]
+
+
+@pytest.mark.parametrize("name", ["", "???"])
+def test_a_rival_with_no_name_is_called_rival_and_found_by_it(tmp_path, name):
+    import json
+    b = lambda i, kind: {"id": f"b-{i}", "trainer": i, "name": name, "class_name": "Pkmn Trainer", "kind": kind,  # noqa: E731
+                         "segment": "badge-1", "maps": [f"1.{i}"], "team": []}
+    (tmp_path / "bosses.json").write_text(json.dumps({"segments": [], "bosses": [b(1, "rival"), b(2, "gym")]}))
+    ex = L.Extracted(tmp_path)
+    assert [x["name"] for x in ex.bosses] == ["Rival", name]
+    assert L.boss_info(ex, name_or_id="Rival")["id"] == "b-1"
+
+
+# -- fights started by a step trigger ------------------------------------------------------------------------------
+def test_step_trigger_tiles_are_all_in_boss_info_and_once_per_area_in_area_info(tmp_path):
+    import json
+    ex = _rival_rom(tmp_path)
+    ev = json.loads((tmp_path / "script_events.json").read_text())
+    for e in ev:
+        if e["map"] == "5.1" and e["trainer"] in (20, 21, 22):     # three variants on one tile, all triggered
+            e["source"] = "coord"
+    (tmp_path / "script_events.json").write_text(json.dumps(ev))
+    (tmp_path / "triggers.json").write_text(json.dumps(
+        {"5.1": [{"at": [x, 1], "battle": {"trainers": [[20, 21, 22]]}} for x in (2, 3)]
+         + [{"at": [8, 8]}]}))
+    ex = L.Extracted(tmp_path)
+    at = L.boss_info(ex, name_or_id="kai-20")["at"]
+    assert [(a["x"], a["y"], a.get("step_trigger")) for a in at] == [(2, 1, True), (3, 1, True)]
+    at = L.boss_info(ex, name_or_id="kai-23")["at"]                # an object that stands there: no step trigger
+    assert [(a["x"], a.get("step_trigger")) for a in at] == [(9, None)]
+    out = L.area_info(ex, area="mt-ash")
+    assert out["step_triggers"] == {"Mt. Ash (5.1)": [[2, 1], [3, 1]]}
+    assert not any("step_trigger" in r for rows in out["trainers"].values() for r in rows)
+    (tmp_path / "triggers.json").unlink()
+    assert "step_triggers" not in L.area_info(_rival_rom(tmp_path), area="mt-ash")
+
+
+HNS = EXT.parent.parent / "pokemon-hns-79ee6df0" / "extracted"
+
+
+@pytest.mark.skipif(not (HNS / "bosses.json").exists(), reason="extracted json not present")
+def test_a_rival_the_rom_leaves_unnamed_is_matched_to_the_log_by_the_roms_text():
+    hns = L.Extracted(HNS)
+
+    def rival(*texts):
+        led = RunLedger()
+        led.trainer_battles = [(0, t, "won", None) for t in texts]
+        return L.boss_info(hns, led, name_or_id="Rival")
+    assert rival()["segment"] == rival("Pkmn Trainer Red", "Leader Falkner")["segment"] == "badge-1"
+    assert rival("Pkmn Trainer ???")["segment"] == "badge-3"
+    out = rival("Pkmn Trainer ???", "Pkmn Trainer")
+    assert out["segment"] == "badge-4" and "beaten_unknown" not in out
+    assert "beaten_unknown" in rival("Pkmn Trainer Sinis")       # maybe the name the player typed: not guessed
+
+
+@pytest.mark.parametrize("rom, area, n", [("pokemon-hns-79ee6df0", "rocket-hideout", 10),
+                                          ("seaglass-3.0-b9f4d332", "rustboro-city", 8)])
+def test_area_info_lists_every_tile_that_starts_a_battle(rom, area, n):
+    ext = EXT.parent.parent / rom / "extracted"
+    if not (ext / "triggers.json").exists():
+        pytest.skip("extracted json not present")
+    x = L.Extracted(ext)
+    out = L.area_info(x, area=area)
+    want = {(m, *xy) for (m, _), tiles in x.battle_triggers.items() if m in x.areas[area]["maps"] for xy in tiles}
+    assert sum(map(len, out["step_triggers"].values())) == len(want) == n
+    assert not any("step_triggers" in r for rows in out["trainers"].values() for r in rows)

@@ -1,6 +1,8 @@
 """HitTracker against scripted (text, snapshot) pages."""
 from types import SimpleNamespace
 
+import pytest
+
 from pipeline.battle.hits import HitTracker
 
 
@@ -524,3 +526,211 @@ def test_the_last_hit_keeps_its_ko_when_an_earlier_one_was_survived():
         assert (tackle["hp_before"], tackle["hp_after"], tackle["damage"]) == (15, 3, 12), late
         assert ev[0]["type"] == "faint" and ev[0]["hit"] is last and last["source"] == "poison"
         assert (last["hp_before"], last["hp_after"], last["damage"]) == (3, 0, 3), late
+
+
+# -- effectiveness when its page was not read (instant text): the ROM chart's word is inferred, never stated as read --
+SUPER, IMMUNE = "It's super effective!", "It doesn't affect Wild WURMPLE..."
+UNREAD = [          # chart multiplier (None: it cannot tell), the foe's HP after (of 20), pages, effectiveness, marked
+    (2, 5, [], "super", True), (0.25, 15, [], "not_very", True), (1, 15, [], "normal", False),
+    (None, 15, [], None, True),
+    (0, 20, [], None, True), (2, 20, [], None, True),                      # no damage seen: maybe an immunity
+    (0.5, 5, [SUPER], "super", False), (0, 20, [IMMUNE], "immune", False),    # the page wins over the chart
+    (2, 20, ["HOTWINGS's attack missed!"], "normal", False)]
+POWER = {n: SimpleNamespace(target=0, secondary=[], power=p) for n, p in (("EMBER", 40), ("GROWL", 0))}
+
+
+def judged(x, *pages, move="EMBER", settled=None):
+    """HitTracker with a chart that knows only `move` on the foe's species (7): any other question raises."""
+    def sp(s):
+        return {"you": {**s["you"], "species_id": 8}, "foe": {**s["foe"], "species_id": 7}}
+    t = HitTracker(lambda: settled and sp(settled), move_row=POWER.get, matchup=lambda m, sid: {(move, 7): x}[m, sid])
+    ev = [e for text, s in ((f"HOTWINGS used {move}!", snap()), *pages) for e in t.feed(text, sp(s))]
+    (h,) = t.take_hits()
+    return h, ev
+
+
+@pytest.mark.parametrize("x, hp, pages, want, marked", UNREAD)
+def test_an_unread_effectiveness_is_marked_unless_neutral(x, hp, pages, want, marked):
+    h, _ = judged(x, *((p, snap(foe_hp=hp)) for p in pages), settled=snap(foe_hp=hp))
+    assert (h["effectiveness"], h["unknown"].count("effectiveness")) == (want, int(marked))
+
+
+@pytest.mark.parametrize("x", (2, 0.5, None))
+def test_an_effectiveness_page_read_after_the_faint_removes_the_mark(x):
+    fell = ("Wild WURMPLE fainted!", snap(foe_hp=0))
+    assert "effectiveness" in judged(x, fell)[0]["unknown"]
+    h, ev = judged(x, fell, (SUPER, snap(foe_hp=0)))
+    assert (h["effectiveness"], h["unknown"]) == ("super", []) and ev[0]["hit"] is h
+
+
+def test_a_status_move_is_not_judged():
+    assert "effectiveness" not in judged(2, move="GROWL", settled=snap())[0]["unknown"]
+
+
+@pytest.mark.parametrize("move, page, foe_hp, want", [
+    ("EMBER", None, 20, (None, None)), ("EMBER", "HOTWINGS's attack missed!", 20, (True, 0)),
+    ("EMBER", "It doesn't affect Wild WURMPLE...", 20, (False, 0)), ("EMBER", None, 12, (False, 8)),
+    ("EMBER", "A critical hit!", 20, (False, None))])
+def test_a_hit_that_took_no_hp_is_unknown_unless_a_page_said_why(move, page, foe_hp, want):
+    h, _ = judged(1, *([(page, snap(foe_hp=foe_hp))] if page else []), move=move, settled=snap(foe_hp=foe_hp))
+    assert ((h["missed"], h["damage"]), "missed" in h["unknown"]) == (want, want[0] is None)
+
+
+HEALED = "Wild WURMPLE's Sitrus Berry restored health!"
+
+
+@pytest.mark.parametrize("pages, end, damage", [
+    ([(HEALED, 8, "Sitrus Berry")], (13, None), 12),                 # the heal seen on its own: exact
+    ([(HEALED, 13, None)], (13, None), None),                        # its page read after the heal: the net is 7
+    ([(HEALED, 13, "Sitrus Berry")], (13, None), None),              # the same, the item not yet cleared
+    ([], (13, None), None), ([], (20, None), None),                  # its page lost; a heal of the whole hit
+    ([], (8, None), None),                                           # Knock Off, Cheri, Occa: nothing wrong is said
+    ([], (8, "Sitrus Berry"), 12),                                   # not eaten
+])
+def test_a_healing_berrys_net_is_never_the_hits_damage(pages, end, damage):
+    def s(hp, item):
+        x = snap(foe_hp=hp)
+        x["foe"]["item"] = item
+        return x
+    t = HitTracker(lambda: s(*end), move_row=POWER.get)
+    t.feed("HOTWINGS used EMBER!", s(20, "Sitrus Berry"))
+    for text, hp, item in pages:
+        t.feed(text, s(hp, item))
+    ember, *heal = t.take_hits()
+    assert ember["damage"] == damage and ("hp" in ember["unknown"]) is (damage is None)
+    assert [h["damage"] for h in heal] == ([-5] if damage and pages else [None] * len(pages))
+
+
+# -- ours left its seat after the hit: its own HP is in our party ------------------------------------------------------
+LEAVE_MOVES = {"Pursuit": SimpleNamespace(power=40, target=0, secondary=[]),
+               "Whirlwind": SimpleNamespace(power=0, target=0, secondary=[])}
+
+
+def _leave(row, *late, move="Pursuit", new_hp=40, **old):
+    """OLD at 50/60 is hit and NEW takes its seat; `row` = OLD's party HP and item (or the lookup itself)."""
+    foe = mon("WURMPLE", 50, 2, max_hp=80)
+    on = {"you": mon("NEW", new_hp, 3, max_hp=80), "foe": foe}
+    party = row if callable(row) else lambda p: {"personality": 1, "max_hp": 60, "item": None, **row} if p == 1 else None
+    t = HitTracker(lambda: dict(late[-1][1] if late else on), move_row=LEAVE_MOVES.get, party=party)
+    for text, s in ((f"Foe WURMPLE used {move}!", {"you": {**mon("OLD", 50, 1, max_hp=60), **old}, "foe": foe}),
+                    ("Go! NEW!", on), *late):
+        t.feed(text, s)
+    return t.take_hits()
+
+
+def _unread(_):
+    raise OSError("bridge")
+
+
+@pytest.mark.parametrize("row, kw, want", [
+    ({"hp": 20}, {}, (30, 20)),
+    ({"hp": 20, "item": "Sitrus Berry"}, {"item": "Sitrus Berry"}, (30, 20)),
+    ({"hp": 32}, {"item": "Sitrus Berry"}, (None, None)),           # its berry is gone: the net of the hit and a heal
+    ({"hp": 50}, {}, (None, 50)),                                   # no drop seen: never 0 damage
+    ({"hp": 0}, {}, (None, None)),
+    ({"hp": 40}, {"ability": "Regenerator"}, (None, None)),         # healed as it left
+    ({"hp": 20}, {"move": "Whirlwind"}, (None, None)),
+    (_unread, {}, (None, None)), (lambda _: None, {}, (None, None))])
+def test_the_hit_on_ours_that_left_is_read_from_its_own_party_slot(row, kw, want):
+    (h,) = _leave(row, **kw)
+    assert (h["target"], h["hp_before"], h["damage"], h["hp_after"], h["target_left"]) == ("OLD", 50, *want, True)
+    assert ("hp" in h["unknown"]) == (want[0] is None)
+
+
+def test_a_foe_our_move_forced_out_has_no_hp_after():
+    """Its personality is not in our party: null, never the next foe's HP."""
+    after = {"you": mon("HOTWINGS", 18, 1), "foe": mon("ZUBAT", 9, 5)}
+    t = HitTracker(lambda: after, move_row=LEAVE_MOVES.get, party=lambda p: {"personality": 1, "hp": 18, "item": None} if p == 1 else None)
+    for text, s in (("HOTWINGS used Pursuit!", snap()), ("ZUBAT was dragged out!", after)):
+        t.feed(text, s)
+    (h,) = t.take_hits()
+    assert (h["damage"], h["hp_after"], h["target_left"]) == (None, None, True) and "hp" in h["unknown"]
+
+
+@pytest.mark.parametrize("new_hp, page, you, foe", [
+    (40, "Foe WURMPLE's health is sapped by LEECH SEED!", 50, 40),      # the heal of our seat: said 10 damage, 40 after
+    (20, "NEW is buffeted by the sandstorm!", 20, 50)])                 # page read late, NEW at OLD's HP: said 25
+def test_a_residual_on_the_one_that_came_in_does_not_change_the_leavers_hit(new_hp, page, you, foe):
+    h = _leave({"hp": 20}, (page, {"you": mon("NEW", you, 3, max_hp=80), "foe": mon("WURMPLE", foe, 2, max_hp=80)}),
+               new_hp=new_hp)[0]
+    assert (h["target"], h["damage"], h["hp_after"]) == ("OLD", 30, 20)
+
+
+def test_the_leavers_damage_is_inferred_when_its_ability_is_unread():
+    """It may have Regenerator: the HP its party slot holds can include that heal."""
+    for ability, unknown in ((None, ["damage"]), ("Blaze", [])):
+        (h,) = _leave({"hp": 20}, ability=ability)
+        assert (h["damage"], h["hp_after"], h["unknown"]) == (30, 20, unknown)
+
+
+def _newcomer_faints(*pages):
+    """OLD (50/60, 20 in the party) leaves on a Pursuit, NEW (8/80) comes in and faints after `pages`."""
+    foe, new = mon("WURMPLE", 50, 2, max_hp=80), lambda hp: mon("NEW", hp, 3, max_hp=80)      # noqa: E731
+    t = HitTracker(None, move_row={**LEAVE_MOVES, "TACKLE": POWER["EMBER"]}.get,
+                   party=lambda p: {"personality": 1, "hp": 20, "max_hp": 60, "item": None} if p == 1 else None)
+    t.feed("Foe WURMPLE used Pursuit!", {"you": {**mon("OLD", 50, 1, max_hp=60), "ability": "Blaze"}, "foe": foe})
+    for text in ("Go! NEW!", *pages):
+        t.feed(text, {"you": new(8), "foe": foe})
+    (ev,) = t.feed("NEW fainted!", {"you": new(0), "foe": foe})
+    return ev, t.take_hits()
+
+
+@pytest.mark.parametrize("page, source, move", [
+    ("NEW is hurt by spikes!", "other", None), ("NEW is buffeted by the sandstorm!", "weather", None),
+    ("Foe WURMPLE used TACKLE!", "move", "TACKLE")])
+def test_the_newcomers_faint_is_its_own_record_and_the_leavers_hit_stays(page, source, move):
+    ev, (pursuit, last) = _newcomer_faints(page)
+    assert (pursuit["target"], pursuit["damage"], pursuit["hp_after"], pursuit["unknown"]) == ("OLD", 30, 20, [])
+    assert ev["hit"] is last and ev["personality"] == 3
+    assert (last["target"], last["source"], last["move"], last["damage"], last["hp_after"]) == ("NEW", source, move, 8, 0)
+
+
+def test_a_newcomers_faint_with_its_cause_unread_is_not_the_leavers_hit():
+    ev, hits = _newcomer_faints()
+    assert ev["hit"]["target"] == "NEW" and ev["hit"]["move"] is None and "cause" in ev["hit"]["unknown"]
+    assert (hits[0]["target"], hits[0]["damage"]) == ("OLD", 30)
+
+
+# -- Future Sight / Doom Desire ---------------------------------------------------------------
+LATE_USE = [("Wild WURMPLE used Future Sight!", snap()), ("Wild WURMPLE foresaw\nan attack!", snap())]
+LATE_ROW = {**MOVES, "Future Sight": SimpleNamespace(target=0, secondary=[], power=120)}
+
+
+def late(pages, settled=None):
+    t = HitTracker(lambda: settled, lambda m: "EFFECT_FUTURE_SIGHT" if m == "Future Sight" else "EFFECT_HIT", move_row=LATE_ROW.get)
+    ev = []
+    for text, s in LATE_USE + pages:
+        ev += t.feed(text, s)
+    return ev, t.take_hits()
+
+
+def test_the_use_of_future_sight_is_delayed_with_no_damage():
+    _, (h,) = late([], snap())
+    assert (h["result"], h["damage"], h["missed"], h["unknown"]) == ("delayed", 0, False, [])
+    _, hits = run([("Wild WURMPLE used Future Sight!", snap()), ("But it failed!", snap())], snap(), lambda m: "EFFECT_FUTURE_SIGHT")
+    assert hits[0]["result"] == "failed"
+
+
+def test_a_future_sight_landing_is_its_own_hit_of_the_one_that_used_it():
+    _, hits = late([("Wild WURMPLE used TACKLE!", snap()), ("HOTWINGS took the\nFuture Sight attack!", snap(you_hp=15)),
+                    ("It's super effective!", snap(you_hp=4))], snap(you_hp=4))
+    assert [(h["move"], h["attacker"], h["damage"], h["effectiveness"]) for h in hits] == [
+        ("Future Sight", "Wild WURMPLE", 0, "normal"), ("TACKLE", "Wild WURMPLE", 3, "normal"),
+        ("Future Sight", "Wild WURMPLE", 11, "super")]
+    assert (hits[2]["side"], hits[2]["source"], hits[2]["target"], hits[2]["unknown"]) == ("foe", "move", "HOTWINGS", [])
+    _, (h,) = run([("HOTWINGS took the\nFuture Sight attack!", snap()), ("A critical hit!", snap(you_hp=8))], snap(you_hp=8))
+    assert h["attacker"] is None and h["unknown"] == ["attacker"] and h["crit"] is True      # its use was not seen
+
+
+@pytest.mark.parametrize("page", ["But it failed!", "HOTWINGS avoided the attack!"])
+def test_a_future_sight_landing_that_does_nothing_is_a_miss(page):
+    _, hits = late([("HOTWINGS took the\nFuture Sight attack!", snap()), (page, snap())], snap())
+    assert (hits[-1]["move"], hits[-1]["missed"], hits[-1]["damage"]) == ("Future Sight", True, 0)
+
+
+@pytest.mark.parametrize("out, who", [("WURMPLE", "WURMPLE"), ("ZUBAT", None)])
+def test_a_faint_to_a_future_sight_names_its_user_only_while_it_is_out(out, who):
+    s = snap(you_hp=0, foe=out)
+    ev, hits = late([("HOTWINGS took the\nFuture Sight attack!", snap(foe=out)), ("HOTWINGS fainted!", s)])
+    assert ev[0]["type"] == "faint" and ev[0]["hit"] is hits[-1] and hits[-1]["attacker"] == "Wild WURMPLE"
+    assert (ev[0]["attacker"] or {}).get("nickname") == who

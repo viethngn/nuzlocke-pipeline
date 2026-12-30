@@ -2,6 +2,8 @@
 flinch) and our faster Poliwag flinched, while `battle_preview` said `order: you first`, act 1.0 and no warning."""
 from dataclasses import replace
 
+import pytest
+
 from pipeline.battle.conditions import Conditions
 from pipeline.battle.mechanics import first_chance, flinch_chance, rules_for
 from pipeline.battle.preview import battle_preview
@@ -135,19 +137,20 @@ def test_every_row_says_whether_it_goes_first_and_no_move_is_assumed():
     p = _preview(state(me, bmon(2, moves=(QUICK_ATTACK, BITE), spe=10)), bench=[(1, _party_mon("BUOY", 40))])
     assert "assumed_moves" not in p
     assert [(r["move"], r["goes_first"]) for r in p["theirs"]] == [("Quick Attack", 1), ("Bite", 0)]
-    # our Water Gun goes after the foe's Quick Attack: the worst over the foe's moves, with the range
-    assert p["mine"][0]["goes_first"] == 0 and p["mine"][0]["goes_first_range"] == [0, 1]
+    # we are faster: 1, naming the foe's priority move that still goes first, with the range
+    assert p["mine"][0]["goes_first"] == 1 and p["mine"][0]["goes_first_range"] == [0, 1]
+    assert p["mine"][0]["goes_first_unless"] == "the foe uses Quick Attack (priority +1)"
     assert p["order"]["basis"] == {"you": p["mine"][0]["move"], "foe": "Bite"}
     for row in p["switch_ins"]:
         assert "first" not in row and all("goes_first" in r for r in row["theirs"])
 
 
-def test_a_foe_move_shown_at_0_pp_still_counts_for_our_goes_first():
-    """The foe's PP read may be stale: its 0-PP Quick Attack can still go before our Water Gun."""
+def test_a_foe_move_at_0_pp_does_not_count_for_our_goes_first():
+    """The PP is read from RAM: the foe cannot use its 0-PP Quick Attack."""
     foe = bmon(2, moves=(QUICK_ATTACK, BITE), spe=10)
     foe.moves[0]["pp"] = 0
     p = _preview(state(bmon(1, moves=(3,), spe=90), foe))
-    assert "no_pp" in p["theirs"][0] and p["mine"][0]["goes_first"] == 0
+    assert "no_pp" in p["theirs"][0] and p["mine"][0]["goes_first"] == 1
 
 
 def test_a_foe_row_goes_first_against_any_of_our_moves_not_only_our_basis():
@@ -162,6 +165,15 @@ def test_a_foe_priority_ko_is_warned_when_only_our_basis_outprioritises_it():
     p = _preview(state(bmon(1, moves=(EXTREME_SPEED, 1), spe=90, hp=10), bmon(2, moves=(QUICK_ATTACK,), spe=10)))
     assert p["order"]["basis"]["you"] == "Extreme Speed"
     assert any("Quick Attack" in x and "goes first" in x and "KO" in x for x in p["warnings"])
+
+
+def test_doubles_rows_carry_no_goes_first_unless(monkeypatch):
+    """The foe has a priority move beside Tackle, so the singles pass under each doubles row writes `goes_first_unless`."""
+    monkeypatch.setitem(d.MOVES, 7, replace(d.MOVES[5], id=7, name="Quick Attack", priority=1))
+    out = d.preview(d.field_state(left=d.mon("Gale", moves=(1,), spe=99),
+                                  foe_left=d.mon("FoeA", moves=(1, 7), spe=10)))
+    rows = [v for rs in out["mine"].values() for r in rs for v in r["vs"].values()]
+    assert rows and not any("goes_first_unless" in r for r in rows)
 
 
 def test_doubles_rows_carry_no_singles_goes_first():
@@ -226,3 +238,34 @@ def test_unread_foe_moves_claim_no_flinch_from_our_fake_out():
     assert "30% flinch (only if you move first)" in bite["effects"]
     known = _preview(state(bmon(1, moves=(BITE,), spe=90), bmon(2, moves=(1,), spe=10)))
     assert "30% flinch" in known["mine"][0]["effects"]
+
+
+QA_PLUS_1 = "the foe uses Quick Attack (priority +1)"
+
+
+@pytest.mark.parametrize("mine, theirs, spe, pp, first, why, unless", [
+    (3, (QUICK_ATTACK, BITE), 10, 10, 1, None, QA_PLUS_1),           # faster, but for the one priority move
+    (3, (QUICK_ATTACK, EXTREME_SPEED), 10, None, 0,
+     "the foe's Quick Attack (priority +1), Extreme Speed (priority +2)", None),
+    (QUICK_ATTACK, (EXTREME_SPEED,), 10, 10, 0, "the foe's Extreme Speed (priority +2)", None),
+    (QUICK_ATTACK, (QUICK_ATTACK,), 10, 10, 1, None, None),          # we are faster in the same bracket
+    (3, (BITE,), 10, 10, 1, None, None), (3, (QUICK_ATTACK, BITE), 10, 0, 1, None, None),
+    (3, (QUICK_ATTACK,), 90, 10, 0, None, None),                     # its Speed says it already
+    (3, (QUICK_ATTACK, BITE), 90, 10, 0, None, None),                # slower: 0 is the truth, nothing to except
+    (3, (QUICK_ATTACK,), 50, 10, 0, None, None),
+    (3, (QUICK_ATTACK, BITE), 50, 10, 0.5, None, QA_PLUS_1),         # a Speed tie
+    (QUICK_ATTACK, (QUICK_ATTACK, BITE), 90, 10, 1, None, QA_PLUS_1),    # our priority, slower in its bracket
+    (FOCUS_PUNCH, (BITE,), 10, 10, 0, None, None), (3, (), 10, 10, 0, None, None)])
+def test_goes_first_is_the_equal_priority_answer_with_the_priority_moves_named(mine, theirs, spe, pp, first, why, unless):
+    foe = bmon(2, moves=theirs, spe=spe)
+    if theirs:
+        foe.moves[0]["pp"] = pp
+    row = _preview(state(bmon(1, moves=(mine,), spe=50), foe))["mine"][0]
+    assert (row["goes_first"], row.get("goes_first_why"), row.get("goes_first_unless")) == (first, why, unless)
+
+
+def test_in_trick_room_the_slower_one_goes_first_unless_a_priority_move():
+    p = _preview(state(bmon(1, moves=(3,), spe=10), bmon(2, moves=(QUICK_ATTACK, BITE), spe=90), fld(trick_room=True)))
+    assert p["mine"][0]["goes_first"] == 1 and p["mine"][0]["goes_first_unless"] == QA_PLUS_1
+    p = _preview(state(bmon(1, moves=(3,), spe=90), bmon(2, moves=(QUICK_ATTACK, BITE), spe=10), fld(trick_room=True)))
+    assert p["mine"][0]["goes_first"] == 0 and "goes_first_unless" not in p["mine"][0]

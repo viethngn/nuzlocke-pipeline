@@ -1,4 +1,7 @@
+import re
 from types import SimpleNamespace as NS
+
+import pytest
 
 import pipeline.battle.conditions as conditions_mod   # FieldState.pair's RAM tier
 from pipeline.battle.conditions import Conditions, Entry
@@ -358,3 +361,19 @@ def test_all_refusals_listed():
     assert [x["pos"] for x in r] == ["left", "right"]
     assert all(set(x) == {"pos", "reason", "hint"} for x in r)
 
+
+BAD_FORMS = [{"move": 0}, {"orders": []}, {"orders": "left"}, {"orders": [{"pos": "left", "switch": 1}], "move": 0}]
+
+
+@pytest.mark.parametrize("bad", BAD_FORMS)
+def test_a_bad_form_beside_a_partner_shows_only_the_left_order(bad):
+    orders, (reason, hint) = parse_orders(bad, "partner")
+    assert orders is None and reason == "bad_action" and "'pos': 'left'" in hint and "'right'" not in hint
+    assert "'pos': 'right'" in parse_orders(bad, "double")[1][1]            # an ordinary double still names both
+
+
+@pytest.mark.xfail(strict=True, reason="product bug: _parse_one lists every position whatever the format")
+@pytest.mark.parametrize("bad", [{"move": 0}, {"pos": "middle", "move": 0}])
+def test_an_order_with_no_good_pos_beside_a_partner_does_not_offer_right(bad):
+    hint = parse_orders(o(bad), "partner")[1][1].replace(repr(bad), "")
+    assert not re.search(r"\bright\b", hint), hint

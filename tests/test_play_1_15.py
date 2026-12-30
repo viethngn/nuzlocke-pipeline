@@ -359,10 +359,10 @@ def test_aimed_at_a_pokemon_by_name():
     """status_move_check / misses_hidden read 1.15.2 names: Haze (TARGET_FIELD) aims at no Pokemon."""
     assert mechanics._off_target("TARGET_FIELD") and mechanics._off_target("TARGET_USER_AND_ALLY")
     assert not mechanics._off_target("TARGET_OPPONENT") and not mechanics._off_target(0)
-    mon = NS(ability="", item=None, status={}, volatile={"substitute": True}, types=["Normal"], hp=10, max_hp=10)
+    mon = NS(ability="", item=None, status={}, volatile={"substitute": True}, types=["Normal"], hp=10, max_hp=10, boosts={})
     haze = {"name": "Haze", "type": "Ice", "category": "status", "power": 0, "accuracy": 0,
             "effect_name": "EFFECT_HAZE", "target": "TARGET_FIELD"}
-    assert mechanics.status_move_check(mon, mon, haze, {}, mechanics.rules_for(_profile()))["works"] == "unknown"
+    assert mechanics.status_move_check(mon, mon, haze, {}, mechanics.rules_for(_profile()))["works"] is True  # no Substitute stops it
     row = replace(_mv("Haze", "TARGET_FIELD", effect_name="EFFECT_HAZE"), category=2)    # a tables Move: enum 12
     assert mechanics.norm_move(row)["target"] == "TARGET_FIELD"
 
@@ -1008,10 +1008,10 @@ def test_engine_facts_name_the_catch_odds():
 # -- final fix wave (D-538): Gen 3 badge boosts, field moves with no prompt, renamed effects ---------------------------
 
 def test_badge_boost_rules_are_h_and_s_only():
-    """hns include/config/battle.h:30, :253-263: B_BADGE_BOOST GEN_3, Attack on badge 1, Sp. Atk on badge 7; x1.1 is
+    """hns include/config/battle.h:30, :253-263: B_BADGE_BOOST GEN_3, Attack on badge 1, Sp. Atk on 7, Speed on 3; x1.1 is
     UQ_4_12(1.1) = 4506 (src/battle_util.c:9135). Upstream 1.15.2 (GEN_LATEST), 1.9.3 and vanilla get none."""
     r = mechanics.rules_for(_profile())
-    assert r["badge_boost"] == {"mod": 4506, "atk": 1, "spa": 7}
+    assert r["badge_boost"] == {"mod": 4506, "atk": 1, "spa": 7, "spe": 3}
     assert mechanics.BADGE_BOOST_SAFE_SIDE in r["not_modelled"]
     for other in (Profile("x", "", "pokeemerald", "expansion", mechanics={"engine": ENGINE}), None,
                   Profile("x", "", "pokeemerald", "expansion", mechanics={"engine": "pokeemerald-expansion 1.9.3",
@@ -1052,6 +1052,11 @@ def test_unread_badges_put_the_boost_in_the_bound():
     assert row["maxPct"] == 40.0 and row["could_be_up_to"] == 40.0 * 4506 / 4096
     assert "at its bound" in row["ko"] and _kills(row, "maxPct", 17, 40)
     assert any("badges unread" in n for n in out["notes"])
+
+
+@pytest.mark.parametrize("badges,shown", [([], False), (None, True), ([1], True), ([3], True)])
+def test_the_badge_boost_note_is_hidden_only_when_no_badge_is_owned(badges, shown):
+    assert (mechanics.BADGE_BOOST_SAFE_SIDE in (_boost_preview(badges).get("notes") or [])) is shown
 
 
 def test_read_badges_reads_the_engine_badge_flags():

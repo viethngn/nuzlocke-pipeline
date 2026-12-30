@@ -182,6 +182,25 @@ def _read_slots(ctx, info: int, method: str, where: str) -> tuple[int, list[dict
     return rate, slots
 
 
+def real_tables(doc):
+    """encounters.json's or areas.json's document as every reader of the tables sees it, changed in place: a slot of
+    species 0 (SPECIES_NONE) is no encounter, and a table with only such slots is absent. The files keep the ROM's
+    slots: build_areas places an area by their levels.
+    shortcut: a timed table with only such slots at one time then reads as null there (the fallback time's table); mark
+    the time when a ROM has one."""
+    doc = doc or {}
+    rows = doc["areas"] or [] if "areas" in doc else doc.values()
+    for row in rows:
+        for tabs in (row.get("encounters"), row.get("methods"), *(row.get("by_map") or {}).values(),
+                     *(v.get("methods") for v in row.get("variants") or [])):
+            for m, t in list(tabs.items()) if isinstance(tabs, dict) else ():
+                if slots := t.get("slots"):
+                    t["slots"] = [s for s in slots if s.get("species") != 0]
+                    if not t["slots"]:
+                        del tabs[m]
+    return doc
+
+
 def _split_fishing(slots: list[dict]) -> dict[str, list[dict]]:
     out = {}
     for name, (a, b, ch) in (("old_rod", OLD_ROD), ("good_rod", GOOD_ROD), ("super_rod", SUPER_ROD)):

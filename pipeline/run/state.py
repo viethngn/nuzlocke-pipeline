@@ -7,7 +7,8 @@ import os
 import tempfile
 from pathlib import Path
 
-from pipeline.nuzlocke.rules import LIFTED, badge_count, cap_lifted, level_cap
+from pipeline.battle.seats import partner_slots
+from pipeline.nuzlocke.rules import LIFTED, badge_count, cap_lifted, cap_segment, live_segments, unsure_cap
 
 
 def write_state(dir, snapshot: dict) -> None:
@@ -56,12 +57,15 @@ def snapshot_from(state, profile, tables, extracted, goal, last_event_id, nuzloc
     money = getattr(state, "money", None)
     bosses = extracted.get("bosses") or {}
     # the ledger's trainer_battles move the cap through the league past the last badge
-    seg_args = (bosses.get("segments") or [], rules, badges, bosses.get("bosses"))
+    segs = live_segments(bosses.get("segments"), state, badges)
+    seg_args = (segs, rules, badges, bosses.get("bosses"))
     begun = getattr(ledger, "trainer_begun", None)
-    cap = level_cap(*seg_args, getattr(ledger, "trainer_battles", None), begun, owned)
+    seg = cap_segment(*seg_args, getattr(ledger, "trainer_battles", None), begun, owned)
+    cap = (seg or {}).get("cap")
     key = f"{state.map_group}.{state.map_num}"
     area = next((a for a in (extracted.get("areas") or {}).get("areas") or []
                  if key in a.get("maps", [])), None)
+    partner = partner_slots(getattr(state, "battle_format", None), state.party, ledger, getattr(state, "party_order", "team"))
     snap = {
         "frame": state.frame,
         "mode": state.mode,
@@ -69,7 +73,7 @@ def snapshot_from(state, profile, tables, extracted, goal, last_event_id, nuzloc
         "area": area["id"] if area else None,
         "area_name": area.get("name") if area else None,
         "pos": [state.x, state.y],
-        "party": [_mon(m, tables) for m in state.party],
+        "party": [{**_mon(m, tables), **({"partner": True} if i in partner else {})} for i, m in enumerate(state.party)],
         "badges": badges,
         "badge_numbers": list(owned) if isinstance(owned, (list, tuple)) else None,
         "money": money,
@@ -77,6 +81,10 @@ def snapshot_from(state, profile, tables, extracted, goal, last_event_id, nuzloc
         "level_cap": cap,
         "last_event_id": last_event_id,
     }
+    if unsure := unsure_cap(seg):
+        snap["level_cap_unsure"] = unsure
+    if teams := {t["boss"]: t["applies"] for s in segs for t in s.get("teams") or []}:
+        snap["boss_teams"] = teams      # which team each such boss's script picks now (rules.team_applies)
     if cap_lifted(*seg_args, begun):
         snap["level_cap_lifted"] = LIFTED
     if nuzlocke is not None:

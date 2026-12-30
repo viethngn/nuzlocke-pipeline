@@ -3,14 +3,12 @@ from types import SimpleNamespace as NS
 
 import pipeline.mcp_server as mcp_server
 from pipeline import guide
-from pipeline.battle import seats
 from pipeline.battle.actor import BattleActor
 from pipeline.battle.choose_party import choose_party
 from pipeline.battle.switch import NEEDS_SYMBOLS
 from pipeline.rom import doctor
 from tests.helpers.fake_battle import FakeBattle, make_profile
 from tests.test_actor import tables
-from tests.test_dev import session  # noqa: F401 - fixture
 
 ENTER, NO_ENTRY, SUMMARY, CANCEL = 12, 13, 0, 14
 PARTY = [dict(nickname=n, species=255 + i, moves=(33, 0, 0, 0), pp=(35, 0, 0, 0), hp=18, max_hp=20, level=5,
@@ -51,7 +49,6 @@ def mk(nd, party=PARTY, start="pm"):
 
 
 def run(monkeypatch, slots, nd=None, party=PARTY):
-    monkeypatch.setattr(seats, "PARTNER_BATTLES_SUPPORTED", True)
     picks, nd2 = nd or nodes()
     f, a = mk(nd2, party)
     return picks, f, choose_party(a, slots)
@@ -125,22 +122,10 @@ def test_dead_slot_refused_by_engine(tmp_path, monkeypatch):
     assert not called
 
 
-def test_refused_on_real_run_until_live_checked(monkeypatch, session):  # noqa: F811
-    assert seats.PARTNER_BATTLES_SUPPORTED is False
-    session("main-story", "active", rom="t")
-    f, a = mk(nodes()[1])
-    r = choose_party(a, [1, 2, 3])
-    assert r["status"] == "failed" and r["reason"] == "not_live_checked" and f.presses == [], r
-    session("pipeline-tests", "active", rom="t")
-    f, a = mk(nodes()[1])
-    assert choose_party(a, [1, 2, 3])["status"] == "done"
-
-
 def test_guide_lists_choose_party():
     assert "choose_party" in guide.GROUPS["act"]
     assert any("choose_party" in h for h in guide.HABITS)
 
 
-def test_doctor_choose_party_unverified():
-    assert "choose_party" in doctor.LIVE_UNVERIFIED
+def test_doctor_choose_party_needs():
     assert {f"symbol:{s}" for s in NEEDS_SYMBOLS} <= set(doctor.TOOL_NEEDS["choose_party"][0])

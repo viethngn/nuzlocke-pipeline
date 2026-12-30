@@ -157,6 +157,13 @@
         "13 script pointers at 0x08294b00; entries 2-5 decode to the std msgbox NPC/Sign/Default/YesNo scripts"
       ]
     },
+    "speakername_native": {
+      "addr": "0x0814067D",
+      "count": 16,
+      "evidence": [
+        "callnative 0x0814067d, a pointer, then pokenavcall and waitmessage in 16 places"
+      ]
+    },
     "createmon_native": {
       "addr": "0x0820B30D",
       "count": 43,
@@ -279,6 +286,20 @@
       "evidence": [
         "layout ItemInfo iconPic +36, iconPalette +40; Poke Ball (id 1) and Potion (id 28) decode to 24x24 with a transparent corner (pic compressed, palette plain)"
       ]
+    },
+    "stat_boost_native": {
+      "addr": "0x0808BCDD",
+      "count": 24,
+      "evidence": [
+        "callnative 0x0808bcdd followed by a battler 0-3 and seven stat stages 0-6 in all 24 places"
+      ]
+    },
+    "wild_moves_native": {
+      "addr": "0x08206D61",
+      "count": 12,
+      "evidence": [
+        "callnative 0x08206d61 followed by a species, level, item and four moves, and an empty second Pokemon in all 12 places"
+      ]
     }
   },
   "layouts": {
@@ -370,12 +391,14 @@
       "flags_off": 0,
       "running_state_off": 2,
       "surf_bit": 8,
-      "surf_bit_confirmed": false
+      "surf_bit_confirmed": true,
+      "tile_transition_off": 3
     },
     "PlayerAvatar.evidence": {
+      "tile_transition_off": "struct PlayerAvatar.tileTransitionState (hns include/global.fieldmap.h:422); live on a test run 2026-12-26 (Ecruteak, running): 1 for one more frame after a held step's release, then 0 while idle, over 8 presses that moved 1 to 5 tiles",
       "flags_off": "walking flags byte 0x21",
       "running_state_off": "0 -> 1 -> 0 over a turn in place",
-      "surf_bit": "PLAYER_AVATAR_FLAG_SURFING prior 0x08: read clear (flags 0x21) while walking; unconfirmed until the player is seen surfing"
+      "surf_bit": "read set right after the tool's own Surf at 0.6 (0,56), frame 3608597 (bit 0x08 of flags; tile behaviour 0x15)"
     },
     "FieldMenus": {
       "start_menu_entries": [
@@ -1192,7 +1215,24 @@
           "CHALLENGES",
           "LOG OFF"
         ],
-        "entries": 4
+        "entries": 4,
+        "question": "Which PC should be accessed?",
+        "storage": {
+          "flag": 2199,
+          "set": "BILL'S PC",
+          "clear": "SOMEONE'S PC"
+        },
+        "rest": {
+          "4": [
+            "CHALLENGES",
+            "LOG OFF"
+          ],
+          "5": [
+            "HALL OF FAME",
+            "CHALLENGES",
+            "LOG OFF"
+          ]
+        }
       },
       "main_menu_table": 148096532,
       "main_menu": [
@@ -1210,13 +1250,16 @@
       "cols": 6,
       "menu_entry": 8,
       "evidence": {
+        "pc_menu_code": "read from the ROM's code: the scripts at 0x08333037 and 0x08333050 show 0x08333FC4 (Which PC should be accessed?), then run special 0x109 = 0x082097DC, which prints the storage PC (flag 0x897 set: BILL'S PC, else SOMEONE'S PC), the player's PC, HALL OF FAME only with flag 0x893 (5 entries, else 4), CHALLENGES, LOG OFF",
         "pc_menu": "4 entries, cursor 0, text \"A's PC\" (the player's PC name was the last string built); the ROM name list at 0x08D5E1DC is [\"LANETTE'S PC\", \"'s PC\", 'CHALLENGES', 'LOG OFF']: entry 0 is the storage PC",
         "main_menu": "5 entries open; the ROM {text, description} table at 0x08D3C614 lists ['MOVE POK\u00e9MON', 'DEPOSIT POK\u00e9MON', 'WITHDRAW POK\u00e9MON', 'MOVE ITEMS', 'SEE YA!'] in menu order (entry i of the menu = entry i of the table)",
         "pc_storage": "callback2 0x081D4091 after choosing WITHDRAW POK\u00e9MON (the box screen: shared by every mode)",
         "cursor": "0x020349DC position: +1 on Right, +6 on Down; area (sBoxCursorArea) 0 in the box and 2 on the title; on the title Right/Left move the displayed box (storage struct byte 0: 0 -> 1 -> 0)",
         "mon_menu": "open when gWindows[sMenu.windowId] exists and is 2 tiles per entry high; the entries at 0x02017DF0 (a heap struct member: re-verified on every use) are ['STORE', 'SUMMARY', 'MARK', 'RELEASE', 'CANCEL']",
         "chooser": "opens with STORE; index byte 0x02018FF8 follows Right/Left; closed with B (nothing deposited)"
-      }
+      },
+      "menu_items": 2928,
+      "chooser_box": 7544
     },
     "PartyMenuInternal": {
       "actions": 15
@@ -1256,6 +1299,24 @@
       "evidence": [
         "sFishingStateFuncs 0x08609580: its steps [6, 11, 13, 14] load the texts ['Oh! A bite!', \"A POK\u00e9MON's on the hook!\", 'Not even a nibble', 'It got away']"
       ]
+    },
+    "ScriptLists": {
+      "multichoice": 148235080,
+      "count": 178,
+      "natives": {
+        "0x08218A39": {
+          "item_vars": [
+            33560442,
+            33560440,
+            33560438
+          ],
+          "last_text": 148309372
+        }
+      },
+      "evidence": {
+        "multichoice": "sMultichoiceLists: the ROM's only run of over 40 {entries pointer, count} pairs whose entries start with a text pointer; 178 of them",
+        "natives": "the Repel script (0x083646EE) shows \"Use another?\", then callnative 0x08218A39, waitstate; its code takes the names of the Repels in the bag, puts their ids in variables 0x8004 on (gSpecialVar_0x8004 0x0200177A, 0x8005 0x02001778, 0x8006 below it), their number in 0x8003, and the text at 0x08D7057C (CANCEL) last"
+      }
     }
   },
   "battle_signatures": {
@@ -1269,6 +1330,8 @@
   },
   "mechanics": {
     "engine": "pokeemerald-expansion 1.15.2",
+    "can_forget_hm": true,
+    "can_forget_hm_evidence": "SRC include/config/pokemon.h:58 P_CAN_FORGET_HIDDEN_MOVE TRUE at Release-v2.0.6, so CannotForgetMove (src/pokemon.c:8283) is always FALSE; ROM code: CannotForgetMove at 0x081C1F58 is constant FALSE, called by the summary screen at 0x081E1B90 and in battle at 0x080AEDBE",
     "field_moves": {
       "rule": null,
       "badges": {
@@ -1279,7 +1342,8 @@
         "Surf": 4,
         "Fly": 5,
         "Dive": 7,
-        "Waterfall": 8
+        "Waterfall": 8,
+        "Whirlpool": 7
       },
       "evidence": {
         "Cut": "obstacle script 0x0835030C checkflag 0x881 = badge 2 (mechanics.badge_flags)",
@@ -1290,13 +1354,77 @@
         "Fly": "gFieldMoveInfo 0x085F6C5C Fly: isUnlockedFunc 0x08140259 = FlagGet(0x884) = badge 5",
         "Dive": "gFieldMoveInfo 0x085F6C5C Dive: isUnlockedFunc 0x08140249 = FlagGet(0x886) = badge 7",
         "Waterfall": "gFieldMoveInfo 0x085F6C5C Waterfall: isUnlockedFunc 0x08140239 = FlagGet(0x887) = badge 8",
-        "rule": "no single rule: the obstacle scripts' checks are ['checkitem+checkpartymove', 'checkpartymove']; one rule per move: Cut HM and party_knows (checkpartymove, also checkflag 0x1F5), Rock Smash HM and party_knows (checkpartymove, also checkflag 0x1F7), Strength HM and party_knows (checkitem+checkpartymove); the other moves need both the HM and a party member that knows it (their game-code checks are not read)"
+        "Whirlpool": "obstacle script 0x08350A88 checkflag 0x886 = badge 7 (mechanics.badge_flags); the script checks nothing else",
+        "rule": "no single rule: the obstacle scripts' checks are ['checkitem+checkpartymove', 'checkpartymove']; one rule per move: Cut HM and party_knows (checkpartymove, also checkflag 0x1F5), Rock Smash HM and party_knows (checkpartymove, also checkflag 0x1F7), Strength HM and party_knows (checkitem+checkpartymove); the other moves need both the HM and a party member that knows it (their game-code checks are not read)",
+        "unlearned_hm_use": "a real run's log: with the HMs in the bag, a party member that knew neither move used Strength and Rock Smash from their obstacles' prompts (its four moves read at the time); Surf, Cut, Waterfall and Fly are taken to work the same way"
       },
       "rules": {
         "Rock Smash": null,
         "Cut": null,
         "Strength": null
-      }
+      },
+      "unlearned_hm_use": true
+    },
+    "exp_gen": 4,
+    "exp_cap": {
+      "below_cap_boost": false,
+      "game_cap": {
+        "by_setting": [
+          null,
+          [
+            11,
+            16,
+            21,
+            25,
+            31,
+            36,
+            38,
+            45,
+            56
+          ],
+          [
+            8,
+            15,
+            20,
+            23,
+            29,
+            33,
+            37,
+            42,
+            54
+          ]
+        ],
+        "flags": [
+          [
+            2208,
+            100
+          ],
+          [
+            2207,
+            70
+          ]
+        ],
+        "candies": true,
+        "evidence": [
+          "GetCurrentLevelCap at 0x080EE288 (SRC src/caps.c:49): setting 0 -> 100; FLAG_IS_KANTO_CHAMPION 0x8A0 -> 100, then FLAG_IS_CHAMPION 0x89F -> 70, then the row at 0x084B41D8 (setting 1, Easy) or +12 (Hard) by the count of badge flags 0x880-0x88F, at most 8",
+          "exp from a KO or catch, 0x080B02AC-0x080B03A6 (SRC src/battle_script_commands.c:4300): 0 at or over the cap; under it a gain past the cap level's first exp point is cut to it, the rest is lost",
+          "candies: 0x081A3532-0x081A354A (SRC src/party_menu.c:5874) refuses Rare and Exp. Candies at or over the cap; 0x081C6A5C (SRC src/pokemon.c:6126) cuts an Exp. Candy's exp at the cap",
+          "a real run on Easy, cap 45: one turn gave the Pok\u00e9mon at 45 0 exp, one at 44 only 40 (to Lv. 45), another under the cap 526; with 5 badges (game's cap 36) one at 33 still gained"
+        ]
+      },
+      "setting_max": 2,
+      "setting_factors": [
+        1,
+        1.5,
+        2,
+        0
+      ],
+      "evidence": [
+        "exp_gen 4 = yield * level // 7, no level scaling, trainer x1.5, no evolution or affection bonus: SRC include/config/battle.h:15-18, 372 (B_TRAINER_EXP_MULTIPLIER, B_SCALED_EXP, B_UNEVOLVED_EXP_MULTIPLIER GEN_3; B_AFFECTION_MECHANICS FALSE)",
+        "below_cap_boost: SRC include/config/caps.h:14, 19 (EXP_CAP_NONE, B_LEVEL_CAP_EXP_UP FALSE)",
+        "setting_max: SRC src/battle_script_commands.c:12005-12011 (challenge setting Exp. Multiplier x1, x1.5, x2 or x0, changeable at the PC): the factor when the setting cannot be read",
+        "nuzmode-test-4 save states and battle text at x1: the fighter gets 2/3 of the base exp and the others 7/25 with the Exp. Share on, e.g. Tauros Lv 21 (516) gave the others 144, Magnemite Lv 20 (185) gave 123 and 51"
+      ]
     },
     "exp_share": {
       "kind": "party",
@@ -1492,6 +1620,44 @@
       "evidence": [
         "across a warp callback2 read 0x0819A011 -> 0x08196E51 -> 0x08153709 -> 0x081990D9 -> 0x0819A011; the first new function's literal pool (0x08196E50+0x40) holds the next two (CB2_DoChangeMap, CB2_LoadMap2) and gMain 0x03005BD8"
       ]
+    },
+    "item_use_row": {
+      "screen": "party_menu",
+      "texts": [
+        "Choose a POK\u00e9MON.",
+        "Choose POK\u00e9MON or CANCEL."
+      ],
+      "evidence": [
+        "SRC src/party_menu.c:2004, 6076-6105 at Release-v2.0.6 (Task_ReturnToChooseMonAfterText while the item is left); both texts in the ROM at 0x08D6F3D0 and 0x08D6F31C",
+        "live 2026-12-25 on a test run: counted Rare Candies stayed on the party screen, about 500 frames for each one after the first (1470 one by one); stops at a learn question and at the level cap seen"
+      ]
+    },
+    "flag_bases": {
+      "trainer_flags_start": 1280,
+      "system_flags": 2192,
+      "evidence": [
+        "trainer_flags_start 0x500: the ROM's code adds it to a trainer id before FlagGet (0x0811e8d4) at 0x080b6274, 0x080b77be, 0x080b7832, 0x080b7fca, 0x080b85b2, 0x080b8634, 0x080b8758",
+        "system_flags 0x890: the engine data's FLAG_SYS_POKEMON_GET (with the ROM's engine patch)",
+        "trainer_flags_start agrees with 566 save states of one run read from the files: every trainer the log says was beaten by then (148 at the end) reads set, every trainer it fights later reads clear; no mismatch"
+      ]
+    },
+    "ability_setting": {
+      "by_species": {
+        "144": "Water Veil",
+        "145": "Lightning Rod",
+        "146": "Flame Body",
+        "150": "Synchronize",
+        "243": "Volt Absorb",
+        "244": "Flash Fire",
+        "245": "Water Absorb",
+        "249": "Marvel Scale",
+        "250": "Serene Grace"
+      },
+      "evidence": [
+        "GetAbilityBySpecies at 0x081C3550: for ability slot 0, ldr =0x03000178 (gSaveBlock3Ptr); ldrb [+0x2D]; bit 1 set (and no ability randomizer) -> the 9 {species, ability} pairs at 0x087E5EB8 replace the species' own first ability",
+        "the game's LEGEN. ABILITIES option (docs/abilities.md): Original keeps PRESSURE, Modern gives a better ability",
+        "a wild Lugia (slot 0) in a save state after its battle: gBattleMons ability 63 Marvel Scale, the option's bit set"
+      ]
     }
   },
   "symbols": {
@@ -1647,6 +1813,13 @@
       "size": 8,
       "evidence": [
         "text at SaveBlock2+0x0 decodes to 'A', matches typed name"
+      ]
+    },
+    "sb2.playerTrainerId": {
+      "addr": "0x0000000A",
+      "size": 4,
+      "evidence": [
+        "u32 at SaveBlock2+0xA = 0xB3449176 = the OT id of all six party members in each of 27 save states of nuzmode-test-4 (read from the files); vanilla offset"
       ]
     },
     "gEnemyParty": {
@@ -1893,6 +2066,70 @@
       "size": 640,
       "evidence": [
         "in the literal pools of Task_Fishing 0x08151B69 and of the code that starts it"
+      ]
+    },
+    "gMain.inBattle": {
+      "addr": "0x03006011",
+      "size": 1,
+      "evidence": [
+        "gMain+0x439 bit mask 0x02: the only bit discover's flag_candidates leaves over 598 save states of 10 runs: set in 324 with the battle's callback2 and 2 at a partner battle's forced party screen, clear in 271 on the field and 1 at the party screen before a battle",
+        "SRC include/main.h: struct Main 0x439 oamLoadDisabled:1, inBattle:1"
+      ],
+      "mask": "0x02"
+    },
+    "gSaveblock3.levelCapSetting": {
+      "addr": "0x02009230",
+      "size": 1,
+      "evidence": [
+        "GetCurrentLevelCap at 0x080EE288: ldr =0x03000178 (gSaveBlock3Ptr); ldr; ldrb [+0x18]; lsl 25, lsr 30: bits 5-6; 0 off, 1 Easy, 2 Hard",
+        "gSaveBlock3Ptr holds 0x02009218 in all 726 save states of 9 runs; the field reads 1 (Easy) in the 688 of 8 runs and 0 in the other run's 38",
+        "offset 0x18 = challengeSettings.tx_Challenges_LevelCap, next to expSetting (SRC include/global.h:305-306)"
+      ],
+      "mask": "0x60"
+    },
+    "gSaveblock3.expSetting": {
+      "addr": "0x02009231",
+      "size": 1,
+      "evidence": [
+        "ApplyExperienceMultipliers at 0x080AF80E: ldr =0x03000178 (gSaveBlock3Ptr); ldr; ldrb [+0x19]; bits 0-1; 3 -> exp 0, 2 -> exp * 2, 1 -> exp * 3 / 2, 0 -> unchanged",
+        "gSaveBlock3Ptr holds 0x02009218 in all 585 save states of 9 runs (SaveBlock3 is not moved: SRC src/load_save.c:33, 45); the field reads 0 (x1) in all of them",
+        "offset 0x19 = challengeSettings.tx_Challenges_ExpMultiplier with SRC include/global.h's struct compiled",
+        "a real run's log, setting 0: 153 of the 157 gains above 0 read from the battle text equal yield * level // 7 (x1.5 in a trainer battle) over the ones sent in, x2/3 with the Exp. Share on; the other 4 are lower, one level under the cap"
+      ],
+      "mask": "0x03"
+    },
+    "gSaveblock3.abilitySetting": {
+      "addr": "0x02009245",
+      "size": 1,
+      "evidence": [
+        "GetAbilityBySpecies at 0x081C3550: gSaveBlock3Ptr +0x2D, lsl 30, bmi: bit 1 set = Modern",
+        "gSaveBlock3Ptr holds 0x02009218 in every save state read (SaveBlock3 is not moved)"
+      ],
+      "mask": "0x02"
+    },
+    "sGlobalScriptContext": {
+      "addr": "0x03001FE0",
+      "size": 116,
+      "evidence": [
+        "27 of 27 sampled save states of the runs hold the script command table's bounds 0x08293BF0..0x08293FCC at +92 (ScriptContext.cmdTable, cmdTableEnd; the next 116 bytes are sImmediateScriptContext's)",
+        "over every save state: mode 0 has scriptPtr NULL, mode 1 has scriptPtr right after a waiting command (0x5D, or special + waitstate 0x27)"
+      ]
+    },
+    "sStorage": {
+      "addr": "0x020349C4",
+      "size": 4,
+      "evidence": [
+        "the only static word that points at the allocated heap block 0x0201A50C holding sStorage.menuItems (+0xB70) and sChooseBoxMenu.curBox (+0x1D78)"
+      ]
+    },
+    "sb1.vars": {
+      "addr": "0x00001ABC",
+      "size": 512,
+      "evidence": [
+        "4 pool(s) holding gSaveBlock1Ptr 0x030041D8 next to a RAM-pointer table (pools at 0x0811E66C, 0x0811E6B4, 0x0811E6FC, 0x0811E754); one table 0x08293FD0 (22 RAM pointers)",
+        "one negative constant 0xFFFFCD5E in those pools: offset = 2 * (C + VARS_START 0x4000) = 0x1ABC",
+        "equals the flags' end 0x198C + 304 (SaveBlock1 order flags, vars: expansion 1.9.3 include/global.h)",
+        "size 2 * VARS_COUNT 256 is the 1.9.3 constant (include/constants/vars.h), not read from code"
       ]
     }
   },

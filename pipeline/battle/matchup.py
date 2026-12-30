@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import replace
 
 from pipeline.battle.conditions import SIDES, conditions_from_state
-from pipeline.battle.preview import _id, _incoming, battle_preview, calc_stats, upper_pct
+from pipeline.battle.mechanics import SPEED_BOOST_UNREAD
+from pipeline.battle.preview import CRIT_KO, ONE_HIT, _id, _incoming, battle_preview, calc_stats, upper_pct
 from pipeline.battle.state import BOOST_KEYS, BattleMon, BattleState, _field
 from pipeline.rom.tables import CATEGORIES, type_list, type_name
 
@@ -19,7 +20,7 @@ _WORST_NATURES = ("Adamant", "Modest", "Jolly", "Impish", "Careful")
 # preview shows them
 _FOE_KEYS = ("move", "maxPct", "critMaxPct", "ko", "kills_on_rolls", "why", "could_be_up_to", "crit_could_be_up_to",
              "grows_to", "power_assumed", "fallback", "ability_unmodelled", "item_unmodelled",
-             "survives_at_1", "may_survive_at_1")
+             "survives_at_1", "may_survive_at_1", "fails", "may_fail", "delayed")
 _SURVIVES = {"survives_at_1", "may_survive_at_1"}
 # shortcut: the standard abilities that set weather or terrain on entry, by name (the repo has no such map); a hack's
 # own entry ability is missed: add it here or to the profile when one shows up. Snow Warning sets hail or snow by
@@ -40,7 +41,8 @@ def _species_ids(tables) -> dict[str, list[int]]:
 
 def _foe(t: dict, sid: int, ability: str, nature: str, tables, ev: int = 0) -> tuple[BattleMon, list[str]]:
     """(the boss foe at full HP: its IVs (31 when unread: the foe's safe side), EVs 0 or `ev` in HP, Speed, its higher
-    attack and its higher defense, `nature`, no stages; its move names the tables do not know)."""
+    attack and its higher defense, `nature`, the stages it starts the battle with; its move names the
+    tables do not know)."""
     sp = tables.species(sid)
     ivs = t.get("ivs") or {k: 31 for k in ("hp", "atk", "def", "spe", "spa", "spd")}
     st = calc_stats(sp.base, t["level"], ivs, {}, nature)
@@ -60,7 +62,8 @@ def _foe(t: dict, sid: int, ability: str, nature: str, tables, ev: int = 0) -> t
                     status={"name": None, "sleep_turns": 0, "toxic_counter": 0},
                     types=type_list(tables, dict.fromkeys(sp.types)),
                     ability=ability, stats={k: v for k, v in st.items() if k != "hp"},
-                    boosts={k: 0 for k in BOOST_KEYS}, moves=moves, item=t.get("item"), nature=nature, ivs=ivs)
+                    boosts={**dict.fromkeys(BOOST_KEYS, 0), **(t.get("starting_boosts") or {})}, moves=moves,
+                    item=t.get("item"), nature=nature, ivs=ivs)
     return mon, unread
 
 
@@ -74,6 +77,8 @@ def _vs(previews: list[dict], name: str, unread: list[str], moves_known: bool, a
     # unknown is never safe: a move with no numbers is named, never taken as 0
     unknown = list(dict.fromkeys([r["move"] for r in foe_rows if r not in known] + unread))
     hits = [r for r in known if not r.get("bound")]     # a bound (Counter, Bide) is not a hit: it would hide the real one
+    # nor does a row that fails in its run hide one that lands, in this run or another; when all fail, `fails` says so
+    hits = [r for r in hits if "fails" not in r] or hits
     foe_best: dict = {"move": None}
     if hits:
         # on a tie, a row no 1-HP survival holds (Mold Breaker past our Sturdy) is the worse for us
@@ -103,10 +108,11 @@ def _vs(previews: list[dict], name: str, unread: list[str], moves_known: bool, a
     if unknown or not moves_known:
         foe_best["unknown"] = unknown or "the foe's moves are not known"
     rows: dict[str, list[dict]] = {}      # our move -> its rows over the runs
+    failing = {r["move"] for p in previews for r in p["mine"] if "fails" in r}     # in one run is the worst for us
     for p in previews:
         for r in p["mine"]:
             if "maxPct" in r and "error" not in r and not r.get("bound") \
-                    and not r.keys() & {"blocked", "fails", "status"}:
+                    and r["move"] not in failing and not r.keys() & {"blocked", "status"}:
                 rows.setdefault(r["move"], []).append(r)
     mine = {m: min(rs, key=_ours_key) for m, rs in rows.items()}     # the run worst for us
     my_best = {"move": None}
@@ -121,6 +127,8 @@ def _vs(previews: list[dict], name: str, unread: list[str], moves_known: bool, a
                 my_best["ko"] += f", unless {why} leaves it at 1 HP"
     faster = max((_FASTER[p["speed"]] for p in previews), key=_WORST_FIRST.index)
     out = {"name": name, "foe_best": foe_best, "my_best": my_best, "faster": faster}
+    if all("speed_uncertain" in p for p in previews if _FASTER[p["speed"]] == faster):
+        out["faster_uncertain"] = SPEED_BOOST_UNREAD
     if warns := _warnings(previews):
         out["warnings"] = warns
     return out
@@ -146,7 +154,8 @@ def _ours_key(r: dict) -> tuple:
 def _warnings(previews: list[dict]) -> list[str]:
     """Every run's preview warnings, once each, and per foe setup move its best hit after one use (the highest over
     the runs)."""
-    out = list(dict.fromkeys(w for p in previews for w in p.get("warnings") or []))
+    # a plain one-hit KO is foe_best's own numbers
+    out = list(dict.fromkeys(w for p in previews for w in p.get("warnings") or [] if ONE_HIT not in w and not w.startswith(CRIT_KO)))
     after: dict[str, dict] = {}
     for p in previews:
         for r in p["theirs"]:
@@ -173,7 +182,7 @@ def _fresh(st: BattleState) -> BattleState:
 
 
 def boss_matchup(boss: dict, party: list, tables, calc, rules: dict,
-                 trainer_ev: tuple[int, str] | None = None) -> list[dict]:
+                 trainer_ev: tuple[int, str] | None = None, badges: list | None = None) -> list[dict]:
     """Per boss foe {foe, level, item, ability or ability_one_of, vs}: for each party member in `party`, the foe's
     best hit on it and its best hit on the foe, and who is faster. The caller passes only the living members (dead
     by the rules: the run ledger); eggs are skipped. `boss` is boss_info's dict. Each foe is built from the ROM
@@ -183,7 +192,8 @@ def boss_matchup(boss: dict, party: list, tables, calc, rules: dict,
     except one the foe's ability sets on entry (_ENTRY_FIELD: then both with and without it). A foe's Intimidate
     puts our member at Attack -1 (an ability of ours that blocks it is not modelled: ours is never raised). A foe
     without a set ability runs once per possible ability, and without a known nature once per _WORST_NATURES; every
-    number is the worst for us over them. Numbers only: it ranks no one."""
+    number is the worst for us over them. `badges`: the badge numbers owned, for the Gen 3 badge boosts (None: unread).
+    A foe's own `starting_boosts` count (said on its row). Numbers only: it ranks no one."""
     names = None
     mons = [(m.nickname or tables.species(m.species).name, _incoming(m, tables), m) for m in party
             if not m.is_egg]
@@ -193,6 +203,7 @@ def boss_matchup(boss: dict, party: list, tables, calc, rules: dict,
                **({"ability": t["ability"]} if "ability" in t else
                   {k: t[k] for k in ("ability_one_of", "may_include_hidden") if k in t}),
                "nature": t.get("nature") or "unknown: worst case shown",
+               **({"starting_boosts": t["starting_boosts"]} if t.get("starting_boosts") else {}),
                **({"evs": f"{trainer_ev[0]} in HP, Speed, its higher attack and higher defense ({trainer_ev[1]})"}
                   if trainer_ev else {})}
         out.append(row)
@@ -216,7 +227,7 @@ def boss_matchup(boss: dict, party: list, tables, calc, rules: dict,
         row["vs"] = []
         for name, me, m in mons:
             runs = [(f, mr, fd) for f, _ in foes for mr, fd in _runs(me, f)]
-            row["vs"].append(_vs([battle_preview(_fresh(BattleState(True, mr, f, fd)), tables, calc, rules=rules,
+            row["vs"].append(_vs([battle_preview(_fresh(BattleState(True, mr, f, fd, badges=badges)), tables, calc, rules=rules,
                                                  player_evs=m.evs) for f, mr, fd in runs], name, foes[0][1], t.get("moves") is not None,
                                  [f.ability for f, _, _ in runs]))
     return out

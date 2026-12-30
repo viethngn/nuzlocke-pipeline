@@ -184,6 +184,21 @@ class EmuClient:
         frames = sum(s.hold + s.release for s in seq)
         return self._call("press", {"seq": steps}, frames)["frame"]
 
+    def watch(self, seq: list[KeyPress], ranges: list[tuple[int, int]], every: int) -> list[list[bytes]]:
+        """`press` (a step with no keys only waits) with `ranges` read before it, every `every` frames meanwhile and on
+        its last frame: one batch, so no frame passes unseen between two reads."""
+        read = ("read_ranges", {"ranges": [[a, n] for a, n in ranges]})
+        cmds: list[tuple[str, dict]] = [read]
+        held = iter(check_press([s for s in seq if s.keys]))     # MAX_HOLD is for keys: a wait may be longer
+        for s in (next(held) if s.keys else s for s in seq):
+            for keys, frames in ((s.keys, s.hold), ((), s.release)):
+                while frames > 0:
+                    n = min(every, frames)
+                    frames -= n
+                    cmds += [("press", {"seq": [{"keys": list(keys), "hold": n, "release": 0}]}) if keys
+                             else ("advance", {"frames": n}), read]
+        return [[bytes.fromhex(h) for h in r] for r in self.batch(cmds)[::2]]
+
     def advance(self, frames: int) -> int:
         return self._call("advance", {"frames": frames}, frames)["frame"]
 

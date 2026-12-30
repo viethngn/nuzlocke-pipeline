@@ -9,6 +9,7 @@ ability); a missing value is None. A side or source the text does not make clear
 A residual (poison, weather, Leech Seed, Ingrain, Leftovers...) is its own record: its text is printed before the game
 changes HP, so its page closes the hit before it. A heal's damage is negative. When a residual's own page already shows
 its change, it and the move before it are split by its known amount (1/d of max HP) and marked "damage" (inferred).
+`result` ("landed" | "failed") is on a move only when it is known: from the target's status or stage in RAM, or a page.
 Leech Seed's sap (source "leech_seed") also writes the seeder seat's heal (source "leech_seed", "heal": true); an item's
 heal names it (`item`); a binding move's damage each
 turn is that move's (source "move", its user when seen); a move with no Pokémon target (its user, a field) hits no one,
@@ -25,7 +26,7 @@ import re
 from pipeline.battle import condition_phrases as cph
 from pipeline.battle.conditions import MOVE_RE, YOU_PREFIXES, prefix_side
 from pipeline.battle.field import normalize
-from pipeline.battle.mechanics import target_of
+from pipeline.battle.mechanics import EFFECT_MAP, _n, target_of
 from pipeline.battle.seats import MOVE_TARGET
 from pipeline.battle.texts import FALLBACK, HEALS, SELF_HEALS, Texts
 from pipeline.rom.engine import load_engine_data
@@ -36,6 +37,11 @@ FAINT_RE = re.compile(r"^(.+?) fainted!")
 HURT_RE = re.compile(r"^(.+?) (?:was|is) (?:hurt|damaged) by (.+?)[!.]|^(.+?) is (buffeted|pelted) by (.+?)[!.]"
                      r"|^(.+?) is hit with recoil")
 SAPPED_RE = re.compile(r"^(.+?)'s health is sapped by ")
+# who a miss page names: its user, or the target it did not hit
+MISSED_RE = re.compile(r"^(.+?)'s attack missed|^(.+?) (?:avoided the attack|protected itself)", re.I)
+# Future Sight / Doom Desire (hns src/battle_message.c:337, :338, :502): the page of its use, and of its hit two turns later
+DELAY_RE = re.compile(r"foresaw an attack!|chose .+ as its destiny!", re.I)
+LANDED_RE = re.compile(r"^(.+?) took the (.+) attack!")
 MULTI_RE = re.compile(r"hit (\d+) time", re.I)
 CONFUSED_RE = re.compile(r"^(.+?) is confused!")
 ITEMS = ("life orb", "rocky helmet", "sticky barb", "black sludge", "jaboca", "rowap")
@@ -65,6 +71,18 @@ def wrap_id(profile) -> int:
 # 1.15.2 on by name (mechanics.target_of): its user (USER_AND_ALLY: Howl raises the ally too), its foes' side, the field
 NO_TARGET = {MOVE_TARGET["user"], MOVE_TARGET["opponents_field"], MOVE_TARGET["all_battlers"], 256,
              "TARGET_USER", "TARGET_USER_AND_ALLY", "TARGET_OPPONENTS_FIELD", "TARGET_FIELD", "TARGET_ALL_BATTLERS"}
+# a status cured this turn (by its ability, or its own move) looks like one that never came
+CURE_ABILITIES = {"shedskin", "hydration", "healer", "earlybird"}
+CURE_EFFECTS = {"EFFECT_REFRESH", "EFFECT_HEAL_BELL", "EFFECT_PSYCHO_SHIFT", "EFFECT_JUNGLE_HEALING", "EFFECT_TAKE_HEART"}
+FAILED = "but it failed"
+SLEEP_PAGE = re.compile(r"woke up|fast asleep", re.I)
+# what else can put a status on a move's target, by the move's user (its ability, when the target acted) or named by a page
+STATUS_ABILITIES = {"static": {"par"}, "flamebody": {"brn"}, "poisonpoint": {"psn"}, "effectspore": {"slp", "par", "psn"},
+                    "synchronize": {"brn", "par", "psn", "tox"}, "magicbounce": {"slp", "brn", "par", "psn", "tox"}}
+STATUS_ITEMS = {"toxicorb": "tox", "flameorb": "brn"}
+STATUS_PAGE = re.compile(r"static|flame body|poison point|effect spore|synchronize|magic (?:bounce|coat)|toxic (?:orb|debris|chain)"
+                         r"|flame orb|poison touch", re.I)
+SPEED_ABILITIES = {"gooey", "tanglinghair", "cottondown"}
 HEAL_BLOCK = tuple(p for p in cph.ALL if p.name == "heal_block")    # its start and end lines (checked on the ROM)
 
 
@@ -78,6 +96,25 @@ def _effectiveness(low: str, texts: Texts = FALLBACK) -> str | None:
     if "doesn't affect" in low or "had no effect" in low or "unaffected" in low:
         return "immune"
     return None
+
+
+def status_result(effect: str | None, was: dict | None, now: dict | None) -> bool | None:
+    """Whether a status move of `effect` did its work on its target, from the target's snap rows before and after it
+    (RAM): None when they cannot say (another battler, an effect with no status or stat of its own, an item used up)."""
+    spec = EFFECT_MAP.get(effect or "") if effect != "EFFECT_YAWN" else None
+    if not spec or spec[0] not in ("status", "drop") or not was or not now \
+            or was.get("personality") != now.get("personality") or not now.get("hp"):
+        return None
+    if spec[0] == "drop":        # an unchanged stage may be a drop and a raise: never "failed"
+        a, b = ((m.get("stages") or {}).get(spec[1]) for m in (was, now))
+        return True if a is not None and b is not None and b < a else None
+    a, b = was.get("status"), now.get("status")
+    if b != a:
+        return True if b == spec[1] else None
+    if b == "slp" and (now.get("sleep") or 0) > (was.get("sleep") or 0):
+        return True if spec[1] == "slp" else None       # its count only falls: it woke and was put to sleep again
+    # its berry or ability may have cured one status before the next, or right after it
+    return None if was.get("item") != now.get("item") or _n(now.get("ability") or "") in CURE_ABILITIES else False
 
 
 def _binding(row, wrap: int = MOVE_EFFECT_WRAP) -> bool:
@@ -111,6 +148,12 @@ def by_own_move(hit: dict, move_hit: dict) -> None:
     """Name the user's move as the cause of `hit` (a recoil residual or a self faint): the user is the attacker."""
     hit.update({k: move_hit[k] for k in ("side", "attacker", "move", "attacker_pos") if k in move_hit})
     hit["unknown"] = [k for k in hit["unknown"] if k not in ("cause", "side")]
+
+
+def still_out(hit: dict, mon: dict | None) -> dict | None:
+    """`mon`, who is on the seat of `hit`'s user now; None when `hit` landed turns after its use by another one."""
+    return mon if not LANDED_RE.match(hit["text"]) or any(
+        normalize(str(hit["attacker"])).endswith(n) for n in _names(mon)) else None
 
 
 def _names(m: dict | None) -> set[str]:
@@ -166,12 +209,13 @@ class HitMemory:
                                     "overlord": None if self.restored else min(5, self.faints.get(side, 0))}
         self.restored = False
 
-    def hit(self, move: str | None, side: str, target: int | None) -> None:
-        """A move by `side` hit `target` (a personality), or hit an unknown battler (None) not on `side`."""
+    def hit(self, move: str | None, side: str, target: int | None, sure: bool = True) -> None:
+        """A move by `side` hit `target` (a personality), or hit an unknown battler (None) not on `side`. `sure` False:
+        whether it hit was not read."""
         if not move:
             return
         if target in self.battlers:
-            self.battlers[target]["hit_by"].append([move, True])
+            self.battlers[target]["hit_by"].append([move, sure])
             return
         if target is None:
             for b in self.battlers.values():
@@ -191,11 +235,13 @@ class HitTracker:
     texts = FALLBACK                         # the battle text rules (texts.py); the actor sets the ROM's on its own
     wrap = MOVE_EFFECT_WRAP                  # the engine's MOVE_EFFECT_WRAP (wrap_id); the actor sets the ROM's
 
-    def __init__(self, sides=None, effect=None, is_item=None, move_row=None):
+    def __init__(self, sides=None, effect=None, is_item=None, move_row=None, matchup=None, party=None):
         self._sides = sides                  # () -> snap: the settled state, read when a call ends
         self._effect = effect                # move name -> its EFFECT_* name (ROM data), or None
         self._is_item = is_item              # name -> True for an item, not a move (ROM tables)
         self._move_row = move_row            # move name -> its ROM move row (`target`, `secondary`), or None
+        self._matchup = matchup              # (move name, target species id) -> its type multiplier (ROM chart), or None
+        self._party = party                  # personality -> its row in our party (snap keys), or None
         self.turn = 1
         self.memory = HitMemory()
         self.reset()
@@ -203,7 +249,7 @@ class HitTracker:
     def reset(self) -> None:
         self._open: dict | None = None
         self._closed: list[dict] = []
-        self._prev: tuple[dict, str | None] | None = None   # the last closed hit and its target side
+        self._prev: dict[str, dict] = {}     # side -> the last closed hit on it, until its battler moves (it survived that)
         self._own: tuple[dict, str | None, int | None] | None = None  # the last closed move: hit, self kind, user's HP
         self._volley: list[dict] = []        # the last move's closed records, until the next move: its late pages
         self._confused: str | None = None    # the battler the last "X is confused!" named, until a move is used
@@ -212,7 +258,11 @@ class HitTracker:
         self._hp: dict = {}                  # `_hp_key` -> its HP when last read alive (`alive`)
         self._on: dict = {}                  # seat -> the last record on it: (hit, personality, HP a page between read)
         self._snap: dict = {}                # the last page's readable snap
+        self._menu: dict = {}                # the snap at the last action menu
+        self._moved: set[str] = set()        # the sides whose move was recorded since then
         self._fell: set[int] = set()         # personalities whose faint was logged
+        self.fails: list[str] = []           # "But it failed!" pages of no move we read (the actor clears them)
+        self.fail_of: dict | None = None     # the status move such a page followed, when its target had changed by then
         self._passing: dict = {}             # seat -> a heal-blocked battler that used Baton Pass there (it passes the block)
         self.memory.reset()
 
@@ -266,6 +316,11 @@ class HitTracker:
         """`rows` = [(`_hp_key`, HP)] read now: the HP a KO is counted from when its first page is read at 0 HP."""
         self._hp.update({p: hp for p, hp in rows if p is not None and hp})
 
+    def settled(self, snap: dict) -> None:
+        """`snap` as read at the action menu: what the next page's changes are counted from."""
+        self._snap = snap or self._snap
+        self._menu, self._moved = snap, set()
+
     def _before(self, snap: dict, text: str) -> dict:
         """`snap` as a record's HP before: a battler first read at 0 HP on its page gets the HP it was last read alive
         with, marked `late`. Not for a sap: its page always comes after its HP change (`_settle_open`)."""
@@ -285,6 +340,105 @@ class HitTracker:
             self._blur(seat, pid, r["hp_after"])
         m = (o.get("was") or {}).get(seat) or {}
         self._on[seat] = (r, pid, m.get("hp") if m.get("personality") == pid else None)
+
+    def _judge(self, r: dict, o: dict, mon: dict | None) -> None:
+        """No page said how effective the damaging move of `r`, closed now, was on `mon`: with instant text the page can
+        be skipped, so "normal" stands only when the ROM's type chart says 1x too. Else the chart's word when it did
+        damage, null when that is not known; both name "effectiveness" in `unknown` (inferred, or not read).
+        The miss page can be skipped too: a damaging move that took no HP (or none we saw: its target is not
+        known), with no page that says why, has `missed` null
+        and in `unknown` (it missed, was blocked or had no effect). So can a berry's: a hit whose target's berry is gone
+        after it has no damage (its drop may be the net of the hit and a heal)."""
+        # shortcut: a berry that healed no HP (Cheri, Occa) or that the hit took (Knock Off) hides the damage too; read
+        # its hold effect if that loses too much
+        now = o["after"].get(self._seat_of(r, o)) or {}
+        if r["source"] == "move" and not o["residual"] and r["damage"] and r["hp_after"] and mon \
+                and now.get("personality") == mon.get("personality") and not now.get("item") \
+                and str(mon.get("item") or "").casefold().endswith("berry"):
+            r["hp_after"] = None
+            self._settle(r)
+        if SLEEP_PAGE.search(o.get("told") or ""):
+            o["told"] = None                # the start of the target's own turn: it tells nothing of this move
+        self._status_or_fail(r, o, mon, now)
+        if o.get("delayed"):
+            r.update(result="delayed", damage=0, missed=False, unknown=[k for k in r["unknown"] if k not in ("hp", "damage")])
+        if "result" in r:
+            return
+        residual = o["residual"] and not o.get("landing")
+        if r["source"] == "move" and not residual and self._hurts(r, o) \
+                and ("target" in r["unknown"] or r["hp_before"] is not None and r["hp_before"] == r["hp_after"]) and not (r["missed"] or r["crit"] or o["multi"]) \
+                and r["effectiveness"] == "normal":
+            r["missed"] = None
+            r["unknown"].append("missed")
+        if r["source"] == "move" and not o["residual"] and r["missed"] is False and not o.get("told") \
+                and r["effectiveness"] == "normal" and getattr(_ask(self._move_row, r["move"]), "power", None) == 0:
+            r["missed"] = None              # a status move with no page after it: its result was not read
+            r["unknown"].append("missed")
+        if self._matchup is None or r["effectiveness"] != "normal" or r["missed"] or r["source"] != "move" \
+                or residual or not self._hurts(r, o):
+            return
+        x = _ask(lambda move: self._matchup(move, (mon or {}).get("species_id")), r["move"])
+        if x != 1:
+            r["effectiveness"] = ("super" if x > 1 else "not_very") if x and r["damage"] else None
+            r["unknown"].append("effectiveness")
+
+    def _status_or_fail(self, r: dict, o: dict, was: dict | None, now: dict) -> None:
+        """Put `result` on a status move from its target's RAM or its page, and on any move its "But it failed!" page is
+        of. That page is no other's only when the move did nothing: else it goes to `fails`."""
+        if r["source"] != "move" or o["residual"]:
+            return
+        first = r["side"] not in self._moved
+        self._moved.add(r["side"])
+        if r["missed"] or r["effectiveness"] == "immune":
+            return
+        status = getattr(_ask(self._move_row, r["move"]), "power", None) == 0
+        worked = True if r["damage"] and not status else None
+        if status:
+            if o.get("failed"):       # as it was at the page: what came after it is another move's work (its Rest)
+                now = o["failed_at"].get(self._seat_of(r, o)) or now
+            # with instant text the status can be in RAM when the "used" page is read: compared with the page before it
+            prior = (o.get("prior") or {}).get(self._seat_of(r, o)) or {}
+            known = prior.get("personality") is not None and prior["personality"] == now.get("personality")
+            worked = status_result(_ask(self._effect, r["move"]), prior if known else was, now)
+            menu = self._menu.get(self._seat_of(r, o)) or {}
+            if worked is False and first and now.get("status") and menu.get("personality") == now.get("personality"):
+                # with instant text the page before can already show what this move did: compared from the menu on too
+                again = status_result(_ask(self._effect, r["move"]), menu, now)
+                worked = again if again or menu.get("status") == now["status"] else worked
+            worked = None if worked is False and not known or "prior" not in o else worked      # a field: too many causes
+        if o.get("failed") and worked:
+            self.fails.append(o["failed"])
+            self.fail_of = r if status else None
+        elif o.get("failed"):
+            r["result"], r["damage"] = "failed", 0
+            r["text"] += " " + o["failed"]
+            r["unknown"] = [k for k in r["unknown"] if k != "hp"]
+        elif status and worked is not None:
+            r["result"] = "landed" if worked else "failed"
+            if worked and o.get("told"):
+                r["text"] += " " + o["told"]
+            ability, told = str(now.get("ability") or "").casefold(), o.get("told") or ""
+            if not worked and ability and ability in told.casefold():
+                r["text"] += " " + told          # the ability's page says why
+            elif not worked:
+                r["missed"] = None               # a miss or a block: no page we read says which
+                r["unknown"].append("missed")
+
+    def _leaver(self, r: dict, o: dict, seat: str, mon: dict | None) -> None:
+        """`mon` left `seat` while `r` was open: the seat's HP is another's. The game writes a battler's HP to its party
+        slot on every hit, before the next page (hns src/battle_script_commands.c:1831), so a damaging move's record
+        takes it from there ("Go! X!" after a Pursuit on our switch). Null when it is a foe or the partner's, unread, at
+        0 HP, or healed by leaving (Regenerator; its ability unread: the damage is inferred)."""
+        r["hp_after"], r["target_left"] = None, True
+        ability = _n((mon or {}).get("ability") or "")
+        if seat not in SEATS["you"] or not mon or mon.get("seat") == "partner" or ability == "regenerator" \
+                or r["source"] != "move" or o["residual"] or not self._hurts(r, o):
+            return
+        row = _ask(self._party, mon.get("personality"))
+        if row and row["hp"]:
+            o["after"], r["hp_after"] = {**o["after"], seat: row}, row["hp"]
+            if not ability and "damage" not in r["unknown"]:
+                r["unknown"].append("damage")
 
     def _hurts(self, r: dict, o: dict) -> bool:
         """The record is of something that takes HP: a residual or a damaging move, not a status move."""
@@ -319,23 +473,41 @@ class HitTracker:
             if not none and "damage" not in r["unknown"]:
                 r["unknown"].append("damage")
 
-    def unread_faint(self) -> list[dict]:
-        """The battle is over: the faint of ours whose "fainted!" page was not read (the engine can go straight on to
-        the loss text), when RAM has it at 0 HP and the last hit on it, or its own last move, can be the cause."""
-        o, now = self._open, self._snap.get("you") or {}
+    def fell_unread(self, side: str) -> bool:
+        """`side`'s battler is at 0 HP in the last page's RAM, its "fainted!" page was not read, and the last hit on it,
+        or its own last move, can be the cause (so 0 HP is no stale read of an earlier battle)."""
+        o, now = self._open, self._snap.get(side) or {}
         pid = now.get("personality")
         if now.get("hp") != 0 or pid is None or pid in self._fell:
+            return False
+        if o and o["tside"] == side and not o.get("self_move"):
+            return o["tpid"] == pid
+        if o and o["hit"]["side"] == side and o["hit"]["source"] == "move" \
+                and self_kind(self._effect, o["hit"]["move"], o["said"]):
+            return True
+        # closed by another page (our recoil after the KO) or an earlier call (a stop at a learn prompt)
+        p, own = self._prev.get(side), self._own_move(side)
+        return bool(own and own[1] or p and p["turn"] == self.turn
+                    and str(p["target"]).casefold().endswith(str(now.get("nickname")).casefold()))
+
+    def unread_faint(self, side: str = "you") -> list[dict]:
+        """The battle is over: the faint (`side` "foe": the KO) whose "fainted!" page was not read, as the engine can go
+        straight on to the loss text or the exp page (`fell_unread`)."""
+        if not self.fell_unread(side):
             return []
-        if o and o["tside"] == "you" and not o.get("self_move"):
-            known = o["tpid"] == pid
-        elif o:
-            h = o["hit"]
-            known = h["side"] == "you" and h["source"] == "move" and self_kind(self._effect, h["move"], o["said"])
-        else:                                # closed by another page or an earlier call
-            p, own = self._prev, self._own_move("you")
-            known = own and own[1] or p and p[1] == "you" and p[0]["turn"] == self.turn \
-                and p[0]["target"] == now.get("nickname")
-        return [{**self._faint("your " + str(now.get("nickname")), self._snap, ""), "basis": "hp"}] if known else []
+        name = f"{'your' if side == 'you' else 'foe'} {self._snap[side].get('nickname')}"
+        return [{**self._faint(name, self._snap, ""), "basis": "hp"}]
+
+    def _replaced(self, snap: dict) -> list[dict]:
+        """The faint no page told of a battler whose seat another one has taken since the last page."""
+        return [ev for s in ("you", "foe") if self._taken(self._snap.get(s), snap.get(s)) for ev in self.unread_faint(s)]
+
+    @staticmethod
+    def _taken(old: dict | None, new: dict | None) -> bool:
+        """`new` is another battler than `old` on its seat: by personality or, two trainers' copies sharing one, alive
+        where `old` was at 0 HP."""
+        a, b = ((m or {}).get("personality") for m in (old, new))
+        return None not in (a, b) and (a != b or old.get("hp") == 0 and bool(new.get("hp")))
 
     def feed(self, text: str, snap: dict | None) -> list[dict]:
         page = " ".join(text.split())
@@ -351,9 +523,9 @@ class HitTracker:
         if (rows := self._on_field(snap)) is not None:
             self.memory.seen(rows, self.turn)
             self._blocked &= {p for _, p in rows}     # a battler that left the field left its Heal Block
+        events: list[dict] = self._replaced(snap)
         if (o := self._open) is not None:    # this page is printed after the open hit's damage: HP has settled
             o["was"], o["after"] = o["after"] if "was" in o else {}, snap     # was: a page between the hit's and this
-        events: list[dict] = []
         for name in {str(m[k]) for m in snap.values() if m for k in ("nickname", "species")
                      if m.get(k) and ". " in str(m[k])}:      # "Mr. Mime" is one name, not two sentences
             page = re.sub(re.escape(name), lambda m: m.group(0).replace(". ", ".\0"), page, flags=re.I)
@@ -418,7 +590,8 @@ class HitTracker:
                     self._passing[seat] = pid
             self._survived(seat, snap)
             row = _ask(self._move_row, move)
-            if _binding(row, self.wrap):       # two users of one binding move on a side: its damage names neither
+            # two users of one binding move (or Future Sight) on a side: its damage names neither
+            if _binding(row, self.wrap) or _ask(self._effect, move) == "EFFECT_FUTURE_SIGHT":
                 user, key = (m.group(1), seats.get("apos")), (side, move.casefold())
                 self._binders[key] = user if self._binders.get(key, user) == user else (None, None)
             self._begin(snap, s, side=side, attacker=m.group(1), move=move, source="move",
@@ -426,6 +599,20 @@ class HitTracker:
             # Bide targets its user in the table but hits the foe when it unleashes
             if target_of(row) in NO_TARGET and _ask(self._effect, move) != "EFFECT_BIDE":
                 self._open["self_move"] = True
+        elif (m := LANDED_RE.match(s)):
+            # a move used two turns ago hits now, whoever is on the field: its own record, no move of this turn
+            self._close()
+            self._volley = []
+            tside, move = side_of(m.group(1), snap), m.group(2)
+            side = _other(tside) or "unknown"
+            att, apos = self._binders.pop((side, move.casefold()), (None, None))
+            seats = self._seats(snap, m.group(1), tside, True)
+            if "apos" in seats:
+                seats["apos"] = apos
+            self._survived(self._seat_named(snap, m.group(1)), snap)
+            self._begin(snap, s, side=side, attacker=att, move=move, source="move", target=m.group(1), residual=True,
+                        unknown=([] if tside != "unknown" else ["side"]) + ([] if att else ["attacker"]), **seats)
+            self._open["landing"] = True
         elif (r := self._residual(s)):
             po, n0 = self._open, len(self._closed)
             if po and po.get("sap") and SAPPED_RE.match(s):
@@ -437,8 +624,10 @@ class HitTracker:
                     and was.get("hp") is not None and (was.get("hp"), was.get("personality")) == (
                         now.get("hp"), now.get("personality"))
             self._close()
-            # the records this line closed, by seat: their HP after was read on this page (not a sap's or its heal's)
-            folded = [(x, self._seat_of(x, po)) for x in self._closed[n0:] if not SAPPED_RE.match(x["text"])]
+            # the records this line closed, by seat: their HP after was read on this page (not a sap's or its heal's, nor
+            # that of one that left the seat)
+            folded = [(x, self._seat_of(x, po)) for x in self._closed[n0:]
+                      if not SAPPED_RE.match(x["text"]) and not x.get("target_left")]
             name, source, heal, d = r
             tside = side_of(name, snap)
             side, att, move, seats = "unknown", None, None, self._seats(snap, name, tside, True)
@@ -467,7 +656,7 @@ class HitTracker:
             # the hit caused (Rough Skin): those pages are the move's, never a residual's
             for r in late:
                 if eff := _effectiveness(low, self.texts):
-                    r["effectiveness"] = eff
+                    r["effectiveness"], r["unknown"] = eff, [k for k in r["unknown"] if k != "effectiveness"]
                 elif "multi_hit_split" not in r["unknown"]:
                     r["unknown"].append("multi_hit_split")
                 r["text"] += " " + s
@@ -476,6 +665,13 @@ class HitTracker:
                 o["hit"]["crit"] = True
             elif eff := _effectiveness(low, self.texts):
                 o["hit"]["effectiveness"] = eff
+            elif DELAY_RE.search(s) and o["hit"]["source"] == "move":
+                o["delayed"] = True
+            elif o.get("landing") and FAILED in low:       # no target there, or vanilla's miss
+                o["hit"]["missed"] = True
+            elif self._not_its_miss(o, s, snap):
+                self._lost_miss(s, snap)
+                return
             # "<X> protected itself!" is the miss message of a move Protect blocked (MOVE_RESULT_MISSED)
             elif "missed" in low or "avoided" in low or "protected itself" in low:
                 o["hit"]["missed"] = True
@@ -487,13 +683,53 @@ class HitTracker:
                 pass                        # the heal's page: `_self_heal` reads its HP change
             else:
                 self._volley = []           # any other page ends the last move's late pages (see below)
+                if FAILED in low and (o["hit"]["source"] != "move" or o["residual"] or o.get("told") or o.get("failed")
+                                      or o["hit"]["text"] != o["page"]):
+                    self.fails.append(s)    # the open move's own result was read before: this is another's
+                elif FAILED in low:
+                    o["failed"], o["failed_at"] = s, snap
+                else:
+                    o["told"] = o.get("told") or s      # it may be a status move's result
                 return
             self._named(o, s, snap)
             o["hit"]["text"] += " " + s
         else:
-            # a page no rule reads (a delayed hit landing, "X took the Future Sight attack!"): the effectiveness that
-            # follows is that hit's, never the last move's
+            # a page no rule reads: the effectiveness that follows is not the last move's
             self._volley = []
+            if MISSED_RE.match(s):
+                self._lost_miss(s, snap)
+            elif FAILED in low:
+                self.fails.append(s)
+
+    def _lost_miss(self, s: str, snap: dict) -> None:
+        """Miss page `s` is of a move whose own page was not read: its own record, `move` null (the actor names it)."""
+        self._close()
+        self._volley = []
+        m = MISSED_RE.match(s)
+        if "protected itself" in s.lower():      # also what a Protect that worked prints: no miss for sure
+            return
+        named = side_of(m.group(1) or m.group(2), snap)
+        side = named if m.group(1) else _other(named)
+        if side not in ("you", "foe"):
+            return
+        who = snap.get(side) or {}
+        self._survived(side, snap)
+        self._begin(snap, s, side=side, attacker=who.get("nickname") or who.get("species"), move=None, source="move",
+                    tside=_other(side), unknown=["move"])
+        self._open["hit"]["missed"] = True
+
+    def _not_its_miss(self, o: dict, s: str, snap: dict) -> bool:
+        """Miss page `s` names another user than the open move's, or that user as the target: it is not that move's."""
+        h = o["hit"]
+        if not (m := MISSED_RE.match(s)) or o.get("landing") or o.get("self_move") and "protected itself" in s.lower():
+            return False
+        if o["residual"] or h["source"] != "move":
+            return True                     # poison, confusion... never misses
+        if h["side"] not in ("you", "foe"):
+            return False
+        user = h.get("attacker_pos") or h["side"]
+        named = self._seat_named(snap, m.group(1) or m.group(2))
+        return named is not None and (named != user if m.group(1) else named == user)
 
     def _late_page(self, o: dict | None, low: str, s: str) -> list[dict] | None:
         """The last move's record an effectiveness or hit-count page belongs to, when no hit of that move is open
@@ -555,6 +791,10 @@ class HitTracker:
             r["hp_after"] = r["hp_before"] = None if o.get("late") else r["hp_before"]
             r.pop("target_left", None)
         self._settle(r, o["heal"])
+        if o["heal"] and not o["d"] and r["hp_after"] is not None and r["hp_before"] == r["hp_after"] \
+                and o["after"] is not o["before"]:
+            # a berry's page read after its heal: the record that page closed holds the net of hit and heal
+            self._unfold(o, {o.get("fixed", o.get("tside"))}, None)
         a, prev, max_hp = r["hp_after"], o["prev"], (mon or {}).get("max_hp")
         if not (o["d"] and max_hp and "hp" in r["unknown"] and a is not None and r["hp_before"] == a
                 and (o.get("sap") or o["after"] is not o["before"])):   # no later read: nothing says the page was late
@@ -638,10 +878,12 @@ class HitTracker:
                "target": target, "damage": None, "hp_before": hp, "hp_after": None, "crit": False,
                "effectiveness": "normal", "missed": False, "multi_hit_index": None, "source": kw.pop("source"),
                "text": text, "unknown": list(unknown)}
-        prev = self._prev if hit["source"] != "move" and self._prev and self._prev[1] == tside else None
-        self._open = {"hit": hit, "tside": tside, "before": before, "after": snap, "multi": None, "said": None,
+        if hit["source"] == "move" and not residual:
+            self._prev.pop(hit["side"], None)
+        prev = self._prev.get(tside) if hit["source"] != "move" else None
+        self._open = {"hit": hit, "page": text, "prior": self._snap, "tside": tside, "before": before, "after": snap, "multi": None, "said": None,
                       "heal": heal, "d": d, "residual": residual,
-                      "prev": prev[0] if prev and prev[0]["turn"] == self.turn else None,
+                      "prev": prev if prev and prev["turn"] == self.turn else None,
                       "tpid": (snap.get(tside) or {}).get("personality") if tside else None,
                       "ahp": None if user.get("late") else user.get("hp")}
 
@@ -650,6 +892,14 @@ class HitTracker:
         if o is None:
             return None
         h = o["hit"]
+        if self._unnamed_confusion(o):       # the one battler whose HP fell on it hurt itself
+            fell = [s for s in ("you", "foe") if (m := o["before"].get(s)) and (now := o["after"].get(s))
+                    and m.get("personality") == now.get("personality") and None not in (m.get("hp"), now.get("hp"))
+                    and now["hp"] < m["hp"]]
+            if len(fell) == 1:
+                m = o["before"][fell[0]]
+                self._name_confusion(h, m.get("nickname"), fell[0])
+                h["hp_before"], o["tside"], o["tpid"] = m["hp"], fell[0], m.get("personality")
         if o.get("self_move"):               # its user is its target: no hit on the other side (it can faint its user)
             self._own = (h, self_kind(self._effect, h["move"], o["said"]), o["ahp"])
             s = h["side"] if h["side"] in ("you", "foe") else None
@@ -658,11 +908,12 @@ class HitTracker:
             return None
         h["hp_after"] = (o["after"].get(o["tside"]) or {}).get("hp") if o["tside"] else None
         if o["tpid"] is not None and (o["after"].get(o["tside"]) or {}).get("personality") not in (None, o["tpid"]):
-            h["hp_after"], h["target_left"] = None, True    # forced out or switched: the seat's HP is another's
+            self._leaver(h, o, o["tside"], o["before"].get(o["tside"]))    # forced out or switched
         if o["multi"]:
             h["unknown"].append("multi_hit_split")      # one record for the whole volley: HP is not seen per hit
         self._settle_open(h, o, o["after"].get(o["tside"]) if o["tside"] else None)
         h["hp_before"] = h["hp_before"] or None      # 0: read after the KO, never the HP before it
+        self._judge(h, o, o["before"].get(o["tside"]) if o["tside"] else None)
         self._note_on(o["tside"], h, o, o["tpid"])
         self._closed.append(h)
         if h["hp_after"] == 0:
@@ -670,11 +921,14 @@ class HitTracker:
         if o.get("sap"):
             self._closed.append(self._sap(h, o, o["tside"], _other(o["tside"])))
         move = h["source"] == "move" and not o["residual"]
-        if move and not h["missed"] and h["effectiveness"] != "immune":
-            self.memory.hit(h["move"], h["side"], o["tpid"])
-        if h["source"] != "self":            # a foe the user's Explosion KOs after the user's faint is still its hit
-            self._prev = (h, o["tside"])
-        self._own = (h, self_kind(self._effect, h["move"], o["said"]), o["ahp"]) if move else None
+        if move and not h["missed"] and h["effectiveness"] != "immune" and not o.get("delayed"):
+            self.memory.hit(h["move"], h["side"], o["tpid"], sure=h["missed"] is False)
+        if h["source"] != "self" and o["tside"]:   # a foe the user's Explosion KOs after the user's faint is still its hit
+            self._prev[o["tside"]] = h
+            if h.get("target_left"):       # what comes next on the seat is another's
+                del self._prev[o["tside"]]
+        if h["source"] != "recoil":          # a recoil's cause is the move before it, also once it is closed
+            self._own = (h, self_kind(self._effect, h["move"], o["said"]), o["ahp"]) if move else None
         if move:
             self._volley = [h]
         return h
@@ -685,13 +939,18 @@ class HitTracker:
         return own if own and side != "unknown" and own[0]["side"] == side and own[0]["turn"] == self.turn else None
 
     def _carried(self, side: str, snap: dict, text: str) -> dict | None:
-        """The hit closed at the end of an earlier call, when it targeted `side` in this turn: a call can end between
-        "X used Y!" and "Z fainted!", and the faint still belongs to that move. A copy, so the hit already handed
-        out is not reported twice."""
-        prev, self._prev = self._prev, None
-        if prev is None or prev[1] != side or prev[0]["turn"] != self.turn:
+        """The last closed hit on `side` this turn, when it can be its faint: a call can end, or a record on the other
+        side (our recoil) can come, between "X used Y!" and "Z fainted!". One handed out by an earlier call is copied,
+        so it is not reported twice; one of this call that left its target alive is not the cause."""
+        prev = self._prev.pop(side, None)
+        ours = any(x is prev for x in self._closed)
+        if prev is None or prev["turn"] != self.turn or (ours and prev["hp_after"]):
             return None
-        h = {**prev[0], "unknown": [k for k in prev[0]["unknown"] if k != "hp"], "text": f"{prev[0]['text']} {text}".strip()}
+        h = prev if ours else dict(prev)
+        h["text"] = f"{prev['text']} {text}".strip()
+        if ours and h["hp_after"] == 0:
+            return h
+        h["unknown"] = [k for k in prev["unknown"] if k != "hp"]
         cur = (snap.get(side) or {}).get("hp")
         h["hp_after"] = cur
         if h["hp_before"] is not None and cur is not None and h["hp_before"] > cur:
@@ -721,11 +980,19 @@ class HitTracker:
             o["hit"]["hp_before"] = tgt.get("hp")
             o["hit"]["unknown"] += ["damage"] if tgt.get("late") else []
         carried = kind = None
-        if o is None and side != "unknown":
+        # the open hit is this faint's only when it hit this Pokemon, not one that has left the seat since
+        other = o is None or o["tside"] != side or o.get("self_move") or \
+            None not in (pid := (snap.get(side) or {}).get("personality"), o["tpid"]) and pid != o["tpid"]
+        if side != "unknown" and other:
+            self._close()
             carried = self._carried(side, snap, text)
         if carried is not None:
-            hit, att = carried, carried["side"]
-        elif o is None or o["tside"] != side or o.get("self_move"):
+            hit = carried
+            if hit["source"] == "recoil" and (own := self._own_move(side)):
+                by_own_move(hit, own[0])
+                kind = "recoil"
+            att = hit["side"]
+        elif other:
             self._close()
             tgt = snap.get(side) or {}
             own = self._own_move(side)
@@ -750,10 +1017,10 @@ class HitTracker:
             att = o["hit"]["side"]
             hit = self._close()
         self.memory.faint(side)
-        self._fell.add((snap.get(side) or {}).get("personality"))
+        self._fell.add((snap.get(side) or self._snap.get(side) or {}).get("personality"))   # a failed read: the last page's
         ev = {"type": {"foe": "ko", "you": "faint"}.get(side, "faint_unknown"), "hit": hit,
               # a hit with no attacker (a Leech Seed sap) names a side, not who is on that seat now
-              "attacker": snap.get(att) if att in ("you", "foe") and hit["attacker"] is not None else None, "target": snap.get(side),
+              "attacker": still_out(hit, snap.get(att)) if att in ("you", "foe") and hit["attacker"] is not None else None, "target": snap.get(side),
               "turn": self.turn, "personality": (snap.get(side) or {}).get("personality")}
         # attacker is null by design for residual/other causes; side null means the text named no known battler
         ev["unknown"] = [k for k in ("personality", "target") if ev[k] is None] + (

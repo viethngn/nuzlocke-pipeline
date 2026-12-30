@@ -25,7 +25,7 @@ from pipeline.battle.screen import flat
 from pipeline.battle.switch import SETTLE_FRAMES
 from pipeline.rom.charmap import decode_text
 from pipeline.rom.tables import POCKET_NAMES
-from pipeline.state.bag import read_bag
+from pipeline.state.bag import bag_counts, pick_id, read_bag
 from pipeline.world.rom_image import ROM_BASE
 
 PARTY_TARGET, BAG_TARGET, MOVE_TARGET = 1, 4, 5     # ItemInfo.type: ITEM_USE_PARTY_MENU, _BAG_MENU, _PARTY_MENU_MOVES
@@ -46,10 +46,17 @@ class ItemMixin:
                 miss.append("symbol:gTextPrinters")
         return miss
 
+    def _item_id(self, name: str) -> int | None:
+        """The item called `name`; of two items with one name, the one in the bag."""
+        ids = self.tables.item_ids(name) if hasattr(self.tables, "item_ids") else []
+        if len(ids) < 2:
+            return self.tables.item_id(name)
+        return pick_id(ids, bag_counts(read_bag(self.client, self.profile, {})) or {})
+
     def _check_item(self, action: dict, st):
         """(reason, hint) refusing the item action before any press, or (None, info) with what the press path needs."""
         name, target = action["item"], action.get("target")
-        iid = self.tables.item_id(name) if isinstance(name, str) else None
+        iid = self._item_id(name) if isinstance(name, str) else None
         if iid is None:
             return ("unknown_item", f"no item {name!r}; nothing was pressed"), None
         it = self.tables.item(iid)
@@ -191,7 +198,7 @@ class ItemMixin:
         idx = next((i for i, m in enumerate(party) if m is not None and m.personality == pers), None)
         if idx is None:
             return fail("the target is not in the party menu; nothing was chosen (the party menu is still open)")
-        if self._pm_cursor_to(call, idx, len(party)) or not self._cursor_is(pers, idx):
+        if self._pm_cursor_to(call, idx, party) or not self._cursor_is(pers, idx):
             return fail("the party cursor is not on the target (checked by personality); A was not pressed, the "
                         "party menu is still open")
         before = self._printers()

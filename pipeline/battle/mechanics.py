@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import functools
 import re
+from copy import copy
 from types import SimpleNamespace
 
 from pipeline.rom.engine import load_engine_data
@@ -145,7 +146,7 @@ for _k, _s in _STATS.items():
     EFFECT_MAP[f"EFFECT_{_k}_DOWN_2"] = ("drop", _s, 2)
 
 # Stat-stage changes on the user, by effect (expansion 1.9.3 battle scripts). Where the game's raise depends on a fact
-# not checked here (sun for Growth, Plus/Minus, Grass type, a held Berry, the Ghost type for Curse) the larger raise is
+# not checked here (sun for Growth, Plus/Minus, Grass type, a held Berry) the larger raise is
 # listed: the foe's worst case. Left out: Acupressure (a random stat), Psych Up and the swaps (copied stages), and
 # moves that raise only an ally or the target (Aromatic Mist, Coaching, Decorate, Swagger, Flatter).
 _ALL5 = ("atk", "def", "spa", "spd", "spe")
@@ -167,7 +168,7 @@ SETUP_STAGES: dict[str, dict[str, int]] = {
     "EFFECT_VICTORY_DANCE": {"atk": 1, "def": 1, "spe": 1}, "EFFECT_FILLET_AWAY": {"atk": 2, "spa": 2, "spe": 2},
     "EFFECT_CLANGOROUS_SOUL": dict.fromkeys(_ALL5, 1), "EFFECT_NO_RETREAT": dict.fromkeys(_ALL5, 1),
     "EFFECT_EXTREME_EVOBOOST": dict.fromkeys(_ALL5, 2), "EFFECT_GEOMANCY": {"spa": 2, "spd": 2, "spe": 2},
-    "EFFECT_CURSE": {"atk": 1, "def": 1, "spe": -1},      # a Ghost user curses instead: shown as the raise
+    "EFFECT_CURSE": {"atk": 1, "def": 1, "spe": -1},      # not a Ghost user's: setup_stages(types=)
     "EFFECT_ROTOTILLER": {"atk": 1, "spa": 1}, "EFFECT_FLOWER_SHIELD": {"def": 1},
     "EFFECT_GEAR_UP": {"atk": 1, "spa": 1}, "EFFECT_MAGNETIC_FLUX": {"def": 1, "spd": 1},
 }
@@ -178,11 +179,17 @@ SETUP_STAGES_GEN3: dict[str, dict[str, int] | None] = {
     "EFFECT_MINIMIZE": {"eva": 1}, "EFFECT_STOCKPILE": None, "EFFECT_CHARGE": None}
 
 
-def setup_stages(gen: int = 9) -> dict[str, dict[str, int]]:
-    """SETUP_STAGES as the mechanics generation `gen` plays it."""
-    if gen > 3:
-        return SETUP_STAGES
-    return {e: st for e, st in {**SETUP_STAGES, **SETUP_STAGES_GEN3}.items() if st}
+def ghost_curse(effect: str | None, types) -> bool:
+    """Curse by a user of `types` (its current ones) is the Ghost's: it pays HP and curses its target, no stat changes."""
+    return effect == "EFFECT_CURSE" and "Ghost" in types
+
+
+def setup_stages(gen: int = 9, types=()) -> dict[str, dict[str, int]]:
+    """SETUP_STAGES as the mechanics generation `gen` plays it for a user of `types` (a Ghost's Curse raises nothing)."""
+    table = SETUP_STAGES if gen > 3 else {e: st for e, st in {**SETUP_STAGES, **SETUP_STAGES_GEN3}.items() if st}
+    return {e: st for e, st in table.items() if not ghost_curse(e, types)} if "Ghost" in types else table
+
+
 # A raise with no fixed stage, as a foe's worst case for us: (stages, what is assumed). Not in SETUP_STAGES: our own
 # use of it is not described as these raises.
 FOE_WORST_RAISE = {"EFFECT_ACUPRESSURE": ({"atk": 2, "spa": 2, "spe": 2},
@@ -225,12 +232,14 @@ def _gen_rules(g: int) -> dict:
         "burn_halves_facade": g <= 5,
         "gale_wings_needs_full_hp": g >= 7,
         "illuminate_ignores_eva": g >= 9,
+        "teleport_switches": g >= 8,          # expansion B_TELEPORT_BEHAVIOR: the player's Teleport is a Baton Pass
         # crash on a miss (High Jump Kick): Gen 5+ half the user's max HP; Gen 3-4 half the damage it would have dealt
         # (the Gen 5 change to the crash rule of High Jump Kick and Jump Kick; Gen 4 also caps it at half the target's
         # max HP, which this ignores: the larger figure is shown)
         "crash_half_max_hp": g >= 5,
         "ghost_escapes": g >= 6,               # expansion B_GHOSTS_ESCAPE: a Ghost flees any wild battle, never trapped
         "shadow_tag_escapes_shadow_tag": g >= 4,   # expansion B_SHADOW_TAG_ESCAPE
+        "leaf_guard_stops_rest": g >= 5,       # expansion B_LEAF_GUARD_PREVENTS_REST
     }
 
 
@@ -243,7 +252,7 @@ GEN_CONFIGS = {"crit_stage_chances": "B_CRIT_CHANCE", "crit_mult": "B_CRIT_MULTI
                "powder_grass_immune": "B_POWDER_GRASS", "prankster_dark_immune": "B_PRANKSTER_DARK_TYPES",
                "crash_half_max_hp": "B_RECOIL_IF_MISS_DMG", "toxic_poison_user_never_misses": "B_TOXIC_NEVER_MISS",
                "gale_wings_needs_full_hp": "B_GALE_WINGS", "shadow_tag_escapes_shadow_tag": "B_SHADOW_TAG_ESCAPE",
-               "illuminate_ignores_eva": "B_ILLUMINATE_EFFECT"}
+               "illuminate_ignores_eva": "B_ILLUMINATE_EFFECT", "teleport_switches": "B_TELEPORT_BEHAVIOR"}
 # rules only an engine with battle_config data (1.15.2 on) gets: rule -> (config, its value at a gen). Elsewhere the
 # consumers keep their old defaults (burn 1/16, spread x0.75), vanilla and 1.9.3 included (D-533 fix round 2)
 CONFIG_RULES = {
@@ -263,21 +272,29 @@ CATCH_CONFIGS = ("B_INCAPACITATED_CATCH_BONUS", "B_LOW_LEVEL_CATCH_BONUS", "B_MI
 
 
 # the Gen 3 badge boosts preview leaves out: each only makes the shown numbers err on the safe side
-BADGE_BOOST_SAFE_SIDE = ("Gen 3 badge boosts to your Defense, Sp. Def and Speed (x1.1) are not modelled: the foe's "
-                         "damage is shown a little high and your speed a little low")
+BADGE_BOOST_SAFE_SIDE = ("Gen 3 badge boosts to your Defense and Sp. Def (x1.1) are not modelled: the foe's damage is "
+                         "shown a little high")
+SPEED_BOOST_UNREAD = ("badges unread: a Gen 3 badge boost (x1.1) to your Speed would change who is first (shown as the "
+                      "worse for you)")
+BADGES_UNREAD = ("badges unread: your Attack, Sp. Atk and Speed may carry a Gen 3 badge boost (x1.1); the rows' "
+                 "could_be_up_to include it, the order is shown as the worse for you")
+# the battles with no badge boost (hns src/battle_util.c:9147, include/constants/battle.h): LINK, EREADER_TRAINER,
+# RECORDED_LINK, SECRET_BASE and FRONTIER (Tower, Dome, Palace, Arena, Factory, Pike, Pyramid)
+NO_BADGE_BOOST_BATTLES = 1 << 1 | 1 << 11 | 1 << 25 | 1 << 27 | 1 << 8 | 0x3F << 16
 
 
 def badge_boost(profile, cfg: dict) -> dict | None:
     """B_BADGE_BOOST at GEN_3 or lower (hns src/battle_util.c:9135-9157): {"mod": the UQ4.12 x1.1 (x1.125 below
-    GEN_3), "atk"/"spa": the badge number whose flag raises the player's Attack / Sp. Atk (None: unread)}; None from
-    Gen 4."""
+    GEN_3), "atk"/"spa"/"spe": the badge number whose flag raises the player's Attack / Sp. Atk / Speed (None:
+    unread)}; None from Gen 4."""
     if cfg["configs"].get("B_BADGE_BOOST", 9) > 3:
         return None
     from pipeline.state.reader import _engine_badge_flags
     bf = list((getattr(profile, "mechanics", None) or {}).get("badge_flags") or _engine_badge_flags(profile) or [])
     flags = cfg.get("badge_boost_flags") or {}
     out = {"mod": int((1.125 if cfg["configs"]["B_BADGE_BOOST"] < 3 else 1.1) * 4096 + 0.5)}  # UQ_4_12(n)
-    for stat, name in (("atk", "B_FLAG_BADGE_BOOST_ATTACK"), ("spa", "B_FLAG_BADGE_BOOST_SPATK")):
+    for stat, name in (("atk", "B_FLAG_BADGE_BOOST_ATTACK"), ("spa", "B_FLAG_BADGE_BOOST_SPATK"),
+                       ("spe", "B_FLAG_BADGE_BOOST_SPEED")):
         out[stat] = bf.index(flags[name]) + 1 if flags.get(name) in bf else None    # None: which badge is unread
     return out
 
@@ -305,6 +322,10 @@ def rules_for(profile) -> dict:
         rules.update({k: GEN_RULES[cv[b]][k] for k, b in GEN_CONFIGS.items() if cv[b] in GEN_RULES})
         rules.update({k: f(cv[b]) for k, (b, f) in CONFIG_RULES.items() if cv[b] in GEN_RULES})
         rules["ball_gens"] = {ball: cv[b] for ball, b in BALL_CONFIGS.items() if cv[b] in GEN_RULES}
+        rules["speed_stages_first"] = True       # effective_speed: 1.15.2 applies the stage before the ability
+        # 1.15.2 only: Sweet Veil and Shields Down stop Rest (hns src/battle_script_commands.c:14940), Psych Up copies
+        # Focus Energy (B_PSYCH_UP_CRIT_RATIO, GEN_LATEST by default), CanBattlerEscape has no Shed Shell
+        rules["sweet_veil_stops_rest"] = rules["psych_up_copies_crit"] = rules["shed_shell_never_runs"] = True
         rules["catch_configs"] = {b: cv[b] for b in CATCH_CONFIGS}
         if (boost := badge_boost(profile, cfg)) is not None:
             rules["badge_boost"] = boost
@@ -365,7 +386,27 @@ def _weather(field) -> str | None:
 
 
 def _ab(mon) -> str:
+    """Its ability in effect: "suppressed" under Gastro Acid (the engine's GetBattlerAbility: none), "" when unread."""
+    if (getattr(mon, "volatile", None) or {}).get("gastro_acid"):
+        return "suppressed"
     return _n(getattr(mon, "ability", ""))
+
+
+_MOLD = {"moldbreaker", "teravolt", "turboblaze"}
+# moves that ignore the target's ability as Mold Breaker does (expansion 1.9.3 ignoresTargetAbility)
+_IGNORES_ABILITY = {"sunsteelstrike", "moongeistbeam", "photongeyser", "searingsunrazesmash",
+                    "menacingmoonrazemaelstrom", "lightthatburnsthesky"}
+
+
+def breaks_abilities(user, mv: dict, target=None) -> bool | None:
+    """True: the hit ignores the target's ability (Mold Breaker, Teravolt, Turboblaze, or a move such as Sunsteel
+    Strike); None: the attacker's ability is unread, so it may. Gastro Acid takes the user's ability, not the move's.
+    False against a `target` that holds an Ability Shield."""
+    if _item(target) == "abilityshield":
+        return False
+    if _n(mv.get("name")) in _IGNORES_ABILITY:
+        return True
+    return _ab(user) in _MOLD if _ab(user) else None
 
 
 def _item(mon) -> str:
@@ -374,11 +415,11 @@ def _item(mon) -> str:
 
 def _grounded(mon, field: dict | None = None) -> bool:
     """On the ground: Gravity, Smack Down, Ingrain and an Iron Ball ground it; Flying, Levitate, an Air
-    Balloon, Magnet Rise and Telekinesis lift it."""
-    vol = mon.volatile or {}
-    if (field or {}).get("gravity") or vol.get("smack_down") or vol.get("ingrain") or _item(mon) == "ironball":
+    Balloon, Magnet Rise and Telekinesis lift it; an item only while it works (IsBattlerGrounded)."""
+    vol, item = getattr(mon, "volatile", None) or {}, _held(mon, mon, field)
+    if (field or {}).get("gravity") or vol.get("smack_down") or vol.get("ingrain") or item == "ironball":
         return True
-    return not ("Flying" in mon.types or _ab(mon) == "levitate" or _item(mon) == "airballoon"
+    return not ("Flying" in mon.types or _ab(mon) == "levitate" or item == "airballoon"
                 or vol.get("magnet_rise") or vol.get("telekinesis"))
 
 
@@ -392,32 +433,52 @@ _POWER_ITEMS = {"machobrace", "powerweight", "powerbracer", "powerbelt", "powerl
                 "powerband", "poweranklet"}
 
 
-def effective_speed(mon, side: str, field: dict, rules: dict) -> float:
-    spd = mon.stats["spe"] * stage_mult(_boost(mon, "spe"))
+def speed_rules(rules: dict, owned: list | None, field: dict) -> tuple[dict, bool]:
+    """(`rules` with `speed_boost`: the badge boost effective_speed gives our side, or None; whether its badge is
+    unread). `owned`: the badge numbers, None unread. Unread: whichever is worse for us, the boost only in Trick Room."""
+    if not (boost := rules.get("badge_boost")):
+        return rules, False
+    unread = owned is None or boost.get("spe") is None
+    on = bool((field or {}).get("trick_room")) if unread else boost["spe"] in owned
+    return {**rules, "speed_boost": boost["mod"] if on else None}, unread
+
+
+def effective_speed(mon, side: str, field: dict, rules: dict) -> int:
+    """The game's integer Speed, cut to a whole number at every step: ability, stage (1.15.2 on,
+    rules["speed_stages_first"]: the stage first), our badge boost (speed_rules), held item, Tailwind, paralysis (hns and
+    1.9.3 src/battle_main.c GetBattlerTotalSpeedStat, vanilla GetWhoStrikesFirst)."""
+    spd, stage = mon.stats["spe"], max(-6, min(6, _boost(mon, "spe")))
+    up, down = 10 + 5 * max(stage, 0), 10 - 5 * min(stage, 0)       # gStatStageRatios
     ab, item = _ab(mon), _item(mon)
     st = (mon.status or {}).get("name")
-    if ab == "quickfeet" and st:
-        spd *= 1.5
-    elif st == "par":
-        spd *= rules["para_speed"]
-    if item == "choicescarf":
-        spd *= 1.5
-    elif item == "ironball" or item in _POWER_ITEMS:
-        spd *= 0.5
-    elif item == "quickpowder" and _n(mon.name) == "ditto":
-        spd *= 2
+    if rules.get("speed_stages_first"):
+        spd = spd * up // down
     w = _weather(field)
     terrain = _n((field or {}).get("terrain") or "")
     if (ab == "swiftswim" and w == "rain") or (ab == "chlorophyll" and w == "sun") \
             or (ab == "sandrush" and w == "sand") or (ab == "slushrush" and w == "hail") \
             or (ab == "surgesurfer" and "electric" in terrain):
         spd *= 2
+    if ab == "quickfeet" and st:
+        spd = spd * 150 // 100
+    if ab == "slowstart":
+        spd //= 2
+    if not rules.get("speed_stages_first"):
+        spd = spd * up // down
     if ab == "unburden" and (mon.volatile or {}).get("unburden"):
         spd *= 2
-    if ab == "slowstart":
-        spd *= 0.5
+    if side == "you" and (mod := rules.get("speed_boost")):
+        spd = (mod * spd + 2047) // 4096       # uq4_12_multiply_by_int_half_down
+    if item == "choicescarf":
+        spd = spd * 150 // 100
+    elif item == "ironball" or item in _POWER_ITEMS:
+        spd //= 2
+    elif item == "quickpowder" and _n(mon.name) == "ditto":
+        spd *= 2
     if ((field or {}).get("side") or {}).get(side, {}).get("tailwind"):
         spd *= 2
+    if st == "par" and ab != "quickfeet":
+        spd = int(spd * rules["para_speed"])
     return spd
 
 
@@ -523,7 +584,7 @@ def priority_blocked(user, move, target, field: dict, rules: dict) -> str | None
     if "psychic" in _n((field or {}).get("terrain") or "") and _grounded(target, field):
         return "Psychic Terrain protects a grounded target from priority moves"
     guard = _PRIORITY_GUARD.get(_ab(target))
-    if guard and _ab(user) not in _MOLD:
+    if guard and not breaks_abilities(user, mv, target):
         return f"{guard} blocks priority moves"
     return None
 
@@ -534,12 +595,12 @@ def flinch_chance(user, move, target) -> float:
     in expansion 1.9.3: chance 100, not 0) or under Sheer Force; else 10% from King's Rock / Razor Fang / Stench on a
     damaging move. shortcut: Serene Grace is not applied to King's Rock and Shield Dust does not stop it."""
     mv = norm_move(move)
-    ua, ta = _ab(user), _ab(target)
-    if mv["category"] == "status" or (ta == "innerfocus" and ua not in _MOLD):
+    ua, ta = _ab(user), "" if breaks_abilities(user, mv, target) else _ab(target)
+    if mv["category"] == "status" or ta == "innerfocus":
         return 0.0
     own = [s.get("chance", 0) or 100 for s in mv["secondary"] if s.get("effect") == _FLINCH and not s.get("self")]
     if own:
-        if ua == "sheerforce" or (ta == "shielddust" and ua not in _MOLD) or _item(target) == "covertcloak":
+        if ua == "sheerforce" or ta == "shielddust" or _item(target) == "covertcloak":
             return 0.0
         return min(100, max(own) * (2 if ua == "serenegrace" else 1)) / 100
     if _item(user) in ("kingsrock", "razorfang") or ua == "stench":
@@ -640,7 +701,53 @@ def hit_chance(attacker, defender, move, field: dict, rules: dict,
 # -- running from a wild battle ----------------------------------------------------------------
 
 _TRAPS = {"cant_escape": "Mean Look or a move like it", "wrapped": "a binding move", "bound": "a binding move",
-          "ingrain": "Ingrain", "octolock": "Octolock", "sky_dropped": "Sky Drop"}
+          "ingrain": "Ingrain", "sky_dropped": "Sky Drop"}      # Octolock sets cant_escape
+
+
+def trapped(me, foes: list, rules: dict, field: dict | None = None, run: bool = False) -> tuple[str | None, str | None]:
+    """(what holds `me` in, None when nothing known does; why that is unknown, else None), for a switch or RUN (`run`)
+    (expansion 1.9.3 and 1.15.2 src/battle_util.c IsAbilityPreventingEscape, CanBattlerEscape): never a Ghost (rules);
+    a living foe's Shadow Tag, its Arena Trap on a grounded `me`, its Magnet Pull on a Steel one; else a trap on it
+    (`me.volatile`: Mean Look, No Retreat, binding, Ingrain, Sky Drop; Fairy Lock in `field`). A Shed Shell
+    that works (`_held`) frees from the traps on it (RUN: not on 1.15.2); for a switch the game takes the raw item against
+    the abilities, so one that is suppressed still frees from those (hns src/battle_main.c:4506-4518, 1.9.3 :4326). A
+    trap whose value is None is unread."""
+    if "Ghost" in (me.types or []) and rules.get("ghost_escapes"):
+        return None, None
+    ab, vol, abilities = _ab(me), me.volatile or {}, [_ab(m) for m in foes if m.hp > 0]
+    gas = (field or {}).get("neutralizing_gas") or "neutralizinggas" in (ab, *abilities)
+    fld = {**(field or {}), "neutralizing_gas": gas}
+    # the item alone matters to `_held` here: its opponent only counts for a Berry
+    shell = _held(me, me, fld) == "shedshell" and not (run and rules.get("shed_shell_never_runs"))
+    if gas or _item(me) == "shedshell" and not run:     # no trapping ability works then
+        abilities = []
+    for fab in abilities:
+        why = ("the foe's Shadow Tag" if fab == "shadowtag" and not (ab == "shadowtag" and rules.get(
+                   "shadow_tag_escapes_shadow_tag")) else
+               "the foe's Arena Trap (you are on the ground)" if fab == "arenatrap" and _grounded(me, field) else
+               "the foe's Magnet Pull (you are Steel)" if fab == "magnetpull" and "Steel" in (me.types or []) else None)
+        if why:
+            return why, None
+    if not shell:
+        traps = {**{w: vol[k] for k, w in _TRAPS.items() if k in vol}, **(
+            {"Fairy Lock": fld["fairy_lock"]} if "fairy_lock" in fld else {})}
+        if why := next((f"you are trapped by {w}" for w, v in traps.items() if v), None):
+            return why, None
+        if unread := [w for w, v in traps.items() if v is None]:
+            return None, (f"unread whether {' or '.join(dict.fromkeys(unread))} traps you (memory does not "
+                          "show it, and the battle text that would is lost or names no position)")
+    if not all(abilities):
+        return None, "the foe's ability is unread: Shadow Tag, Arena Trap or Magnet Pull would hold you in"
+    return None, None
+
+
+def switch_trap(me, foes: list, rules: dict, field: dict | None = None) -> dict:
+    """{"switch_blocked": why}, {"switch_unknown": why} or {} when the game lets `me` switch out (`trapped`; Smoke Ball
+    and Run Away do not help)."""
+    if me.hp <= 0:
+        return {}
+    why, unknown = trapped(me, foes, rules, field)
+    return {"switch_blocked": why} if why else {"switch_unknown": unknown} if unknown else {}
 
 
 def run_odds(me, foe, tries: int | None, rules: dict, field: dict | None = None) -> dict:
@@ -648,13 +755,13 @@ def run_odds(me, foe, tries: int | None, rules: dict, field: dict | None = None)
     src/battle_main.c IsRunningFromBattleImpossible, src/battle_util.c TryRunFromBattle, IsAbilityPreventingEscape,
     CanBattlerEscape): blocked in the game's first battle (`field["first_battle"]`); sure for a Smoke Ball, a Ghost (rules) or Run Away, whatever traps it; then blocked by the
     foe's Shadow Tag, its Arena Trap on a grounded runner, its Magnet Pull on a Steel runner, or a trap on us
-    (`me.volatile`: Mean Look, binding, Ingrain, Sky Drop; Fairy Lock in `field`; a Shed Shell frees from those; a
+    (`me.volatile`: Mean Look, binding, Ingrain, Sky Drop; Fairy Lock in `field`; a Shed Shell frees from those, not on 1.15.2; a
     trap whose value is None is unread: unknown); else odds = (our Speed x 128 / foe Speed + 30 x tries) mod 256 (a
     u8), chance odds / 256, sure when our Speed is not lower. The Speeds are the raw stats (stat stages and paralysis
     do not count). `tries`: this battle's earlier tries that reached the formula; None when unknown.
     {"chance", "tries", "next_chance"} plus `sure`, `blocked` or `unknown` (why chance is None)."""
     out: dict = {"tries": tries}
-    ab, fab, vol, fld = _ab(me), _ab(foe), me.volatile or {}, field or {}
+    ab, fld = _ab(me), field or {}
 
     def unknown(why: str) -> dict:
         return {**out, "chance": None, "next_chance": None, "unknown": why}
@@ -666,23 +773,11 @@ def run_odds(me, foe, tries: int | None, rules: dict, field: dict | None = None)
         return {**out, "chance": 1.0, "next_chance": 1.0, "sure": "Ghost type"}
     if ab == "runaway":
         return {**out, "chance": 1.0, "next_chance": 1.0, "sure": "Run Away"}
-    why = ("the foe's Shadow Tag" if fab == "shadowtag" and not (ab == "shadowtag" and rules.get(
-               "shadow_tag_escapes_shadow_tag")) else
-           "the foe's Arena Trap (you are on the ground)" if fab == "arenatrap" and _grounded(me, field) else
-           "the foe's Magnet Pull (you are Steel)" if fab == "magnetpull" and "Steel" in (me.types or []) else None)
-    unread = []
-    if why is None and _item(me) != "shedshell":
-        traps = {**{w: vol[k] for k, w in _TRAPS.items() if k in vol}, **(
-            {"Fairy Lock": fld["fairy_lock"]} if "fairy_lock" in fld else {})}
-        why = next((f"you are trapped by {w}" for w, v in traps.items() if v), None)
-        unread = [w for w, v in traps.items() if v is None]
+    why, unread = trapped(me, [foe], rules, field, run=True)
     if why:
         return {**out, "chance": 0.0, "next_chance": 0.0, "blocked": why}
     if unread:
-        return unknown(f"unread whether {' or '.join(dict.fromkeys(unread))} traps you (a server restart lost the "
-                       "battle text and memory does not hold it)")
-    if not fab:
-        return unknown("the foe's ability is unread: Shadow Tag, Arena Trap or Magnet Pull would block running")
+        return unknown(unread)
     mine, theirs = me.stats["spe"], foe.stats["spe"]
     if mine >= theirs:
         return {**out, "chance": 1.0, "next_chance": 1.0}
@@ -704,7 +799,7 @@ def crit_chance(user, target, move, rules: dict, target_side: dict | None = None
     ignores)."""
     mv = norm_move(move)
     if (target_side or {}).get("lucky_chant") or (
-            _ab(target) in ("battlearmor", "shellarmor") and _ab(user) not in _MOLD):
+            _ab(target) in ("battlearmor", "shellarmor") and not breaks_abilities(user, mv, target)):
         return 0.0
     if "always_crit" in mv["flags"] or (user.volatile or {}).get("laser_focus") or (
             _ab(user) == "merciless" and (target.status or {}).get("name") in ("psn", "tox")):
@@ -799,7 +894,6 @@ def act_chance(mon, rules: dict, move=None, cond=None, side=None) -> dict:
 
 # -- status moves --------------------------------------------------------------------------------
 
-_MOLD = {"moldbreaker", "teravolt", "turboblaze"}
 _STATUS_ABILITIES = {
     "slp": {"insomnia", "vitalspirit", "sweetveil", "comatose", "purifyingsalt", "shieldsdown"},
     "psn": {"immunity", "pastelveil", "comatose", "purifyingsalt", "shieldsdown"},
@@ -810,11 +904,11 @@ _STATUS_ABILITIES = {
 }
 
 
-def _status_block(user, target, kind: str, rules: dict, field: dict | None,
+def _status_block(user, target, kind: str, mv: dict, rules: dict, field: dict | None,
                   target_side: str = "foe") -> tuple[str | None, bool]:
     """(reason the primary status `kind` can't land, uncertain) from types/abilities/field."""
     ab = _ab(target)
-    ignore = _ab(user) in _MOLD
+    ignore = breaks_abilities(user, mv, target)
     types = target.types
     if kind in ("psn", "tox") and ("Poison" in types or "Steel" in types) and _ab(user) != "corrosion":
         return f"{'/'.join(t for t in types if t in ('Poison', 'Steel'))}-type can't be poisoned", False
@@ -845,20 +939,160 @@ def _status_block(user, target, kind: str, rules: dict, field: dict | None,
     return None, bool(field is not None and not known)
 
 
+def _held(mon, opp, field: dict | None) -> str:
+    """Its held item while it works: "" under Klutz, Embargo, Magic Room; a Berry also under the opponent's Unnerve.
+    Neutralizing Gas (`field`) takes Klutz and Unnerve away."""
+    item, vol = _item(mon), getattr(mon, "volatile", None) or {}
+    off = vol.get("embargo") or (field or {}).get("magic_room") or not (field or {}).get("neutralizing_gas") and (
+        _ab(mon) == "klutz" or item.endswith("berry") and _ab(opp) in (
+            "unnerve", "asoneicerider", "asoneshadowrider", "asone"))
+    return "" if off else item
+
+
+def _stages(mon) -> str:
+    return ", ".join(f"{s} {v:+d}" for s, v in (mon.boosts or {}).items() if v) or "none"
+
+
+def _rest_check(user, target, f: dict, rules: dict, ally=None, others=()) -> dict:
+    """Rest (hns src/battle_move_resolution.c:1196, src/battle_script_commands.c Cmd_trysetrest, :14940; 1.9.3
+    BattleScript_EffectRest): what stops it, else its heal, the sleep and a berry that ends it. Doubles: `ally` the
+    user's living partner, `others` the living battlers besides the two."""
+    no = lambda why: {"works": False, "why": why}  # noqa: E731
+    ab, st = _ab(user), user.status or {}
+    naps = 1 if ab == "earlybird" else 2        # set to 3, counted down (2 a turn for Early Bird) before each move
+    if ab == "comatose" or st.get("name") == "slp" and st.get("sleep_turns", 0) > (2 if ab == "earlybird" else 1):
+        return no("fails: already asleep")
+    if ab in ("insomnia", "vitalspirit", "purifyingsalt") or ab == "sweetveil" and rules.get("sweet_veil_stops_rest") \
+            or ab == "leafguard" and _weather(f) == "sun" and rules.get("leaf_guard_stops_rest"):
+        return no(f"fails: its {user.ability} prevents sleep")
+    if ally is not None and _ab(ally) == "sweetveil" and rules.get("sweet_veil_stops_rest"):
+        return no(f"fails: its ally's {ally.ability} prevents sleep")
+    if any((m.volatile or {}).get(k) for m in (user, target, *others) for k in ("uproar_turns", "uproar")) \
+            and not (ab == "soundproof" and rules.get("gen", 9) < 5):
+        return no("fails: an uproar keeps everyone awake")
+    terrain = _n(f.get("terrain") or "")
+    if (t := next((t for t in ("electric", "misty") if t in terrain), None)) and _grounded(user, f):
+        return no(f"fails: {t.title()} Terrain keeps a grounded user awake")
+    berry = _held(user, target, f)
+    cured = ", cures its status" if st.get("name") else ""
+    full = user.hp >= user.max_hp
+    why = f"heals the user fully{'' if full else f' ({user.hp} -> {user.max_hp} HP)'}{cured}" + (
+        f"; its {user.item} wakes it at once and is used up: one full heal with no turn asleep"
+        if berry in ("chestoberry", "lumberry") else f", then it sleeps {naps} turn{'s' * (naps > 1)}")
+    if full:
+        return no(f"fails at full HP, as it is now; once the user has lost HP it {why}")
+    if ab == "shieldsdown" and rules.get("sweet_veil_stops_rest"):
+        return {"works": "unknown", "why": f"fails in its Meteor Form (Shields Down); else {why}"}
+    return {"works": True, "why": why if f.get("known") else f"probably {why} (weather/terrain not read)"}
+
+
+def roost_types(types) -> list[str]:
+    """The types of a Flying Pokemon until the end of the turn its Roost worked (expansion 1.9.3 and 1.15.2 GetBattlerTypes)."""
+    # shortcut: B_ROOST_PURE_FLYING at its default (a pure Flying type turns Normal), read it if a hack sets it to Gen 4
+    return [t for t in types if t != "Flying"] or ["Normal"]
+
+
+_SUN_HEALS = {"EFFECT_MORNING_SUN", "EFFECT_SYNTHESIS", "EFFECT_MOONLIGHT"}
+_HEALS = {"EFFECT_RESTORE_HP", "EFFECT_SOFTBOILED", "EFFECT_ROOST", "EFFECT_SHORE_UP", "EFFECT_SWALLOW", *_SUN_HEALS}
+
+
+def _heal_check(user, target, eff: str, f: dict) -> dict:
+    """A move that heals its own user (hns src/battle_script_commands.c:7401 Cmd_tryhealhalfhealth, :9482
+    Cmd_recoverbasedonsunlight, :7587 Swallow; the same in 1.9.3 and vanilla): how much, and that it fails at full HP."""
+    full = user.hp >= user.max_hp
+    if eff == "EFFECT_SWALLOW":
+        rule = "heals 1/4, 1/2 or all of its max HP after 1, 2 or 3 Stockpiles and fails with none (the count is not tracked)"
+        return {"works": False, "why": f"fails at full HP, as it is now; else it {rule}"} if full else \
+            {"works": "unknown", "why": rule}
+    w = None if f.get("weather_suppressed") else f.get("weather")
+    kind = _weather({"weather": w})
+    n, part = user.max_hp // 2, "1/2"
+    if eff == "EFFECT_SHORE_UP":
+        if kind == "sand":
+            n, part = 20 * user.max_hp // 30, "2/3, in a sandstorm,"
+    elif eff in _SUN_HEALS and w and _held(user, target, f) != "utilityumbrella":
+        n, part = (20 * user.max_hp // 30, "2/3, in sun,") if kind == "sun" else (user.max_hp // 4, f"1/4, in {w},")
+    amount = f"heals {max(1, n)} HP ({part} of its max HP)"
+    if not f.get("known") and eff in (*_SUN_HEALS, "EFFECT_SHORE_UP"):
+        amount = f"probably {amount} (weather not read)"
+    if full:
+        return {"works": False, "why": f"fails at full HP, as it is now; once it has lost HP it {amount}"}
+    why = f"{amount}: {user.hp} -> {min(user.max_hp, user.hp + max(1, n))} HP"
+    if eff == "EFFECT_ROOST" and "Flying" in user.types:
+        after = copy(user)
+        after.types = roost_types(user.types)
+        why += (f"; until the end of this turn it is {'/'.join(after.types)}, not Flying"
+                + (", and on the ground" if _grounded(after, f) else "") + ", for moves that come after it")
+    return {"works": True, "why": why}
+
+
+_SCREEN_MOVES = {"EFFECT_LIGHT_SCREEN": ("light_screen", "special"), "EFFECT_REFLECT": ("reflect", "physical")}
+OWN_CHECKS = {"EFFECT_REST", "EFFECT_FOCUS_ENERGY", "EFFECT_HAZE", "EFFECT_PSYCH_UP", *_SCREEN_MOVES, *_HEALS}
+
+
+def _own_check(user, target, mv: dict, f: dict, rules: dict, target_side: str, ally=None, others=()) -> dict:
+    """`status_move_check` for OWN_CHECKS: no Substitute, Magic Bounce or type of the target stops these."""
+    eff = mv["effect"]
+    if eff == "EFFECT_REST":
+        return _rest_check(user, target, f, rules, ally, others)
+    if eff in _HEALS:
+        return _heal_check(user, target, eff, f)
+    if eff == "EFFECT_FOCUS_ENERGY":
+        if any((user.volatile or {}).get(k) for k in ("focus_energy", "dragon_cheer")):
+            return {"works": False, "why": "fails: its critical-hit stage is already raised"}
+        c = rules["crit_stage_chances"]
+        return {"works": True, "why": f"critical-hit stage +2 until it leaves the field (a plain move's crit chance "
+                                      f"{c[0]:.0%} -> {c[2]:.0%})"}
+    if eff == "EFFECT_HAZE":
+        return {"works": True, "why": "resets every stat stage on the field to 0 (now: the user "
+                                      f"{_stages(user)}; the target {_stages(target)})"}
+    if eff == "EFFECT_PSYCH_UP":
+        if _ab(target) == "goodasgold" and not breaks_abilities(user, mv, target):
+            return {"works": False, "why": "Good as Gold blocks status moves"}
+        crit = any((m.volatile or {}).get("focus_energy") for m in (user, target)) and rules.get("psych_up_copies_crit")
+        return {"works": True, "why": f"the target's stat stages replace the user's (user: {_stages(user)} -> "
+                                      f"{_stages(target)})" + ("; Focus Energy is copied too" if crit else "")}
+    name, cat = _SCREEN_MOVES[eff]
+    side = "you" if target_side == "foe" else "foe"
+    if name in ((f.get("screens_may_be_over") or {}).get(side) or ()):
+        return {"works": "unknown", "why": f"fails if its side's {mv['name']} is still up: it may be over"}
+    if ((f.get("side") or {}).get(side) or {}).get(name):
+        return {"works": False, "why": f"fails: {mv['name']} is already up on its side"}
+    why = (f"{cat} damage to its side is halved (in doubles cut by a third) for "
+           f"{8 if _held(user, target, f) == 'lightclay' else 5} turns; critical hits ignore it")
+    return {"works": True, "why": why if f.get("known") else f"probably works: {why} (screens not read)"}
+
+
+def last_resort(user, effect_of, used: int | None) -> tuple[str | None, str | None]:
+    """(why Last Resort fails now, why it may fail when `used` is unread): it needs every other move used since its
+    user came in, and one at least (hns src/battle_script_commands.c:7031 CanUseLastResort, 1.9.3 :8582). `used`: the
+    engine's usedMoves bits by slot; `effect_of`: a move entry -> its effect name."""
+    rest = [(i, m["name"]) for i, m in enumerate(user.moves) if effect_of(m) != "EFFECT_LAST_RESORT"]
+    rule = "works only once its user has used all its other moves since it came in"
+    if len(user.moves) < 2:
+        return "its user knows no other move", None
+    if used is None:
+        return None, f"{rule}: which it has used is not known"
+    left = [n for i, n in rest if not used >> i & 1]
+    return (f"{rule}: not yet {', '.join(left)}" if left else None), None
+
+
 def status_move_check(user, target, move, field: dict, rules: dict,
-                      target_side: str = "foe", chart: dict | None = None) -> dict:
+                      target_side: str = "foe", chart: dict | None = None, ally=None, others=()) -> dict:
     """Would this status (or effect-only) move work? -> {"works": bool | "unknown", "why": str};
     "unknown" for an effect with no modelled check.
     `chart` (the ROM type chart) enables the move-type immunity check, applied to paralysis moves
     of Electric type only (Thunder Wave on Ground); other status moves ignore the chart in-game
     (Glare hits Ghost, Toxic on Steel is a status immunity, not a type one).
+    `ally`, `others`: the user's partner and the battlers besides these two in doubles (Rest).
     `why` starts with "probably" when the field (weather/terrain/Safeguard) wasn't read."""
     mv = norm_move(move)
     spec = EFFECT_MAP.get(mv["effect"])
     if spec and spec[0] == "raise":
-        spec = ("raise", st) if (st := setup_stages(rules.get("gen", 9)).get(mv["effect"])) else None
+        spec = ("raise", st) if (st := setup_stages(rules.get("gen", 9), user.types).get(mv["effect"])) else \
+            ("curse",) if ghost_curse(mv["effect"], user.types) else None
     ab = _ab(target)
-    ignore = _ab(user) in _MOLD
+    ignore = breaks_abilities(user, mv, target)
     f = field or {}
     known = bool(f.get("known"))
     no = lambda why: {"works": False, "why": why}  # noqa: E731
@@ -867,19 +1101,21 @@ def status_move_check(user, target, move, field: dict, rules: dict,
         if mv["effect"] == "EFFECT_BELLY_DRUM" and user.hp <= user.max_hp // 2:
             return no("needs more than half its max HP")
         now = {s: _boost(user, s) for s in spec[1]}
-        after = raised(now, mv["effect"], getattr(user, "ability", ""), rules.get("gen", 9))
+        after = raised(now, mv["effect"], _ab(user), rules.get("gen", 9))
         if after == now:
             return no("no stage can change: " + ", ".join(f"{s} {v:+d}" for s, v in now.items()))
         return {"works": True, "why": "raises: " + ", ".join(f"{s} {now[s]:+d} -> {after[s]:+d}" for s in now
                                                              if after[s] != now[s])}
 
+    if mv["effect"] in OWN_CHECKS:
+        return _own_check(user, target, mv, f, rules, target_side, ally, others)
     unmodelled = {"works": "unknown", "why": f"unknown: {mv['effect'] or 'its effect'} is not modelled"}
     if spec is None and _off_target(mv["target"]):
         return unmodelled    # on the user, its side or the field: the target's Substitute, abilities and type don't apply
     if "sound" not in mv["flags"] and (target.volatile or {}).get("substitute") \
             and "ignores_substitute" not in mv["flags"] and _ab(user) != "infiltrator":
         return no("blocked by Substitute")
-    if not ignore and ab == "magicbounce" and mv["category"] == "status":
+    if not ignore and ab == "magicbounce" and mv["category"] == "status" and spec != ("curse",):
         return no("reflected by Magic Bounce")
     if not ignore and ab == "goodasgold" and mv["category"] == "status":
         return no("Good as Gold blocks status moves")
@@ -912,12 +1148,20 @@ def status_move_check(user, target, move, field: dict, rules: dict,
         if (target.volatile or {}).get("leech_seed"):
             return no("already seeded")
         return {"works": True, "why": "works"}   # Safeguard, Misty Terrain and weather don't stop it
+    if kind == "curse":
+        if any((target.volatile or {}).get(k) for k in ("curse", "cursed")):     # tracked text, RAM
+            return no("already cursed")
+        cost = max(1, user.max_hp // 2)
+        pays = f"the user pays half its max HP ({cost} HP" + (", which makes it faint)" if user.hp <= cost else ")")
+        return {"works": True, "why": f"{pays}; " + (
+            "the target is cursed, but its Magic Guard stops the damage" if ab == "magicguard" else
+            "the target loses 1/4 of its max HP at the end of every turn until it switches out")}
     if kind == "status":
         s = spec[1]
         cur = (target.status or {}).get("name")
         if cur:
             return no(f"already {_STATUS_WORD.get(cur, cur)}")
-        why, unsure = _status_block(user, target, s, rules, f if f else None, target_side)
+        why, unsure = _status_block(user, target, s, mv, rules, f if f else None, target_side)
         if why:
             return no(why)
         if ab == "synchronize" and s in ("psn", "tox", "brn", "par"):
@@ -986,8 +1230,8 @@ def secondary_summary(user, target, move, rules: dict, field: dict | None = None
                       user_first: bool | None = None, target_side: str = "foe") -> list[str]:
     """Readable secondary effects, e.g. ["10% burn"], after ability/item/status immunities."""
     mv = norm_move(move)
-    ua, ta = _ab(user), _ab(target)
-    shielded = ta == "shielddust" and ua not in _MOLD or _item(target) == "covertcloak"
+    ua, ta = _ab(user), "" if breaks_abilities(user, mv, target) else _ab(target)
+    shielded = ta == "shielddust" or _item(target) == "covertcloak"
     names, stat_ids = rules.get("effect_names") or (MOVE_EFFECT_NAMES, _STAT_EFFECTS)
     out = []
     for s in mv["secondary"]:
@@ -999,8 +1243,8 @@ def secondary_summary(user, target, move, rules: dict, field: dict | None = None
             chance = min(100, chance * 2)
         name = names.get(eff) or f"unknown effect {eff}"
         if eff in stat_ids:
-            # the stat changes land on the user for a self effect; Mold Breaker ignores the target's ability
-            ab = ua if s.get("self") else ta if ua not in _MOLD else ""
+            # the stat changes land on the user for a self effect
+            ab = ua if s.get("self") else ta
             if ab == "contrary":
                 name += " (Contrary: lowers it)" if "+" in name else " (Contrary: raises it)"
             elif ab == "simple":
@@ -1017,7 +1261,7 @@ def secondary_summary(user, target, move, rules: dict, field: dict | None = None
         if kind:
             if (target.status or {}).get("name"):
                 continue
-            why, _ = _status_block(user, target, kind, rules, field, target_side)
+            why, _ = _status_block(user, target, kind, mv, rules, field, target_side)
             if why:
                 continue
         elif eff == _CONFUSION:

@@ -1,5 +1,6 @@
 """bag / team / pc lookups, item_info in_bag and the state.json blocks (extracted json of Seaglass; no ROM needed)."""
 import json
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace as NS
 
@@ -94,7 +95,7 @@ def test_team_names_everything_and_marks_dead(ex):
     led.dead[2] = "ev9"
     led.party_mons[2] = {"species": m2.species, "family": None, "nickname": "Squirt", "level": 5,
                          "via": "catch", "area_key": "route-102"}
-    st = NS(party=[m1, m2], badges=[1], map_group=0, map_num=0)
+    st = NS(party=[m1, m2], badges=[], map_group=0, map_num=0)
     out = L.team(ex, led, st, Rules(), tables=Tables())
     a, b = out["party"]
     assert (a["slot"], b["slot"]) == (0, 1) and a["species"] == "Mudkip" and a["nature"] == "Adamant"
@@ -160,6 +161,13 @@ def test_pc_marks_graveyard_last_by_default(ex):
     assert (boxed["stored_hp"], boxed["stored_status"]) == (30, None)
 
 
+def test_pc_does_not_show_a_boxed_mon_at_zero_hp_as_not_dead(ex):
+    st_ = storage(ex)
+    st_["boxes"][0]["mons"][0]["mon"] = replace(st_["boxes"][0]["mons"][0]["mon"], hp=0)
+    row = L.pc(ex, RunLedger(), None, Rules(), storage=st_, tables=Tables())["boxes"][0]["mons"][0]
+    assert row["hp"] == 0 and row["standing"]["dead"] is not False
+
+
 def test_pc_graveyard_from_rules_and_box_detail(ex):
     rules = Rules.from_dict({"pc": {"graveyard_box": "box3"}})
     out = L.pc(ex, None, None, rules, box=0, storage=storage(ex))
@@ -170,6 +178,18 @@ def test_pc_graveyard_from_rules_and_box_detail(ex):
     assert "error" in L.pc(ex, None, None, rules, box=14, storage=storage(ex))     # the old count-from-1 last box
     assert "error" in L.pc(ex, None, None, rules, box=99, storage=storage(ex))
     assert "error" in L.pc(ex, None, None, rules, storage={"current_box": "not_discovered", "boxes": "not_discovered"})
+
+
+def test_pc_box_goes_through_the_server_as_a_number_or_text(ex, monkeypatch):
+    import asyncio
+
+    from pipeline import mcp_server
+    monkeypatch.setattr(mcp_server, "_lookup", lambda name, live=None, box=None: L.pc(
+        ex, None, None, Rules(), box=box, storage=storage(ex)))
+    for box, want in ((0, 0), ("0", 0), ("BOX14", 13), (14, None), ("14", None), ("-1", None), ("1.5", None),
+                      ("\u00b2", None), ("\uff11", None)):
+        out = json.loads(asyncio.run(mcp_server.mcp.call_tool("pc", {"box": box})).content[0].text)
+        assert [b["box"] for b in out["boxes"]] == [want] if want is not None else "error" in out, (box, out)
 
 
 def test_rules_template_has_graveyard():
@@ -249,3 +269,74 @@ def test_status_name_shares_the_battle_decoder_and_knows_frostbite():
     assert status_name(1 << 12) == "frostbite"
     assert [status_name(s) for s in (0, 3, 1 << 3, 1 << 4, 1 << 5, 1 << 6, (1 << 7) | (1 << 3) | (2 << 8))] == \
         [None, "sleep", "poison", "burn", "freeze", "paralysis", "bad poison"]
+
+
+@pytest.mark.parametrize("fmt", ["partner", "double", "single"])
+def test_the_partners_rows_carry_no_standing_and_ours_do(ex, fmt):
+    """team and state.json's team in a battle: slots 3-5 are the partner's beside a partner only."""
+    from types import SimpleNamespace
+    party = [mon(ex, personality=p, level=60) for p in range(1, 7)]
+    led = RunLedger(families=ex.families(None))
+    for m in party if fmt != "partner" else party[:3]:
+        led.apply({"id": f"g{m.personality}", "type": "gift", "data": {"personality": m.personality, "species": m.species}})
+    led.dead[2] = led.dead[4] = "e1"
+    st = SimpleNamespace(party=party, badges=[], map_group=0, map_num=0, battle_format=fmt, party_order="team")
+    rows, block = L.team(ex, led, st, Rules(), tables=Tables())["party"], L.team_block(ex, st, led)
+    n = 3 if fmt == "partner" else 6
+    for r, b in zip(rows[:n], block[:n]):
+        assert "partner" not in r and "partner" not in b and r["standing"]["over_cap"] is True and "unusable" in b
+    assert [r["standing"]["dead"] for r in rows[:n]] == [b["dead"] for b in block[:n]] == [False, True, False, True, False, False][:n]
+    for r, b in zip(rows[n:], block[n:]):
+        assert r["partner"] is b["partner"] is True and "standing" not in r and not {"dead", "unusable"} & set(b)
+        assert r["level"] == b["level"] == 60
+
+
+def test_team_says_when_its_list_is_in_the_menus_order(ex):
+    from pipeline.state.reader import MENU_ORDER, PARTY_GAP
+    st = NS(party=[mon(ex)], badges=[1], map_group=0, map_num=0, party_order="menu")
+    assert L.team(ex, None, st, Rules(), tables=Tables())["party_note"] == MENU_ORDER
+    st.party_gap = True
+    assert L.team(ex, None, st, Rules(), tables=Tables())["party_note"] == PARTY_GAP      # an incomplete list comes first
+    st.party_gap, st.party_order = False, "team"
+    assert "party_note" not in L.team(ex, None, st, Rules(), tables=Tables())
+
+
+# -- two items with one name (H&S has two Sitrus Berries) ---------------------------------------------------------
+def _twins():
+    ex = L.Extracted(EXT)
+    for i in (900, 901):
+        ex.items[i] = {"id": i, "name": "Twin Berry", "pocket": "Berries", "price": 20}
+    return ex
+
+
+@pytest.mark.parametrize("have, iid", [
+    ({900: 2}, 900), ({901: 2}, 901),                   # only one carried
+    ({900: 1, 901: 3}, 901), ({900: 2, 901: 2}, 900),   # both: the larger stack, else the lower id
+    ({}, None), (None, None),                           # neither, bag unread: no guess, the ids are listed
+])
+def test_a_name_two_items_share_means_the_one_in_the_bag(have, iid):
+    ex = _twins()
+    for look in (L.item_info, L.find_item):
+        out = look(ex, name="Twin Berry", bag=have)
+        if iid is None:
+            assert "more than one item" in out["error"] and out["did_you_mean"] == ["Twin Berry (900)", "Twin Berry (901)"]
+        else:
+            assert (out["id"], out["in_bag"], out["same_name"]) == (iid, have[iid], [901 if iid == 900 else 900])
+
+
+def test_an_id_asks_for_that_twin_and_a_single_name_has_no_namesake():
+    ex = _twins()
+    for look in (L.item_info, L.find_item):
+        out = look(ex, name="901", bag={900: 4})
+        assert (out["id"], out["in_bag"], out["same_name"]) == (901, 0, [900])
+        out = look(ex, name="Potion", bag={iid(ex, "Potion"): 5})
+        assert out["in_bag"] == 5 and "same_name" not in out
+
+
+def test_bag_counts_and_pick_id_go_by_item_id():
+    from pipeline.state.bag import pick_id
+    rows = lambda *r: [{"id": i, "name": "Twin Berry", "qty": q} for i, q in r]  # noqa: E731
+    assert L.bag_counts({"Berries": rows((900, 1), (901, 2)), "Items": rows((900, 4)), "Key Items": "not_discovered"}) \
+        == {900: 5, 901: 2}
+    assert L.bag_counts({"Items": []}) == {} and L.bag_counts(None) is None
+    assert pick_id([901, 900], {}) == 900 and pick_id([900, 901], {901: 1}) == 901 and pick_id([], {}) is None

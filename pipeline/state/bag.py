@@ -36,6 +36,22 @@ def _items(items: dict) -> dict[int, dict]:
     return {int(k): v for k, v in items.items()}
 
 
+def bag_counts(contents) -> dict[int, int] | None:
+    """{item id: total quantity} over every discovered pocket of a `read_bag` result; None when none is."""
+    if not isinstance(contents, dict) or not any(isinstance(v, list) for v in contents.values()):
+        return None
+    out: dict[int, int] = {}
+    for r in (r for v in contents.values() if isinstance(v, list) for r in v):
+        out[r["id"]] = out.get(r["id"], 0) + r["qty"]
+    return out
+
+
+def pick_id(ids, have: dict) -> int | None:
+    """The id meant by a name that all of `ids` share (H&S has two Sitrus Berries): the one `have` ({id: quantity})
+    has most of, else the lowest; None without ids."""
+    return max(sorted(ids), key=lambda i: have.get(i, 0), default=None)
+
+
 def decode_slots(raw: bytes, key16: int) -> list[tuple[int, int]]:
     """[(item id, quantity)] for every 4-byte slot of ``raw``; empty slots come out (0, 0)."""
     out = []

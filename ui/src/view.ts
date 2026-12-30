@@ -19,6 +19,8 @@ export type Card =
       action: string | null;
       foe_max: number | null;
       reason: string | null;
+      /** The narration to show before the reason; action: whether the card's action belongs with it. */
+      said?: { id: string; action: boolean } | null;
     }
   | {
       mode: "area";
@@ -53,6 +55,7 @@ export interface View {
   header: {
     story: string; attempt: number; episode: number; badges: number; cap: number | null; cap_lifted: boolean;
     deaths: number; caught: number; goal: string | null; area: string | null;
+    narrator: string;
   };
   team: Member[];
   card: Card;
@@ -90,6 +93,9 @@ export function currentSay({ card, feed }: Pick<View, "card" | "feed">): Say | n
   if (card.mode === "battle") {
     // a chosen move is already marked in the rows; any other action gets a headline
     const action = card.rows.some((r) => r.chosen) ? null : card.action;
+    const { said } = card;
+    const told = said && feed.find((f) => f.id === said.id);
+    if (told) return { id: told.id, text: told.text, action: said.action ? action : null };
     if (card.reason || action) return { id: null, text: card.reason ?? "", action };
   }
   const f = feed.findLast((f) => f.kind === "narration" || f.kind === "decision");

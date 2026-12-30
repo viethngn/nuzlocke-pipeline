@@ -11,9 +11,9 @@ LEGEND = ('@ you, # wall, . floor, " grass, sand (cave etc. unmarked), ~ water, 
           'not drawn: bridges/raised floors may not connect')
 # an obstacle object's kind from its field-move gate (the world graph's obstacle scripts), its mark, and the legend
 # entry room_grid adds only for a mark drawn (the plain worst case is at the size bound already)
-OBSTACLE_KIND = {"rock_smash": "rock", "strength": "boulder", "cut": "tree"}
-OBSTACLE_LEGEND = {"R": "R rock (Rock Smash)", "S": "S boulder (Strength)", "C": "C tree (Cut)"}
-_MARK = {"item": "I", "unknown": "U", "rock": "R", "boulder": "S", "tree": "C"}
+OBSTACLE_KIND = {"rock_smash": "rock", "strength": "boulder", "cut": "tree", "whirlpool": "whirlpool"}
+OBSTACLE_LEGEND = {"R": "R rock (Rock Smash)", "S": "S boulder (Strength)", "C": "C tree (Cut)", "W": "W whirlpool (Whirlpool)"}
+_MARK = {"item": "I", "unknown": "U", "rock": "R", "boulder": "S", "tree": "C", "whirlpool": "W"}
 # room_grid adds this in a rotating-gate room only (the plain worst case is at the size bound already)
 GATE_LEGEND = ". Rotating gate arm (positions read now): = on the tile's top edge, | on its left edge, + both"
 SIGHT_LIST_MAX = 3      # shortcut: room_grid lists the nearest 3 and counts the rest, to stay small; raise it if players miss tiles

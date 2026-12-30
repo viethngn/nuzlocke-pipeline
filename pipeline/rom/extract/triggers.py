@@ -10,8 +10,8 @@ The game runs a coord event's script when the player steps on (x, y) at its elev
 listed, and a side that contradicts what the path already passed (var != n, then var == n) is dropped. A battle with no
 script pointer goes on after the command. `warps` [[group, num, warp id, x, y]] and `moves_objects` [local id] are kept
 per branch, and `trainers` [trainer id] / `wild` [species] when the path starts a trainer battle (`trainerbattle`) or a
-scripted wild one (`setwildbattle`; `dowildbattle` alone: species null). A path that ends right after a switch fell
-through (no case matched; a release or closemessage between) is kept with
+scripted wild one (`setwildbattle`; `dowildbattle` alone: species null), `phone_call` when it rings a scripted call. A
+path that ends right after a switch fell through (no case matched; a release or closemessage between) is kept with
 `unsure`, but does not decide the trigger's kind or item when another branch exists. Classes of a branch:
   push_back       moves the player (applymovement of object 0xFF whose movement holds a step: a turn in place is not
                   one, STILL_ACTIONS) and does not write its own var off `value`;
@@ -97,8 +97,9 @@ def _no_case(trail) -> bool:
             and all(x.name in ("goto_if", "gotostd_if") for x in t[1::2]) and t[0].args[0] == t[2].args[0])
 
 
-def script_paths(rom, entry: int, cmds: dict, std: int | None):
-    """(paths, overflow): each path is (conditions, commands on it, why it stopped early or None)."""
+def script_paths(rom, entry: int, cmds: dict, std: int | None, stop: frozenset = frozenset()):
+    """(paths, overflow): each path is (conditions, commands on it, why it stopped early or None). With `stop`
+    (command addresses) a path ends at the first of them, and its checks on special variables are kept."""
     def std_entry(i):
         try:
             return rom.u32(std + 4 * i) if std is not None else None
@@ -124,6 +125,8 @@ def script_paths(rom, entry: int, cmds: dict, std: int | None):
                 break
             trail = trail + [c]
             n, nxt = c.name, c.addr + c.length
+            if pc in stop:
+                break
             if n in NOT_FOLLOWED:
                 why = f"{n} not followed"
                 break
@@ -173,7 +176,7 @@ def script_paths(rom, entry: int, cmds: dict, std: int | None):
             else:
                 pc = nxt
         # values the script made itself (an answer, a special's result) are no game state: not listed
-        paths.append(([w for w in when if w.get("var", 0) < SPECIAL_VARS], trail, why))
+        paths.append(([w for w in when if stop or w.get("var", 0) < SPECIAL_VARS], trail, why))
     return paths, False
 
 
@@ -254,6 +257,8 @@ def branch_facts(trail, var: int, value: int, why, rom=None) -> dict:
             f["natives"].append(f"0x{c.args[0]:08X}")
         elif n == "message":
             f["message"] = True
+        elif n == "pokenavcall":
+            f["phone_call"] = True
     f["disables"] = own is not None and own != value
     if trainers:
         f["trainers"] = sorted(set(trainers))

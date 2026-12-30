@@ -1,8 +1,10 @@
 """FieldHitTracker: hits and faints by position and HP change (plan Review Focus 4)."""
 from types import SimpleNamespace
 
+import pytest
+
 from pipeline.battle.hits_doubles import FieldHitTracker, position_of
-from tests.test_hits import MOVES
+from tests.test_hits import MOVES, POWER, UNREAD
 
 SEAT = {"left": "you", "right": "you", "foe_left": "foe", "foe_right": "foe"}
 BATTLER = {"left": 0, "foe_left": 1, "right": 2, "foe_right": 3}
@@ -35,6 +37,16 @@ def test_hit_by_position():
     assert [(h["attacker_pos"], h["target_pos"], h["damage"]) for h in hits] == [("left", "foe_right", 8),
                                                                                ("right", "foe_left", 5)]
     assert hits[0]["target"] == "ZUBAT" and hits[0]["side"] == "you" and hits[0]["unknown"] == []
+
+
+def test_a_stat_or_status_move_with_its_own_page_is_not_unread():
+    names = ("GALE", "KNOT", "WURMPLE", "ZUBAT")
+    for effect, page in (("EFFECT_ATTACK_DOWN", "The opposing ZUBAT's Attack fell!"),
+                         ("EFFECT_PARALYZE", "The opposing ZUBAT is paralyzed, so it may be unable to move!")):
+        t = FieldHitTracker(None, lambda m, e=effect: e, move_row=lambda m: SimpleNamespace(power=0, target=0, secondary=[]))
+        for text in ("GALE used Growl!", page):
+            t.feed(text, field(names=names))
+        assert [h["missed"] for h in t.take_hits()] == [False], effect
 
 
 def test_spread_one_hit_per_target():
@@ -275,3 +287,132 @@ def test_two_foes_on_one_of_ours_the_second_page_read_late_leaves_the_split_infe
     ev, hits = run([(a, field(names=names)), (b, field(right=12, names=names)), ("KNOT fainted!", field(right=0, names=names))])
     assert [(h["attacker_pos"], h["damage"], h["hp_after"], h["unknown"]) for h in hits] == [
         ("foe_left", 8, 12, []), ("foe_right", 12, 0, [])] and ev[0]["hit"] is hits[1]
+
+
+@pytest.mark.parametrize("x, hp, pages, want, marked", UNREAD)
+def test_an_unread_effectiveness_is_marked_unless_neutral(x, hp, pages, want, marked):
+    t = FieldHitTracker(lambda: field(fr=hp), move_row=POWER.get, matchup=lambda m, sid: {("EMBER", 1): x}[m, sid])
+    t.aims = {"left": (t.turn, "foe_right")}
+    t.feed("GALE used EMBER!", field())
+    for p in pages:
+        t.feed(p.replace("Wild WURMPLE", "the opposing LOTAD").replace("HOTWINGS", "GALE"), field(fr=hp))
+    (h,) = t.take_hits()
+    assert (h["target_pos"], h["effectiveness"], h["unknown"].count("effectiveness")) == ("foe_right", want, int(marked))
+
+
+def test_each_target_of_a_spread_is_judged_by_its_own_species_and_a_late_page_wins():
+    s, after = field(), field(fl=10, fr=0)
+    for f in (s, after):
+        f["foe_right"]["species_id"] = 2
+    t = FieldHitTracker(lambda: after, move_row=POWER.get, matchup=lambda m, sid: {1: 1, 2: 2}[sid])
+    t.feed("GALE used EMBER!", s)
+    assert {h["target_pos"]: (h["effectiveness"], h["unknown"]) for h in t.take_hits()} == {
+        "foe_left": ("normal", []), "foe_right": ("super", ["effectiveness"])}
+    t.feed("GALE used EMBER!", field())
+    (ko,) = t.feed("The opposing LOTAD fainted!", field(fl=0))
+    assert ko["hit"]["unknown"] == [] and ko["hit"]["effectiveness"] == "normal"       # species 1: 1x
+    t.feed("It's not very effective...", field(fl=0))
+    assert ko["hit"]["effectiveness"] == "not_very" and "effectiveness" not in ko["hit"]["unknown"]
+
+
+@pytest.mark.parametrize("aimed", [True, False])
+def test_a_doubles_move_that_took_no_hp_with_no_page_is_no_hit_and_no_miss(aimed):
+    t = FieldHitTracker(field, move_row=POWER.get)
+    if aimed:
+        t.aims["left"] = (1, "foe_left")
+    t.feed("GALE used EMBER!", field())
+    (h,) = t.take_hits()
+    assert h["missed"] is None and "missed" in h["unknown"], h
+
+
+def _leaver_field(pages, party):
+    rows = {"Pursuit": SimpleNamespace(power=40, target=0, secondary=[]),
+            "Dragon Tail": SimpleNamespace(power=60, target=0, secondary=[])}
+    t = FieldHitTracker(lambda: pages[-1][1], lambda m: "EFFECT_LEECH_SEED" if m == "Leech Seed" else "EFFECT_HIT",
+                        move_row=rows.get, party=lambda p: {"personality": p, "max_hp": 20, "item": None, "hp": party[p]}
+                        if p in party else None)
+    for text, s in pages:
+        t.feed(text, s)
+    return t.take_hits()
+
+
+LEAVER_NAMES = ("GALE", "KNOT", "LOTAD", "ZUBAT")
+
+
+def _bollard(hp, **kw):
+    return {**field(names=LEAVER_NAMES, **kw), "left": mon("left", "BOLLARD", hp, 0xA4)}
+
+
+def test_the_hit_on_ours_that_left_its_seat_is_read_from_our_party():
+    pages = [("The opposing ZUBAT used Pursuit!", field(names=LEAVER_NAMES)), ("Go! BOLLARD!", _bollard(9))]
+    for party, want in (({0xA0: 8, 0xA4: 9}, (12, 8)), ({0xA4: 9}, (None, None)), ({0xA0: 0}, (None, None))):
+        (h,) = _leaver_field(pages, party)
+        assert (h["target"], h["target_pos"], h["damage"], h["hp_after"], h["target_left"]) == (
+            "GALE", "left", *want, True), party
+
+
+def test_a_sap_healing_the_one_that_came_in_does_not_change_the_leavers_hit():
+    hits = _leaver_field([("GALE used Leech Seed!", field(names=LEAVER_NAMES)),
+                          ("The opposing LOTAD was seeded!", field(names=LEAVER_NAMES)),
+                          ("The opposing ZUBAT used Pursuit!", field(names=LEAVER_NAMES)), ("Go! BOLLARD!", _bollard(9)),
+                          ("The opposing LOTAD's health is sapped by Leech Seed!", _bollard(11, fl=18))], {0xA0: 8})
+    h = next(h for h in hits if h["target"] == "GALE")
+    assert (h["damage"], h["hp_after"]) == (12, 8)
+
+
+def test_a_foe_forced_out_never_takes_the_hp_of_a_party_member_with_its_personality():
+    after = {**field(names=LEAVER_NAMES), "foe_left": mon("foe_left", "X", 9, 0xC4)}
+    (h,) = _leaver_field([("GALE used Dragon Tail!", field(names=LEAVER_NAMES)), ("X was dragged out!", after)], {0xB0: 3})
+    assert (h["target"], h["damage"], h["hp_after"]) == ("LOTAD", None, None)
+
+
+def test_the_partners_pokemon_that_left_its_seat_stays_null():
+    """It is not ours: its HP is never told, even when our party's rows hold its personality."""
+    def on(hp, nick, pers, seat):
+        return {**field(names=LEAVER_NAMES), "right": mon("right", nick, hp, pers, seat=seat)}
+    for seat, want in (("partner", (None, None)), ("you", (12, 8))):
+        (h,) = _leaver_field([("The opposing ZUBAT used Dragon Tail!", on(20, "KNOT", 0xA2, seat)),
+                              ("BUOY was dragged out!", on(9, "BUOY", 0xA6, seat))], {0xA2: 8})
+        assert (h["target"], h["damage"], h["hp_after"], h["target_left"]) == ("KNOT", *want, True), seat
+
+
+@pytest.mark.parametrize("page, source, move", [("BOLLARD is hurt by spikes!", "other", None),
+                                                ("The opposing LOTAD used Tackle!", "move", "Tackle"), (None, "other", None)])
+def test_the_newcomers_faint_is_its_own_record(page, source, move):
+    t = FieldHitTracker(None, lambda m: "EFFECT_HIT", move_row={"Pursuit": POWER["EMBER"], "Tackle": POWER["EMBER"]}.get,
+                        party=lambda p: {"personality": p, "hp": 8, "max_hp": 20, "item": None} if p == 0xA0 else None)
+    for text, s in (("The opposing ZUBAT used Pursuit!", field(names=LEAVER_NAMES)), ("Go! BOLLARD!", _bollard(3)),
+                    *([(page, _bollard(3))] if page else [])):
+        t.feed(text, s)
+    (ev,) = t.feed("BOLLARD fainted!", _bollard(0))
+    pursuit, last = t.take_hits()
+    assert (pursuit["target"], pursuit["damage"], pursuit["hp_after"]) == ("GALE", 12, 8)
+    assert ev["hit"] is last and (last["target"], last["source"], last["move"], last["damage"]) == ("BOLLARD", source, move, 3)
+    assert ("cause" in last["unknown"]) == (page is None)
+
+
+def test_a_spread_move_that_made_one_leave_did_not_faint_the_newcomer():
+    """GALE's Eject Button; what fainted BOLLARD (entry hazards) was not read."""
+    t = FieldHitTracker(None, lambda m: "EFFECT_HIT", party=lambda p: None,
+                        move_row={"Earthquake": SimpleNamespace(power=100, target=32, secondary=[])}.get)
+    for text, s in (("The opposing ZUBAT used Earthquake!", field(names=LEAVER_NAMES)),
+                    ("Go! BOLLARD!", _bollard(3, right=15, fl=15))):
+        t.feed(text, s)
+    (ev,) = t.feed("BOLLARD fainted!", _bollard(0, right=15, fl=15))
+    assert ev["hit"]["move"] is None and "cause" in ev["hit"]["unknown"] and ev["hit"]["hp_before"] != 20
+
+
+@pytest.mark.parametrize("user, who", [("ZUBAT", "ZUBAT"), ("BOLLARD", None)])
+def test_a_future_sight_in_a_double_battle_is_delayed_then_lands_on_its_own_target(user, who):
+    names = ("GALE", "KNOT", "LOTAD", "ZUBAT")
+    now = (*names[:3], user)                          # who is on its user's seat when it lands
+    t = FieldHitTracker(None, lambda m: "EFFECT_FUTURE_SIGHT", move_row=MOVES.get)
+    t.feed("The opposing ZUBAT used Future Sight!", field(names=names))
+    t.feed("The opposing ZUBAT foresaw\nan attack!", field(names=names))
+    (use,) = t.take_hits()
+    assert (use["result"], use["damage"]) == ("delayed", 0)
+    t.feed("KNOT took the\nFuture Sight attack!", field(names=now))
+    (ev,) = t.feed("KNOT fainted!", field(right=0, names=now))
+    (h,) = t.take_hits()
+    assert (h["move"], h["attacker"], h["target_pos"], h["damage"]) == ("Future Sight", "The opposing ZUBAT", "right", 20)
+    assert ev["hit"] is h and (ev["attacker"] or {}).get("nickname") == who

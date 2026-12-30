@@ -12,7 +12,7 @@ from __future__ import annotations
 import copy
 
 from pipeline.battle.conditions import SIDES, Conditions
-from pipeline.battle.mechanics import MINIMIZE_MOVES, _ab, _grounded, _item, _n, norm_move  # noqa: F401
+from pipeline.battle.mechanics import MINIMIZE_MOVES, _ab, _grounded, _held, _item, _n, norm_move  # noqa: F401
 
 # Moves Gravity forbids (Gen 9), normalised names.
 GRAVITY_BANNED = {"bounce", "fly", "highjumpkick", "jumpkick", "magnetrise", "skydrop", "splash",
@@ -81,12 +81,16 @@ def move_block(side: str, mon, move, cond: Conditions | None, opp_mon=None, fiel
         return None
     mv = norm_move(move)
     name = _n(mv["name"])
+    if name == "struggle":          # the game's own pick when every move is ruled out
+        return None
     opp = "foe" if side == "you" else "you"
     lock = choice_lock(mon, cond, side)
     if lock and _n(lock) != name:
         return f"Choice lock: only {lock}"
     enc = cond.get(side, "encore")
-    if enc and enc.move and _n(enc.move) != name:
+    # the game ends an Encore whose move has no PP left at the end of that turn, with no page of its own
+    if enc and enc.move and _n(enc.move) != name and not any(
+            _n(m["name"]) == _n(enc.move) and m.get("pp") == 0 for m in getattr(mon, "moves", None) or []):
         return f"Encore: must use {enc.move}"
     dis = cond.get(side, "disable")
     if dis and dis.move and _n(dis.move) == name:
@@ -157,7 +161,7 @@ def ground_changes(mon, f: dict | None) -> tuple[bool, list[str]]:
     """(immune to Ground thanks to a tracked condition, reasons any Flying/Levitate immunity is gone)."""
     vol = mon.volatile or {}
     gone = [r for r, on in (("Smack Down", vol.get("smack_down")), ("Gravity", (f or {}).get("gravity")),
-                            ("Ingrain", vol.get("ingrain")), ("Iron Ball", _item(mon) == "ironball")) if on]
+                            ("Ingrain", vol.get("ingrain")), ("Iron Ball", _held(mon, mon, f) == "ironball")) if on]
     return bool(vol.get("magnet_rise") or vol.get("telekinesis")) and not gone, gone
 
 
@@ -293,7 +297,7 @@ def warnings(cond: Conditions | None, labels: dict, eot: dict | None = None) -> 
             elif e.turns == 1 and not e.approx and e.source == "text":
                 out.append(f"{who}: {pretty(name)} ends after this turn")
         for name, e in cond.side[s].items():
-            if e.turns == 1 and not e.approx and name not in ("spikes", "toxic_spikes"):
+            if e.turns == 1 and not e.approx and name not in ("spikes", "toxic_spikes", "future_sight"):
                 out.append(f"{who}: {pretty(name)} ends after this turn")
         if eot and s in eot and eot[s]["lines"] and eot[s]["hp_after"] <= 0:
             out.append(f"{who}: faints to end-of-turn damage")
@@ -305,17 +309,18 @@ def warnings(cond: Conditions | None, labels: dict, eot: dict | None = None) -> 
 
 # -- switching in --------------------------------------------------------------------------------
 
-def hazard_entry(mon, hazards: dict, chart: dict, *, terrain: str | None = None, gravity: bool = False) -> dict:
+def hazard_entry(mon, hazards: dict, chart: dict, *, terrain: str | None = None, gravity: bool = False,
+                 magic_room: bool = False) -> dict:
     """What entering costs a Pokemon, from the hazards on its side. `mon` needs types, hp, max_hp, item,
     ability, status. `hazards` = {"stealth_rock": 1, "spikes": 2, ...}; `chart` = {Atk: {Def: mult}}.
     -> {"damage": int, "pct": float, "lines": [...], "status": None|"psn"|"tox", "speed": 0|-1, "absorbs": bool}"""
     out = {"damage": 0, "pct": 0.0, "lines": [], "status": None, "speed": 0, "absorbs": False}
-    if not hazards or _item(mon) == "heavydutyboots":
+    fld = {"gravity": gravity, "magic_room": magic_room}
+    if not hazards or _held(mon, mon, fld) == "heavydutyboots":
         return out
     types = [t for t in mon.types if t]
     magic = _ab(mon) == "magicguard"
-    airborne = "Flying" in types or _ab(mon) == "levitate" or _item(mon) == "airballoon"
-    grounded = not airborne or gravity
+    grounded = _grounded(mon, fld)
     total = 0
 
     def mult(atk: str) -> float:

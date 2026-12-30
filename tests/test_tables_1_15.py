@@ -78,6 +78,9 @@ def test_moves(hns):
     assert {"sound", "ignores_substitute"} <= m["Hyper Voice"].flags and m["Hyper Voice"].target_name == "TARGET_BOTH"
     burn = load_engine_data("move_effect_ids", t.profile)["ids"]["MOVE_EFFECT_BURN"]
     assert m["Ember"].secondary == [{"effect": burn, "chance": 10, "self": False}]
+    banned = {n for n in ("Explosion", "Self-Destruct", "Misty Explosion", "Mind Blown", "Memento", "Final Gambit",
+                          "Steel Beam", "Tackle") if "damp_banned" in t.move(t.move_id(n)).flags}
+    assert banned == {"Explosion", "Self-Destruct", "Misty Explosion", "Mind Blown"}     # hns moves_info.h .dampBanned
 
 
 @needs_rom

@@ -21,7 +21,7 @@ class Drv:
         self.ex, self.texts, self.presses, self.log = ex, list(texts), 0, []
         self.c = NS(read=lambda a, n: bytes([0]), advance=lambda n: None)
 
-    yes_no, sel_cursor = MenuDriver.yes_no, MenuDriver.sel_cursor
+    yes_no, sel_cursor, press_once = MenuDriver.yes_no, MenuDriver.sel_cursor, MenuDriver.press_once
 
     def _snap(self):
         return NS(cb2=1)
@@ -135,6 +135,33 @@ def test_hm_slot_refused_before_any_press():
     assert ex.field_learn_move(1)["status"] == "done"            # a TM move in that slot: forgotten as usual
 
 
+@pytest.mark.parametrize("allowed", [True, False, None])     # None: the profile does not say
+def test_hm_slot_by_what_the_profile_says(allowed):
+    """Move 15 is HM01's: forgotten like any other where the game allows it, else refused with nothing pressed."""
+    def run(moves, forget, items=None):
+        ex = Ex(["1, 2 and... poof!"])
+        ex.profile.mechanics = {} if allowed is None else {"can_forget_hm": allowed}
+        ex.profile.symbols["gPartyMenuCursor"] = NS(addr=5)                             # learner: party slot 1
+        ex._menus_cache.c = NS(read=lambda a, n: bytes([1 if a == 5 else forget]), advance=lambda n: None)
+        ex._items_cache = items or ex._items_cache
+        ex.party[1].moves = moves
+        r = ex.field_learn_move(forget)
+        return r["status"], r["reason"], bool(ex._menus_cache.log)
+
+    done = ("done", "replaced", True)
+    assert run([1, 15, 3, 4], 1) == (done if allowed is True else ("failed", "forget_refused", False))
+    assert run([1, 15, 3, 4], 0) == done                      # another slot of an HM knower
+    assert run([1, 2, 3, 4], 1) == done                       # no HM known
+    assert run([1, 15, 3, 4], 1, {600: {"id": 600, "name": "Tm19", "tm_move": 2}}) == done   # a table without HMs
+
+
+def test_a_screen_that_stays_is_not_called_an_hm_where_hms_can_be_forgotten():
+    ex = Ex(["which move should be forgotten?"])
+    ex.profile.mechanics = {"can_forget_hm": True}
+    r = ex.field_learn_move(0)
+    assert r["reason"] == "forget_refused" and "is an HM move" not in r["hint"]
+
+
 Q = ("m0 wants to learn the move y. however, m0 already knows four moves. "
      "should a move be deleted and replaced with y?")
 
@@ -216,6 +243,77 @@ def test_handover_on_page_one_turns_two_pages_then_replaces():
     assert d.turns == 2 and ex.party[0].moves == [1, 2, 9, 4]
     assert r["new_events"][0]["forgot"] == 3
     assert d.log[-4:] == ["B"] * 4              # the four result pages, turned by _scenes after reading each
+
+
+class PrinterDrv(PagedDrv):
+    """PagedDrv with the text printer readable: it stops after a page's \\p until its A, which acts ``late`` frames after
+    it goes down (an A pressed meanwhile waits its turn). ``page``: where the player left the question."""
+    VAR = 4100
+
+    def __init__(self, ex, late, prints, page=0):
+        super().__init__(ex)
+        self.late, self.PRINT, self.page, self.queue, self.now, self.yes, self.at = late, prints, page, [], 0, 0, []
+        ex.client = NS(read=lambda a, n: b"\xfb" if a % 100 == 99 else b"\x00")          # \\p ends every hundred
+        ex.profile.symbols["gStringVar4"] = NS(addr=self.VAR + 50, size=1000)
+        ex._printer_ptrs = lambda: (self.VAR + 100 * self.page + (100 if self.t >= self.PRINT and self.page < 2 else 60),)
+
+    def _adv(self, n):
+        for _ in range(n):
+            self.now, self.t = self.now + 1, self.t + 1
+            while self.queue and self.queue[0][0] <= self.now:
+                k = self.queue.pop(0)[1]
+                self.yes += k == "A" and self.st == "question" and self._yes_no_open()
+                presses, log = self.presses, list(self.log)
+                super().tap(k, 0)
+                self.presses, self.log = presses, log
+
+    def tap(self, k, n):
+        self.presses += 1
+        self.log.append(k)
+        self.at.append(self.now)
+        self.queue.append((self.now + (self.late if self.st == "question" else 1), k))
+        self._adv(24 + n)
+
+    def wait(self, pred, polls=8):
+        for _ in range(polls):
+            if pred():
+                return True
+            self._adv(15)
+        return False
+
+
+@pytest.mark.parametrize("page", [0, 1])
+@pytest.mark.parametrize("late, prints", [(1, 5), (1, 100), (30, 40), (52, 5), (52, 100), (1, 500)])
+@pytest.mark.parametrize("forget", [None, 2])
+def test_pages_are_turned_once_each_and_a_no_is_never_a_yes(late, prints, page, forget):
+    _turn_pages(late, prints, page, forget)
+
+
+@pytest.mark.parametrize("late", [60, 100])
+@pytest.mark.parametrize("page", [0, 1])
+def test_a_page_that_turns_later_than_the_wait_never_answers_yes(late, page):
+    _turn_pages(late, 40, page, None)
+
+
+def test_a_page_that_never_turns_gets_one_a_and_is_a_failure():
+    ex = Ex([])
+    ex._menus_cache = d = PrinterDrv(ex, 10**6, 40, 1)
+    r = ex.field_learn_move(None)
+    assert (r["status"], r["reason"], d.log) == ("interrupted", "menu_desync", ["A"]), r
+
+
+def _turn_pages(late, prints, page, forget):
+    ex = Ex([])
+    ex._menus_cache = d = PrinterDrv(ex, late, prints, page)
+    r = ex.field_learn_move(forget)
+    d._adv(300)
+    assert d.yes == (0 if forget is None or prints == 500 else 1), r
+    if prints == 500:                                               # longer than the whole wait: said, not claimed
+        assert (r["status"], r["reason"]) == ("interrupted", "menu_desync") and ex.party[0].moves == [1, 2, 3, 4], r
+        return
+    assert (r["status"], r["reason"], d.turns) == ("done", "skipped" if forget is None else "replaced", 2 - page), r
+    assert ex.party[0].moves == ([1, 2, 3, 4] if forget is None else [1, 2, 9, 4])
+    assert prints <= d.at[0] <= prints + 30                         # as soon as the page waits, never while it prints
 
 
 def test_replace_that_changes_no_move_is_not_reported_done():
@@ -533,7 +631,7 @@ def test_a_tm_forget_refuses_when_the_kept_bytes_part_before_a(monkeypatch):
         def rd(a, k):
             if a == 0x02000100:
                 n[0] += 1
-                if n[0] > 1:                           # 1: move_cursor's read after the Down; 2: the check before A
+                if n[0] > 2:                           # 1, 2: move_cursor's reads after the Down; 3: the check before A
                     return bytes([4])
             return read(a, k)
         d.c.read = rd

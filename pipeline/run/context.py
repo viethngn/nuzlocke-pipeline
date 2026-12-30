@@ -14,6 +14,7 @@ import yaml
 
 from pipeline import paths
 
+REAL_SESSION = paths.REPO / ".nuz" / "session.json"      # launch.SESSION, whatever a test makes of that one
 STATUSES = ("active", "lost", "won", "abandoned")
 
 
@@ -29,10 +30,13 @@ def run_dir(rom_id: str, run_id: str) -> Path:
 
 
 def active_run() -> RunRef | None:
-    """The run named by .nuz/session.json, or None when there is no session or no run id."""
+    """The run named by .nuz/session.json, or None when there is no session or no run id. Under pytest never the real
+    session's: a test writes into no live run, wherever its file lies (tests/conftest.py covers tests/ alone)."""
     from pipeline.launch import launch
 
     session = launch.SESSION
+    if session == REAL_SESSION and ("PYTEST_VERSION" in os.environ or "PYTEST_CURRENT_TEST" in os.environ):
+        return None
     if not session.exists():
         return None
     try:
@@ -116,16 +120,25 @@ def register_story(rom_id: str, story: str, title: str | None = None) -> None:
     _atomic_write(f, yaml.safe_dump(data, sort_keys=False))
 
 
-def story_title(rom: Path, story: str) -> str | None:
-    """The title of `story` in <rom>/stories.yaml; None when the file, the entry or the title is missing or unreadable."""
+def _story_text(rom: Path, story: str, key: str) -> str | None:
+    """`key` of `story` in <rom>/stories.yaml; None when the file, the entry or the key is missing or unreadable."""
     try:
         stories = (yaml.safe_load((Path(rom) / "stories.yaml").read_text()) or {}).get("stories") or []
     except (OSError, yaml.YAMLError, AttributeError):
         return None
     for s in stories:
-        if isinstance(s, dict) and s.get("id") == story and s.get("title"):
-            return str(s["title"])
+        if isinstance(s, dict) and s.get("id") == story and s.get(key):
+            return str(s[key])
     return None
+
+
+def story_title(rom: Path, story: str) -> str | None:
+    return _story_text(rom, story, "title")
+
+
+def story_narrator(rom: Path, story: str) -> str | None:
+    """Who the overlay's text box says is speaking."""
+    return _story_text(rom, story, "narrator")
 
 
 def write_run_json(rom_id: str, run: Path, story: str) -> dict:

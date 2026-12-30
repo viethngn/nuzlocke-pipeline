@@ -12,26 +12,26 @@ from pipeline.world.mapdata import MapData, ObjectEvent, Warp
 from pipeline.world.world import World
 
 W, H = 8, 6
-GW = W + 15
 NO_SYMBOLS = Profile("t", "", "emerald", "")  # no gPlayerAvatar: surfing unknown, walk_to keeps its swim argument
 DELTA = {"Up": (0, -1), "Down": (0, 1), "Left": (-1, 0), "Right": (1, 0)}
 
 
-def make_world(behaviours=None, warps=(), cells=None):
-    grid = [0] * (GW * (H + 14))
+def make_world(behaviours=None, warps=(), cells=None, w=W, h=H):
+    gw = w + 15
+    grid = [0] * (gw * (h + 14))
     behs = {0: 0}
     # a warp event's tile is a door unless the test names it: the engine takes a warp only on a warp behaviour
     behaviours = {**{(w.x, w.y): B.MB_NON_ANIMATED_DOOR for w in warps}, **(behaviours or {})}
     for (x, y), v in behaviours.items():
-        grid[(y + 7) * GW + x + 7] = behs.setdefault(v, len(behs))
+        grid[(y + 7) * gw + x + 7] = behs.setdefault(v, len(behs))
     for (x, y), (coll, elev) in (cells or {}).items():
-        i = (y + 7) * GW + x + 7
+        i = (y + 7) * gw + x + 7
         grid[i] = (grid[i] & 0x3FF) | (coll << 10) | (elev << 12)
     table = bytearray(1024)
     for v, mt in behs.items():
         table[mt * 2] = v
-    md = MapData(0, W, H, bytes(table), bytes(1024), warps=list(warps))
-    return World(0, 0, W, H, grid, md, set())
+    md = MapData(0, w, h, bytes(table), bytes(1024), warps=list(warps))
+    return World(0, 0, w, h, grid, md, set())
 
 
 def mon(hp):
@@ -63,7 +63,7 @@ class Sim:
     # client API
     def press(self, seq):
         key = seq[0].keys[0]
-        assert seq[0].hold == 6 and seq[0].release == 3   # under one run step: at most one step per press
+        assert (seq[0].hold, seq[0].release) in ((6, 3), (3, 6))   # under one run step, or one surf step: at most one step
         self.presses.append(key)
         if self.hook and self.hook(self, key):
             return
@@ -2157,3 +2157,131 @@ def test_walking_help_says_fight_trainers_seeks_none():
     walking = str(guide.help_info("walking"))
     assert "never goes looking for trainers" in walking and "walk_to a tile it sees" in walking
     assert "seeks none" in mcp_server.walk_to.__doc__
+
+
+def _alarms(beaten, *recs, variables=None, flags=None):
+    """The battle watchers of triggers `recs` with `beaten` trainer flags set."""
+    sim = Sim(make_world())
+    sim.s.flags = _flags(*(0x500 + t for t in beaten)) if flags is None else flags
+    sim.s.vars = _vars(variables or {})
+    return _with_triggers(sim, *recs)._battle_triggers(sim.s, sim.world)
+
+
+def test_one_trainer_behind_triggers_of_one_variable_is_fought_once_its_flag_reads_so():
+    recs = (_battle_trig((3, 0)), _battle_trig((3, 1)))                     # both on variable 0x4003
+    assert len(_alarms((), *recs)) == 2 and _alarms((520,), *recs) == []
+
+
+def test_one_trainer_behind_triggers_of_several_variables_is_never_taken_as_fought():
+    """One flag, several alarms: it cannot say which is spent, so the variables do."""
+    one, two = _battle_trig((3, 0)), {**_battle_trig((3, 1)), "var": 0x4004}
+    assert [w["at"] for w in _alarms((520,), one, two)] == [[3, 0], [3, 1]]
+    assert [w["at"] for w in _alarms((520,), one, two, variables={0x4003: 1})] == [[3, 1]]    # spent: its own var
+    assert [w["at"] for w in _alarms((520,), one, two, variables={0x4004: 1})] == [[3, 0]]
+
+
+def test_a_rival_trigger_with_variants_is_fought_by_the_one_variant_beaten():
+    rival = _battle_trig((3, 0), trainers=((520,), (521,), (522,)))
+    assert _alarms((521,), rival) == []
+    (w,) = _alarms((), rival)
+    assert len(w["variants"]) == 3
+    again = {**_battle_trig((3, 1), trainers=((530,), (531,))), "var": 0x4004}     # other ids: another alarm's own
+    assert _alarms((521, 531), rival, again) == []
+    again = {**_battle_trig((3, 1), trainers=((520,), (521,), (522,))), "var": 0x4004}
+    assert len(_alarms((521,), rival, again)) == 2
+
+
+def test_a_battle_trigger_with_unread_flags_is_not_fought():
+    (w,) = _alarms((), _battle_trig((3, 0)), flags=b"")
+    assert w["beaten_unknown"] == "no flags"
+
+
+# -- step pushes boulders (Strength) ------------------------------------------------------------------------------------
+
+BOULDER = 0x0832DFC9
+
+
+def _push(count, boulders, walls=(), holes=(), strength=True, npc=None):
+    """`step` right from (0,2) on a room where a press against a boulder moves it one tile and the player none: not onto a
+    wall or an object; onto a hole it is gone."""
+    from types import SimpleNamespace as NS
+    world = make_world(cells={t: (1, 0) for t in walls})
+    world.map.objects = [ObjectEvent(local_id=i, graphics_id=7, x=x, y=y, elevation=0, script=BOULDER, flag_id=0,
+                                     movement_type=0, trainer_type=759) for i, (x, y) in enumerate(boulders, 1)]
+    sim = Sim(world, pos=(0, 2), facing="right", walls=walls)
+    sim.s.objects = [Obj(i, x, y, 0, 7, False) for i, (x, y) in enumerate(boulders, 1)]
+    sim.s.objects += [Obj(9, *npc, 0, 5, False)] if npc else []
+
+    def hook(sim, key):
+        at = lambda t: next((o for o in sim.s.objects if (o.x, o.y) == t), None)  # noqa: E731
+        dx, dy = DELTA[key]
+        o, to = at((sim.s.x + dx, sim.s.y + dy)), (sim.s.x + 2 * dx, sim.s.y + 2 * dy)
+        if o and o.local_id != 9 and strength and to not in walls and at(to) is None and sim.world.on_map(*to):
+            o.x, o.y = to
+            if to in holes:
+                sim.s.objects.remove(o)
+        return o is not None
+    sim.hook = hook
+    ex = make(sim)
+    ex._travel_nav = NS(obstacles={BOULDER: "strength"})
+    return sim, ex.step("right", count)
+
+
+def test_a_step_pushes_the_boulder_and_walks_on_saying_from_where_to_where():
+    sim, r = _push(3, [(2, 2)])
+    assert (r["status"], r["steps"], sim.s.x) == ("done", 3, 3)
+    assert r["boulders_moved"] == [{"local_id": 1, "from": [2, 2], "to": [3, 2]}, {"local_id": 1, "from": [3, 2], "to": [4, 2]}]
+    assert "the boulder moved from (2, 2) to (3, 2)" in r["hint"]
+    assert "boulders_moved" not in _push(1, [(2, 2)])[1]                        # not touched yet
+
+
+def test_a_boulder_that_falls_down_a_hole_is_said_to_be_gone_and_the_walk_goes_on():
+    sim, r = _push(3, [(2, 2)], holes={(3, 2)})
+    assert (r["status"], sim.s.x) == ("done", 3)
+    assert r["boulders_moved"] == [{"local_id": 1, "from": [2, 2], "to": None}] and "no longer on the map" in r["hint"]
+
+
+@pytest.mark.parametrize("boulders, kw, why", [
+    ([(1, 2)], {"walls": {(2, 2)}}, "(2, 2) behind it is a wall"),
+    ([(1, 2), (2, 2)], {}, "object local id 2 is behind it at (2, 2)"),
+    ([(1, 2)], {"npc": (2, 2)}, "object local id 9 is behind it at (2, 2)"),
+    ([(1, 2)], {"strength": False}, "Strength may not be on")])
+def test_a_boulder_that_does_not_move_blocks_the_step_naming_the_cause(boulders, kw, why):
+    sim, r = _push(2, boulders, **kw)
+    assert (r["status"], r["reason"], r["steps"], sim.s.x) == ("failed", "blocked", 0, 0) and len(sim.presses) == 2
+    assert why in r["hint"] and r["blocked_by"] == [{"local_id": 1, "at": [1, 2]}] and "boulders_moved" not in r
+
+
+def test_a_boulder_pushed_until_it_meets_a_wall_says_both():
+    sim, r = _push(5, [(1, 2)], walls={(4, 2)})
+    assert (r["reason"], r["steps"], sim.s.x) == ("blocked", 2, 2)
+    assert [p["to"] for p in r["boulders_moved"]] == [[2, 2], [3, 2]] and "(4, 2) behind it is a wall" in r["hint"]
+
+
+# -- a walk stopped on a repel question ---------------------------------------------------------------------------------
+@pytest.mark.parametrize("tool", ["walk_to", "heal_at_center"])
+@pytest.mark.parametrize("text, options, says", [
+    ("REPEL wore off! Use another?", ["YES", "NO"], "a question with 2 options: YES, NO"),
+    ("REPEL wore off! Use another?", None, "a question with 2 options;"),
+    ("", None, "a list is open with no text"),
+])
+def test_a_walk_stopped_on_a_question_says_so_and_answers_nothing(tool, text, options, says):
+    from types import SimpleNamespace as NS
+
+    from tests import test_field
+    sim = Sim(test_field.make_world(test_field.CENTER_WORLD), pos=(0, 4), facing="right", party=(3,))
+    sim.s.map_num, sim.s.objects = 5, [Obj(1, 3, 2, 0, 0, False)]
+
+    def hook(sim, key):
+        sim.step(key)
+        if sim.s.x == 2:
+            sim.s.mode, sim.s.text, sim.s.prompt_open, sim.s.choices, sim.s.options = "dialogue", text, True, 2, options
+        return True
+
+    sim.hook = hook
+    ex = make(sim)
+    ex._nav = lambda: NS(places=test_field.PLACES, triggers={}, map_names={})
+    r = ex.walk_to(3, 4) if tool == "walk_to" else ex.heal_at_center()
+    assert (r["status"], r["reason"]) == ("interrupted", "dialogue"), r
+    assert says in r["hint"] and "nothing was answered: choose(option)" in r["hint"] and "call" in r["hint"], r
+    assert "A" not in sim.presses and "B" not in sim.presses and sim.s.prompt_open

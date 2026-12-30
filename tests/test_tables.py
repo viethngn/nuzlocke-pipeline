@@ -1,5 +1,6 @@
 import struct
 from pathlib import Path
+from types import SimpleNamespace as NS
 
 import pytest
 
@@ -385,3 +386,11 @@ def test_seaglass_descriptions(sea):
     pound = t.move(1).description
     assert pound and "�" not in pound
     assert "hp" in t.item(t.item_id("Potion")).description.lower()
+
+
+def test_item_ids_lists_every_item_with_a_shared_name_lowest_first():
+    names = ["????", "Sitrus Berry", "Potion", "Sitrus Berry"]
+    t = object.__new__(RomTables)
+    t._item_ids, t._t, t.item = None, lambda kind: (0, 0, len(names)), lambda i: NS(name=names[i])
+    assert t.item_ids("sitrus berry") == [1, 3] and t.item_ids("Potion") == [2] and t.item_ids("nope") == []
+    assert t.item_id("Sitrus Berry") == 1 and t.item_id("nope") is None

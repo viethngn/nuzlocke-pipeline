@@ -6,7 +6,9 @@ from types import SimpleNamespace as NS
 
 import pytest
 
+from pipeline.emu.client import BridgeTimeout
 from pipeline.exec.executor import Executor
+from pipeline.exec.menus import MenuDriver
 from pipeline.rom.charmap import encode_text
 from pipeline.rom.discover import EWRAM, IWRAM
 from pipeline.rom.discover.mart import find_item_list, parse_buy_prompt, parse_sell_prompt
@@ -353,6 +355,104 @@ def test_a_clerk_menu_left_open_in_front_of_the_clerk_is_closed_with_b_first():
     r = left_open_exec(g, "up").sell("Poké Ball", 2)     # the clerk two tiles up, across the counter
     assert r["status"] == "done" and r["closed_shop"] is True and g.log[0] == ("B", "clerk", "browse")
     clean(g)
+
+
+def shop_open_exec(opens, lag=0):
+    """``opens`` (list | bag | clerk) left open by hand, the real _reach_clerk, read_state's modes; the field stays locked
+    for ``lag`` reads after the shop closed."""
+    g = MartGame(money=1000)
+    ex = real_reach_exec(g, "clerk", "Hi")
+    ex._nav = lambda: NS(places=[{"map": "8.6", "kind": "mart", "object": {"x": 1, "y": 3, "local_id": 1}}])
+    left = [lag]
+
+    def state():
+        s = dataclasses.replace(MartGame.state(g), facing="up")
+        if g.screen in ("list", "bag"):
+            return dataclasses.replace(s, mode="unknown", screen="mart_list" if g.screen == "list" else None)
+        if g.screen == "over" and left[0]:
+            left[0] -= 1
+            return dataclasses.replace(s, mode="dialogue")
+        return dataclasses.replace(s, text=g.msg if g.screen != "over" else "")
+    g.state, g.screen, g.msg = state, opens, "Can I help you?"
+    g.sync()
+    return g, ex
+
+
+@pytest.mark.parametrize("lag", [0, 4])
+@pytest.mark.parametrize("opens", ["list", "bag", "clerk"])
+def test_buy_and_sell_go_on_in_the_same_call_from_an_open_shop(opens, lag):
+    for call, reason in ((lambda ex: ex.buy("Potion", 2), "bought"), (lambda ex: ex.sell("Poké Ball", 2), "sold")):
+        g, ex = shop_open_exec(opens, lag)
+        r = call(ex)
+        assert (r["status"], r["reason"], r.get("closed_shop")) == ("done", reason, True), r
+        clean(g)
+
+
+def test_a_field_that_stays_locked_after_the_shop_closed_says_the_shop_was_closed():
+    g, ex = shop_open_exec("list", lag=10_000)
+    r = ex.buy("Potion", 1)
+    assert r["reason"] == "not_in_overworld" and "the shop was closed with B" in r["hint"], r
+    assert "nothing pressed" not in r["hint"] and [k for k, *_ in g.log] == ["B", "B"] and r["steps"] == 2
+    assert r["closed_shop"] is True
+
+
+def test_a_refusal_after_closing_the_shop_says_the_b_came_first():
+    g, ex = shop_open_exec("list")
+    ex._open_clerks, ex._sold_at = lambda *a: [], lambda *a: []
+    r = ex.buy("Potion", 1)
+    assert r["reason"] == "not_sold_here" and r["hint"].startswith("the open shop was closed with B first; then: "), r
+
+
+def menu_goal(ex):
+    """A goal of another driver than the shop's (use_item, a PC tool, ...): done as soon as the field is free."""
+    d = MenuDriver(ex.client, ex.profile, ex.rom)
+    d.check = lambda: None
+    return ex._goal_run(d, {"type": "x"}, ex._state(), lambda d, res: res("done", "ok"))
+
+
+@pytest.mark.parametrize("goal", [lambda ex: ex.buy("Potion", 1), menu_goal])
+@pytest.mark.parametrize("lands", [False, True])
+@pytest.mark.parametrize("nth", [1, 2])
+def test_a_bridge_failure_while_the_shop_closes_is_backed_out_and_counted(goal, lands, nth):
+    g, ex = shop_open_exec("list")
+    press, tries = g.press, []
+
+    def flaky(seq):
+        tries.append(seq)
+        if len(tries) != nth or lands:
+            press(seq)
+        if len(tries) == nth:
+            raise BridgeTimeout("timeout")
+    g.press, g.ping = flaky, lambda: None
+    r = goal(ex)
+    assert (r["reason"], r["steps"], r["closed_shop"]) == ("bridge_error", len(tries), True), r
+    assert "backed out to the overworld with B" in r["hint"] and {k for k, *_ in g.log} == {"B"}
+    clean(g)
+
+
+def test_a_bridge_failure_on_a_message_that_is_no_shop_presses_nothing_and_claims_no_b():
+    for fail_at in range(2, 6):                       # 1: the read before the goal
+        g, ex = shop_open_exec("clerk")
+        g.screen = "talk"
+        g.sync()
+        n, state, read_many, g.ping = [0], g.state, g.read_many, lambda: None
+
+        def hit(f, *a):
+            n[0] += 1
+            if n[0] == fail_at:
+                raise BridgeTimeout("timeout")
+            return f(*a)
+        g.state, g.read_many = lambda: hit(state), lambda rs: hit(read_many, rs)
+        r = menu_goal(ex)
+        assert g.log == [] and r["steps"] == 0 and "closed_shop" not in r, r
+        assert r["reason"] != "bridge_error" or "no B was pressed" in r["hint"], r
+
+
+def test_a_buy_list_b_does_not_close_is_said_so_without_sending_the_player_back_to_buy():
+    g, ex = shop_open_exec("list")
+    g.on_list = lambda k: None
+    r = ex.buy("Potion", 1)
+    assert "did not close with B" in r["hint"] and "buy(item, qty)" not in r["hint"] and "closed_shop" not in r, r
 
 
 def test_a_menu_not_in_front_of_a_clerk_is_left_alone_and_named():
@@ -1110,3 +1210,73 @@ def test_a_town_with_no_shut_mart_names_none():
     assert r["reason"] == "not_sold_here" and "closed_marts" not in r and "story step" not in r["hint"]
     r = ex.buy("Potion", 1)                                          # no town: every shut seller
     assert r["reason"] == "not_sold_here" and [c["map"] for c in r["closed_marts"]] == ["1.1", "2.2"]
+
+
+# -- a badge-count mart (`pokemart NULL`): what buy, sell and find_item say at 0, 1 and 8 badges ----------------------
+def badge_mart():
+    """(executor factory by badge count, shop events): the events as the extractor writes them from a synthetic ROM."""
+    from tests.test_extract_scan import BADGES, STOCK, STOCK_B, mart_ctx, of
+    shops = of(mart_ctx(STOCK, STOCK_B), "shop")
+
+    def at(n):
+        g = MartGame(money=1000)
+        ex, went = shop_exec(g, set())
+        del ex._clerks
+        ex._items_cache = {28: ITEMS[28], **{i: {"id": i, "name": f"Item{i}", "pocket": "Items", "price": 100, "importance": 0}
+                                             for i in range(1, 12)}}
+        ex._nav = lambda: NS(places=[{"map": "0.0", "kind": "mart", "town": "Violet City", "object": {"local_id": 2}}], map_names={})
+        ex._shops = lambda: shops
+        base = g.state
+        ex._state = lambda: dataclasses.replace(base(), flags=flags_with(*BADGES[:n]), badges=list(range(1, n + 1)))
+        return ex, went, g
+    return at, shops
+
+
+@pytest.mark.parametrize("n, sold, later", [(0, [1], [3, 10]), (1, [1, 3], [4, 10]), (8, [1, 3, 10], [])])
+def test_a_badge_count_mart_sells_what_the_badges_open(n, sold, later):
+    at, _ = badge_mart()
+    for i in sold:
+        ex, went, _ = at(n)
+        ex.buy(f"Item{i}", 1)
+        assert went == ["0.0"], i
+    for i in later + [2, 11]:                                        # 2 and 11: in only one of the two tables
+        ex, went, g = at(n)
+        r = ex.buy(f"Item{i}", 1)
+        assert (r["reason"], r["sold_at"], went, g.log) == ("not_sold_here", [], [], []), i
+        assert [(c["map"], c["opens"]) for c in r.get("closed_marts", [])] == (
+            [("0.0", f"with {i - 2} or more badges")] if i in later else []), i
+    ex, went, _ = at(n)
+    ex.sell("Potion", 1)
+    assert went == ["mart"]                                          # the clerk buys at any badge count
+
+
+def test_find_item_names_a_badge_count_mart_once_and_only_for_items_every_table_sells(tmp_path):
+    from pipeline.nuzlocke.lookups import find_item
+    from pipeline.rom.extract.items import build_sources
+    src = build_sources(badge_mart()[1], None)
+    ex = NS(dir=tmp_path, areas={}, items={i: {"name": f"Item{i}", "sources": src.get(i, [])} for i in range(1, 12)})
+    assert {i: len(find_item(ex, name=f"Item{i}")["shops"]) for i in ex.items} == {
+        i: 0 if i in (2, 11) else 1 for i in range(1, 12)}
+    assert {i: find_item(ex, name=f"Item{i}")["shops"][0].get("badges_needed") for i in (1, 3, 10)} == {1: None, 3: 1, 10: 8}
+
+
+# -- two items with one name: a shop means the one it sells -------------------------------------------------------
+def test_buy_takes_the_twin_this_clerk_sells_not_the_one_in_the_bag(monkeypatch):
+    monkeypatch.setitem(ITEMS, 11, {**ITEMS[28], "id": 11})
+    g = MartGame(money=1000, bag={0: {11: 5}})          # carried, sold by another Mart only
+    ex = make_exec(g)
+    ex._clerks = lambda key, iid, s=None: [NS()] if iid == 28 else []
+    ex._sellers = lambda iid, s: {"1.2"} if iid == 11 else set()
+    assert ex._selling([11, 28], g.state()) == {11: 1, 28: 2}
+    r = ex.buy("Potion", 1)
+    assert (r["status"], r["mart_event"]["item_id"]) == ("done", 28), r
+    ex._clerks, ex._sellers = lambda key, iid, s=None: [], lambda iid, s: set()
+    assert ex._selling([11, 28], g.state()) == {11: 0, 28: 0}
+
+
+@pytest.mark.parametrize("carried", [28, 1028])
+def test_sell_takes_the_carried_twin(monkeypatch, carried):
+    monkeypatch.setitem(ITEMS, 1028, {**ITEMS[28], "id": 1028})
+    g = MartGame(money=1000, bag={0: {carried: 2}}, lst=LIST_IDS)
+    r = make_exec(g).sell("Potion", 1)
+    assert (r["status"], r["mart_event"]["item_id"]) == ("done", carried), r

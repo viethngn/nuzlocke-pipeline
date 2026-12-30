@@ -1194,3 +1194,233 @@ def test_an_intro_that_names_the_trainers_last(tmp_path):
                         ("You are challenged by\nYoung Couple Thom & Kae!", ["Young Couple Thom & Kae"]),
                         ("You encountered a wild Kelpie!", [])):
         assert rec._intro_names({"text": text}) == names, text
+
+
+def test_a_call_with_no_readable_text_logs_no_dialogue_of_the_tools_own(tmp_path):
+    from pipeline.state.reader import GameState
+    from tests.test_dialogue import ex
+    reads = [("dialogue", "")] * 3 + [("overworld", "")]
+
+    def read(c, p):
+        mode, text = reads.pop(0) if len(reads) > 1 else reads[0]
+        s = GameState(frame=0, mode=mode, map_group=0, map_num=9, x=1, y=1, text=text)
+        s.call_unread = mode == "dialogue"
+        return s
+    rec, d = make(tmp_path, [st()] * 3)
+    sim = NS(read=read, press=lambda seq: None, advance=lambda n: None)
+    out = rec.around("advance_dialog", {}, lambda: ex(sim).advance_dialog())
+    assert out["reason"] == "closed" and "phone call" in out["hint"], out
+    assert not [e for e in events(d) if e["type"] == "dialogue"]
+    rec.around("advance_dialog", {}, lambda: {**out, "hint": "MOM: Hello!\n" + out["hint"]})
+    assert [e["data"]["lines"] for e in events(d) if e["type"] == "dialogue"] == [["MOM: Hello!"]]
+
+
+def test_a_member_the_game_boxes_for_a_catch_is_logged_as_deposited(tmp_path):
+    from pipeline.nuzlocke.engine import RulesEngine
+    from pipeline.nuzlocke.rules import load_rules
+    states = [st(party=[mon(1), mon(2)]), st(party=[mon(1), mon(3, 25)])]
+    boxes = {"boxes": [{"index": 0, "name": "BOX1", "mons": [{"slot": 4, "mon": NS(personality=2, species=280)}]}]}
+    for name, pc, want in (("boxed", lambda: boxes, 1), ("unread", lambda: {}, 0), ("absent", lambda: {"boxes": []}, 0)):
+        rec, d = make(tmp_path / name, states)
+        d.mkdir(parents=True, exist_ok=True)
+        rec.engine = RulesEngine(d, load_rules(d), tmp_path)
+        rec.engine.pc_reader = pc
+        rec.around("advance_dialog", {}, lambda: {"status": "done", "reason": "x"})
+        got = [e["data"] for e in events(d) if e["type"] == "pc_deposit"]
+        assert len(got) == want and "death" not in types(d) and "record_error" not in types(d), (name, types(d))
+        if want:
+            assert (got[0]["personality"], got[0]["box"], got[0]["slot"], got[0]["party_slot"]) == (2, 0, 4, 1)
+            assert 2 in rec.engine.ledger.boxed and not rec.engine.ledger.dead
+
+
+def _boxes(*mons):
+    return {"boxes": [{"index": 0, "name": "BOX1", "mons": [{"slot": i, "mon": m} for i, m in enumerate(mons)]}]}
+
+
+def _leaves(tmp_path, tool="press_buttons", gone=None, out=None, after=None, pc=None):
+    """Member 2 is gone from the party over one call; the pc_deposit events, and the engine."""
+    from pipeline.nuzlocke.engine import RulesEngine
+    from pipeline.nuzlocke.rules import load_rules
+    gone = gone or mon(2)
+    rec, d = make(tmp_path, [st(party=[mon(1), gone]), st(party=[mon(1)]) if after is None else after])
+    d.mkdir(parents=True, exist_ok=True)
+    rec.engine = RulesEngine(d, load_rules(d), tmp_path)
+    rec.engine.pc_reader = pc or (lambda: _boxes(mon(2)))
+    rec.engine.check = lambda *a, **k: None
+    said = rec.around(tool, {}, lambda: out or {"status": "done", "reason": "x"})
+    assert "record_error" not in said, said["record_error"]
+    return [e["data"] for e in events(d) if e["type"] == "pc_deposit"], rec.engine, d
+
+
+@pytest.mark.parametrize("why", ["bury", "bench", "manual"])
+def test_a_pc_tools_deposit_is_logged_once(tmp_path, why):
+    tool = why if why != "manual" else "pc_deposit"
+    ev = {"type": "pc_deposit", "personality": 2, "species": 280, "box": 1, "slot": 1, "party_slot": 2, "why": why}
+    got, *_ = _leaves(tmp_path, tool, out={"status": "done", "reason": "deposited", "pc_event": ev})
+    assert [(e["why"], e["box"]) for e in got] == [(why, 0)]
+
+
+@pytest.mark.parametrize("case", ["fell", "at 0 HP", "traded", "party unread", "box slot unread", "box HP 0"])
+def test_a_member_gone_for_another_reason_logs_no_deposit(tmp_path, case):
+    faint = {"type": "faint", "personality": 2, "hit": {}, "target": {"species_id": 280}}
+    kw = {"fell": {"tool": "battle_turn", "out": {"status": "done", "reason": "turn", "new_events": [faint]}},
+          "at 0 HP": {"gone": mon(2, hp=0)},
+          "traded": {"pc": lambda: _boxes(mon(9)), "after": st(party=[mon(1), mon(8, 30)])},
+          "party unread": {"after": st(party=[mon(1), {"bad_checksum": True}]), "pc": lambda: _boxes()},
+          "box slot unread": {"pc": lambda: _boxes({"bad_checksum": True})},
+          "box HP 0": {"pc": lambda: _boxes(mon(2, hp=0))}}[case]
+    assert _leaves(tmp_path, **kw)[0] == []
+
+
+def test_the_ledger_folds_a_deposit_by_the_game_as_it_lived_it(tmp_path):
+    from pipeline.nuzlocke.engine import RulesEngine
+    from pipeline.nuzlocke.rules import load_rules
+    got, eng, d = _leaves(tmp_path)
+    again = RulesEngine(d, load_rules(d), tmp_path).ledger
+    assert len(got) == 1 and again.boxed == eng.ledger.boxed == {2}
+    assert (again.dead, again.party_mons, again.temporary) == (eng.ledger.dead, eng.ledger.party_mons, eng.ledger.temporary)
+
+
+def test_undiscovered_boxes_are_unread_boxes(tmp_path):
+    from pipeline.state.storage import NOT_DISCOVERED
+    assert _leaves(tmp_path, pc=lambda: {"current_box": NOT_DISCOVERED, "boxes": NOT_DISCOVERED})[0] == []
+
+
+# -- held items lost in a battle -----------------------------------------------------------------------------
+class ItemTables(Tables):
+    def item(self, i):
+        return NS(name=f"I{i}")
+
+
+def holding(p, item, **kw):
+    m = mon(p, **kw)
+    m.held_item = item
+    return m
+
+
+def _item_battle(tmp_path, start, end, extra=None):
+    """One wild battle: party `start` as it begins, `end` once it is won."""
+    foe = [mon(9, 261, level=3)]
+    rec, d = make(tmp_path, [st(party=start), st("battle", party=start, enemy=foe), st("battle", party=start, enemy=foe),
+                             st(party=end), *([] if extra is None else extra)])
+    rec.tables = ItemTables()
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started: x"})
+    out = rec.around("battle_turn", {"action": {"move": 0}}, lambda: {
+        "status": "done", "reason": "battle_won", "new_events": [{"type": "battle_end", "outcome": "won"}]})
+    assert "record_error" not in out, out["record_error"]
+    return rec, d, out, next(e["data"] for e in events(d) if e["type"] == "battle_end")
+
+
+@pytest.mark.parametrize("start, end, lost", [
+    ([(1, 5)], [(1, 0)], [(0, 1, "I5", None)]),                                   # eaten, knocked off, thrown
+    ([(1, 5)], [(1, 6)], [(0, 1, "I5", "I6")]),                                   # swapped by the foe's Trick
+    ([(1, 5), (2, 6)], [(2, 6), (1, 0)], [(1, 1, "I5", None)]),                   # reordered: matched by Pokemon
+    ([(1, 5), (2, 6)], [(1, 6), (2, 5)], [(0, 1, "I5", "I6"), (1, 2, "I6", "I5")]),
+    ([(1, 5)], [(1, 5), (3, 7)], []),                                             # a catch joins holding an item
+    ([(1, 0)], [(1, 7)], []),                                                     # gained (Pickup): nothing lost
+    ([(1, 5)], [(1, 5)], [])])
+def test_a_battles_end_names_who_lost_a_held_item(tmp_path, start, end, lost):
+    _, _, out, data = _item_battle(tmp_path, [holding(*x) for x in start], [holding(*x) for x in end])
+    want = [{"slot": s, "name": f"N{p}", "began_with": a, "holds_now": b} for s, p, a, b in lost]
+    assert data.get("held_items_lost", []) == want and out.get("held_items_lost", []) == want
+    assert ("held_items_lost" in data) is ("held_items_lost" in out) is bool(want)
+
+
+def test_held_items_lost_is_of_that_call_only(tmp_path):
+    rec, _, out, _ = _item_battle(tmp_path, [holding(1, 5)], [holding(1, 0)])
+    assert out["held_items_lost"]
+    assert "held_items_lost" not in rec.around("walk_to", {}, lambda: {"status": "done", "reason": "arrived"})
+
+
+def test_an_old_logs_battle_start_without_items_claims_nothing(tmp_path):
+    """A restart in mid-battle on a log written before battle_start carried `held_item`."""
+    foe = [mon(9, 261, level=3)]
+    rec, d = make(tmp_path, [st("battle", enemy=foe), st(party=[holding(1, 0)])])
+    d.mkdir(parents=True)
+    log = EventLog(d / "events.jsonl")
+    log.append("battle_start", {"kind": "wild", "opponent": [], "party": [{"personality": 1, "species": 280}]})
+    rec.tables = ItemTables()
+    out = rec.around("battle_turn", {"action": {"move": 0}}, lambda: {
+        "status": "done", "reason": "battle_won", "new_events": [{"type": "battle_end", "outcome": "won"}]})
+    assert "record_error" not in out and "held_items_lost" not in out
+    assert [e["type"] for e in events(d)].count("battle_start") == 1
+
+
+def test_two_battles_in_one_grind_each_say_their_own_lost_item(tmp_path):
+    from pipeline.run.recorder import PART
+    a, b, c = [holding(1, 5), holding(2, 6)], [holding(1, 0), holding(2, 6)], [holding(1, 0), holding(2, 0)]
+    foes = [[mon(9, 261)], [mon(10, 261)]]
+    seq = [st(party=a),                                                        # the call's start
+           st("battle", party=a, enemy=foes[0]), st(party=b),                  # battle 1: found, won
+           st("battle", party=b, enemy=foes[1]), st(party=c),                  # battle 2
+           st(party=c)]
+    rec, d = make(tmp_path, seq)
+    rec.tables = ItemTables()
+
+    def grind():
+        part = PART.get()
+        for _ in range(2):
+            part("find_encounter", {}, {"status": "interrupted", "reason": "battle", "hint": "battle started: x"})
+            part("battle_turn", {"action": {"move": 0}}, {"status": "done", "reason": "battle_won",
+                                                          "new_events": [{"type": "battle_end", "outcome": "won"}]})
+        return {"status": "done", "reason": "battles"}
+    out = rec.around("grind", {}, grind)
+    assert "record_error" not in out, out["record_error"]
+    ends = [e["data"].get("held_items_lost") for e in events(d) if e["type"] == "battle_end"]
+    assert [[x["name"] for x in rows] for rows in ends] == [["N1"], ["N2"]]
+    assert [x["name"] for x in out["held_items_lost"]] == ["N1", "N2"]
+
+
+# -- a shiny gift sent to the PC is logged from the box --------------------------------------------------------
+@pytest.mark.parametrize("read", [True, False])
+def test_a_boxed_gift_logs_what_its_box_says_and_unknown_only_when_the_pc_is_unread(tmp_path, read):
+    class GenderTables(Tables):
+        def species(self, i):
+            return NS(name=f"S{i}", gender_ratio=0)          # always male: read from the personality either way
+
+    party = [mon(i) for i in range(1, 7)]
+    rec, d = _with_engine(tmp_path, [st(party=party), st(party=party)])
+    rec.tables = GenderTables()
+    boxed = mon(77, 351, level=12)
+    boxed.shiny, boxed.is_egg = True, False
+    rec.engine.pc_reader = (lambda: _boxes(boxed)) if read else None
+    nick = {"type": "nickname", "personality": 77, "species": 351, "name": "Doldrums", "where": "box"}
+    out = rec.around("nickname", {"name": "Doldrums"}, lambda: {
+        "status": "done", "reason": "named", "nickname_event": nick})
+    assert "record_error" not in out, out["record_error"]
+    gift = next(e["data"] for e in events(d) if e["type"] == "gift" and e["data"]["personality"] == 77)
+    assert gift["gender"] == "M"
+    assert (gift["shiny"], gift["level"]) == ((True, 12) if read else (None, None))
+    assert set(gift.get("unknown") or []) == (set() if read else {"level", "shiny"})
+
+
+# -- a catch closed by its naming, read before the game gives items back ----------------------------------------
+@pytest.mark.parametrize("mode, holds, said", [
+    ("battle", 0, None), ("unknown", 0, None),                    # not back yet, or never: not known
+    ("battle", 5, "absent"),                                      # nothing differs: nothing to say
+    ("overworld", 0, [{"slot": 0, "name": "N1", "began_with": "I5", "holds_now": None}])])
+def test_a_catch_closed_by_nickname_says_lost_items_only_once_they_can_be_read(tmp_path, mode, holds, said):
+    start, foe = [holding(1, 5)], [mon(77, 261, level=3)]
+    end = [holding(1, holds), mon(77, 261)]
+    rec, d = make(tmp_path, [st(party=start), *[st("battle", party=start, enemy=foe)] * 4,
+                             st(mode, party=end, enemy=foe)])
+    rec.tables = ItemTables()
+    rec.around("walk_to", {}, lambda: {"status": "interrupted", "reason": "battle", "hint": "battle started: x"})
+    rec.around("catch", {"ball": "Poke Ball"}, lambda: {
+        "status": "interrupted", "reason": "choice_prompt", "prompt_kind": "nickname", "hint": "Gotcha!\nS261 was caught!"})
+    out = rec.around("nickname", {"name": "Knot"}, lambda: {"status": "done", "reason": "named", "nickname_event": {
+        "type": "nickname", "personality": 77, "species": 261, "name": "Knot", "where": "party"}})
+    assert "record_error" not in out, out["record_error"]
+    data = next(e["data"] for e in events(d) if e["type"] == "battle_end")
+    assert data["outcome"] == "caught"
+    for got in (data, out):
+        assert got.get("held_items_lost", "absent") == said
+
+
+def test_a_future_sight_that_lands_has_no_prediction(tmp_path):
+    rec, _ = make(tmp_path, [st()])
+    rec._preview = {"mine": [{"move": "Future Sight", "maxPct": 0.0}], "theirs": []}
+    hit = {"move": "Future Sight", "side": "you", "text": "Wild WURMPLE took the Future Sight attack!"}
+    assert rec._shot_data({}, {"type": "ko", "hit": hit})["prediction"] is None
+    hit["text"] = "HOTWINGS used Future Sight!"
+    assert rec._shot_data({}, {"type": "ko", "hit": hit})["prediction"] == {"move": "Future Sight", "maxPct": 0.0}

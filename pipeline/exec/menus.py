@@ -62,7 +62,7 @@ def mark_start_menu(st, ex):
     """`st` (marked in place) with screen "start_menu" when the start menu is open (note 344): it locks the field like
     a text box and its list reads as a prompt, so read_state calls it dialogue. Checked only then (a prompt open); an
     unread menu keeps the plain read."""
-    if st.mode == "dialogue" and st.prompt_open and not st.screen:
+    if st.mode == "dialogue" and st.prompt_open and not st.screen and not getattr(st, "list_menu", False):
         try:
             if ex.menus.screen() == "start_menu":
                 st.screen = "start_menu"
@@ -181,19 +181,27 @@ class MenuDriver:
         return texts
 
     def _field_move(self, k: int) -> str:
-        # the move sFieldMoves[k] names when the ROM holds that table once, unchanged (found by content); else unnamed
+        # the move sFieldMoves[k] names when the ROM holds that table once, unchanged (found by content), or, from
+        # expansion 1.15.2 on, gFieldMoveInfo[k]; else unnamed
         if self._field_names is None:
             self._field_names = []
             if self._rom_data is None:
                 self._rom_data = self.rom.bytes_at(ROM_BASE, len(self.rom))
             at = self._rom_data.find(FIELD_MOVES)
-            if at >= 0 and at % 2 == 0 and self._rom_data.find(FIELD_MOVES, at + 1) < 0:
-                from pipeline.rom.tables import RomTables
+            from pipeline.rom.tables import RomTables
+            try:
                 t = RomTables(self.rom, self.p)
-                try:
-                    self._field_names = [t.move(m).name for m in struct.unpack_from("<14H", FIELD_MOVES)]
-                except Exception:  # noqa: BLE001 - no move table in the profile: the entries stay unnamed
-                    pass
+                if at >= 0 and at % 2 == 0 and self._rom_data.find(FIELD_MOVES, at + 1) < 0:
+                    ids = struct.unpack_from("<14H", FIELD_MOVES)
+                else:
+                    from pipeline.rom.field_moves import field_move_table
+                    ids = [m for _, m in field_move_table(self.rom, t)[1]]
+                    # Cut is entry 0 (FIELD_MOVE_CUT); a run starting otherwise took in a look-alike: every k shifted
+                    if ids and (ids[0] != t.move_id("Cut") or len(ids) < t._L["field_move_info"]["count"]):
+                        ids = []
+                self._field_names = [t.move(m).name for m in ids]
+            except Exception:  # noqa: BLE001 - no move table in the profile: the entries stay unnamed
+                pass
         return self._field_names[k] if k < len(self._field_names) else "<field move>"
 
     def _actions_addr(self, kind: str) -> int:
@@ -211,7 +219,10 @@ class MenuDriver:
             # sStartMenuActions is static and never cleared: a field multichoice's first n ids read as POKéMON/BAG too,
             # so the whole list must end with the start menu's last entry as discovery recorded it (none: not the menu)
             last = (fm.get("start_menu_entries") or [None])[-1]
-            if sn.window_open and last is not None and self._lists_as(sn, "start", ("POKéMON", "BAG", last), last=True):
+            # a script's list as long as the start menu passes that too: its window is 2 tiles an entry, the menu's 2 more
+            n = sn.menu["max"] - sn.menu["min"] + 1
+            script_list = 0 < sn.window_height <= 2 * n
+            if sn.window_open and not script_list and last is not None and self._lists_as(sn, "start", ("POKéMON", "BAG", last), last=True):
                 return "start_menu"
             return "dialogue"
         if sn.cb2 == party:
@@ -266,9 +277,31 @@ class MenuDriver:
                 self.c.advance(POLL_FRAMES)
         return False
 
+    def tap_until(self, key: str, pred, frames: int) -> None:
+        """``tap``, but the wait after the press ends as soon as ``pred`` reads true (at least ``frames`` when it never
+        does, so a press is not called dropped, and pressed again, any sooner than after ``tap``)."""
+        self.tap(key, 0)
+        self.wait(pred, -(-frames // POLL_FRAMES) + 1)
+
+    def press_once(self, key: str, pred, frames: int = 0, polls: int = POLLS) -> bool:
+        """Press ``key`` until ``pred`` reads true; pressed once more only after the whole wait (a dropped press). The first
+        press may only have been late: its effect ends the second wait while the second press is still under way, so the time
+        between the two passes before ``pred`` is read again. True: it holds, and no press of this call is still to land."""
+        self.tap(key, frames)
+        if self.wait(pred, polls):
+            return True
+        self.tap(key, frames)
+        if not self.wait(pred, polls):
+            return False
+        self.c.advance(TAP_HOLD + TAP_RELEASE + frames + (polls - 1) * POLL_FRAMES)
+        return pred()
+
     def press_expect(self, key: str, pred, what: str, *, retry: bool = True) -> None:
-        """Press ``key`` and wait for ``pred``; one retry if it was not reached (a dropped press)."""
-        for attempt in range(2 if retry else 1):
+        """Press ``key`` and wait for ``pred``; one retry if it was not reached (``press_once``)."""
+        if retry:
+            if self.press_once(key, pred, 30):
+                return
+        else:
             self.tap(key)
             if self.wait(pred):
                 return
@@ -295,13 +328,10 @@ class MenuDriver:
                 got = [(a, self.c.read(a, 1)[0]) for a in addrs]
                 addrs[:] = [a for a, v in got if v == want] or addrs
                 return dict(got)[addrs[0]]
-            self.tap(key, 20)
+            moved = self.press_once(key, lambda: read() != before, 20)
             cur = read()
-            if cur == before:
-                self.tap(key, 20)                         # a dropped press: once more
-                cur = read()
-                if cur == before:
-                    raise MenuError("menu_desync", f"{what}: cursor stuck at {cur} on {key}", self.screen())
+            if not moved:
+                raise MenuError("menu_desync", f"{what}: cursor stuck at {cur} on {key}", self.screen())
         raise MenuError("menu_desync", f"{what}: cursor never reached {target} (at {cur})", self.screen())
 
     # -- navigation ------------------------------------------------------------------------
@@ -341,14 +371,11 @@ class MenuDriver:
         for _ in range(n + 3):
             if cur == idx:
                 return
-            before = cur
-            self.tap("Down", 20)           # Down walks slots, CANCEL, then wraps to slot 1
+            before = cur                   # Down walks slots, CANCEL, then wraps to slot 1
+            moved = self.press_once("Down", lambda: self.c.read(addr, 1)[0] != before)
             cur = self.c.read(addr, 1)[0]
-            if cur == before:
-                self.tap("Down", 20)
-                cur = self.c.read(addr, 1)[0]
-                if cur == before:
-                    raise MenuError("menu_desync", f"party cursor stuck at {cur}", self.screen())
+            if not moved:
+                raise MenuError("menu_desync", f"party cursor stuck at {cur}", self.screen())
         raise MenuError("menu_desync", f"party cursor never reached slot {idx} (counted from 0; at {cur})", self.screen())
 
     def open_submenu(self, idx: int) -> None:
@@ -370,6 +397,11 @@ class MenuDriver:
         """The screen name back_to_overworld reads ("overworld", "other" or a screen B closes)."""
         return self.screen()
 
+    def close_start(self) -> None:
+        """B on the start menu: it closes straight to the overworld, which reads at once. (What B opens from the other
+        screens still fades in after it reads, so those presses keep the fixed wait.)"""
+        self.tap_until("B", lambda: self.back_screen() == "overworld", self.BACK_FRAMES)
+
     def back_to_overworld(self) -> bool:
         """B (only B) until the overworld is unlocked and stable. B is never pressed on a screen this driver does
         not know (an evolution scene, say: B there cancels it); the loop waits for it to end instead."""
@@ -386,24 +418,28 @@ class MenuDriver:
                 if waited > 40:
                     return False
             elif i < self.BACK_LIMIT:
-                self.tap("B", self.BACK_FRAMES)
+                self.close_start() if sc == "start_menu" else self.tap("B", self.BACK_FRAMES)
             else:
                 return False
         return False
 
-    def after_bridge_error(self, e: Exception, pressed: bool, state_fn, held: str = "") -> tuple[object | None, str]:
+    def after_bridge_error(self, e: Exception, pressed: bool, state_fn, held: str = "",
+                           back=None) -> tuple[object | None, str]:
         """A bridge error (timeout, dropped socket) stopped a goal mid-menu. When the bridge answers again, back out
-        with B (only B, as after a menu error) and read the state. Returns (state or None, a hint that says what
+        with B (only B, as after a menu error; ``back`` in place of back_to_overworld, None when it pressed nothing) and
+        read the state. Returns (state or None, a hint that says what
         state the game may be in)."""
         what = f"the emulator bridge failed mid-goal ({type(e).__name__}: {e})"
         try:
             self.c.ping()
-            back = self.back_to_overworld() if pressed else True
+            closed = (back or self.back_to_overworld)() if pressed else None
             st = state_fn()
         except BRIDGE_ERRORS:
             return None, (f"{what} and still does not answer: nothing more was pressed. The game may still be on a menu "
                           f"or box screen{held}. Check get_state once the emulator answers, then close it with B.")
-        if back:
+        if closed is None:
+            return st, f"{what}; no B was pressed to back out: a screen may still be open{held}. Check get_state before going on."
+        if closed:
             return st, f"{what}; backed out to the overworld with B{held}. Check get_state before going on."
         return st, (f"{what}; could not close the screen with B: it may still be open{held}. Check get_state, "
                     "then close it by hand.")
@@ -559,11 +595,8 @@ class MenuDriver:
             cur = self.c.read(pk, 1)[0]
             if cur == pocket:
                 break
-            self.tap("Right", 30)
-            if self.c.read(pk, 1)[0] == cur:
-                self.tap("Right", 30)
-                if self.c.read(pk, 1)[0] == cur:
-                    raise MenuError("menu_desync", f"{what}: pocket stuck at {cur}", self.screen())
+            if not self.press_once("Right", lambda: self.c.read(pk, 1)[0] != cur, 30):
+                raise MenuError("menu_desync", f"{what}: pocket stuck at {cur}", self.screen())
         if self.c.read(pk, 1)[0] != pocket:
             raise MenuError("menu_desync", f"{what}: pocket never reached {pocket}", self.screen())
         for _ in range(abs(index - self.bag_pos(pocket)[1]) + 4):      # pockets run to 80+ slots: bound by distance
@@ -571,11 +604,8 @@ class MenuDriver:
             if pos == index:
                 return
             key = "Down" if pos < index else "Up"
-            self.tap(key, 20)
-            if self.bag_pos(pocket)[1] == pos:
-                self.tap(key, 20)
-                if self.bag_pos(pocket)[1] == pos:
-                    raise MenuError("menu_desync", f"{what}: bag cursor stuck at {pos}", self.screen())
+            if not self.press_once(key, lambda: self.bag_pos(pocket)[1] != pos):
+                raise MenuError("menu_desync", f"{what}: bag cursor stuck at {pos}", self.screen())
         raise MenuError("menu_desync", f"{what}: bag cursor never reached item {index}", self.screen())
 
     def bag_to_item(self, pocket: int, rows, iid: int, what: str) -> None:

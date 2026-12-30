@@ -1232,6 +1232,8 @@
       "weather_bits: vanilla engine seed, not read from any ROM: pret/pokeemerald include/constants/battle.h:232-243 B_WEATHER_RAIN_* bits 0-2, SANDSTORM_* 3-4, SUN_* 5-6, HAIL_TEMPORARY 7"
     ],
     "engine": "pokeemerald",
+    "can_forget_hm": false,
+    "can_forget_hm_evidence": "base reference, not read from this ROM: pret/pokeemerald's summary screen refuses an HM move on the forget screen",
     "badge_flags": [
       2151,
       2152,

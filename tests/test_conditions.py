@@ -513,7 +513,8 @@ def test_discovery_resolver_clear_cases():
         "item": "leech_seed", "side": side, "base": base, "text": "x",
         "before": _words(*extra).hex(), "after": _words((off, 1 << bit), *extra).hex()}
     # foe is battler 1: gStatuses3[1] at base+0x10 -> array at base+0xC
-    r = resolve_pairs([mk("foe", 2, 0x10)])
+    calm = {**mk("foe", 2, 0x10), "item": "weather_rain", "after": _words().hex()}     # another pair leaves it unchanged
+    r = resolve_pairs([mk("foe", 2, 0x10), calm])
     assert r["gStatuses3"]["addr"] == base + 0xC
     # two pairs, one per side, agree on the same array
     r = resolve_pairs([mk("foe", 2, 0x10), mk("you", 2, 0xC)])
@@ -611,3 +612,16 @@ def test_the_other_wording_of_hazards_and_dig_sets_the_same_state():
              "The opposing Pokémon became surrounded by rocks!", "Hotwings burrowed its way under the ground!")
     assert set(c.side["you"]) == {"gmax_vine_lash"} and set(c.side["foe"]) == {"gmax_wildfire", "gmax_volcalith"}
     assert c.get("you", "semi_invulnerable").state == "underground"
+
+
+def test_future_sight_counts_down_to_the_turn_it_lands_and_ends_with_its_page():
+    t = tracker()
+    e = feed(t, "Foe RATTATA foresaw\nan attack!").side["you"]["future_sight"]
+    assert (e.turns, e.move, e.by) == (3, "Future Sight", "rattata") and "future_sight" not in t.side["foe"]
+    t.end_turn(), t.end_turn()
+    assert t.export().side["you"]["future_sight"].turns == 1
+    feed(t, "HOTWINGS took the attack!")                          # another move's page
+    assert "future_sight" in t.side["you"]
+    assert "future_sight" not in feed(t, "HOTWINGS took the\nFuture Sight attack!").side["you"]
+    e = feed(t, "HOTWINGS chose\nDoom Desire as its destiny!").side["foe"]["future_sight"]
+    assert (e.move, e.by) == ("Doom Desire", "hotwings")

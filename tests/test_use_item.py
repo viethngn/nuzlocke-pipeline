@@ -1,5 +1,8 @@
 """use_item / use_repel against the simulated field-menu game of tests/test_menus.py, plus the rules."""
+import asyncio
+import json
 import struct
+from contextlib import nullcontext
 from types import SimpleNamespace as NS
 
 import pytest
@@ -37,6 +40,8 @@ ITEMS = {
     293: {"id": 293, "name": "TM05", "pocket": "TM/HM", "field_use": 1, "importance": 0, "move": 5, "tm_move_name": "Roar"},
     298: {"id": 298, "name": "TM10", "pocket": "TM/HM", "field_use": 1, "importance": 0, "move": 10, "tm_move_name": "Hidden Power"},
     49: {"id": 49, "name": "Ether", "pocket": "Items", "field_use": 5, "importance": 0},
+    71: {"id": 71, "name": "Pp Up", "pocket": "Items", "field_use": 1, "importance": 0},      # as Heart & Soul spells it
+    72: {"id": 72, "name": "PP MAX", "pocket": "Items", "field_use": 1, "importance": 0},     # as Emerald does
     33: {"id": 33, "name": "Revive", "pocket": "Items", "field_use": 1, "importance": 0},
     9: {"id": 9, "name": "Orange Mail", "pocket": "Items", "importance": 0},
 }
@@ -211,7 +216,7 @@ class UseGame(Game):
                     return
                 m["moves"][1] = ITEMS[self.item].get("move", 7)
                 self.msg = "M0 learned Fire Punch!"
-            elif it == "Ether":
+            elif it in ("Ether", "Pp Up", "PP MAX"):
                 self.step_pp, self.pp_cursor = True, 0
                 self.msg = "Restore PP of which move?"
                 self.screen = "pp"
@@ -250,7 +255,10 @@ class UseGame(Game):
 
     def on_pp(self, k):
         if k == "A":
-            self.party[self.pcur]["pp"][self.pp_cursor] += 10
+            m, it = self.party[self.pcur], ITEMS[self.item]["name"]
+            if it != "Ether":
+                m.setdefault("ups", [0] * 4)[self.pp_cursor] = 3 if it == "PP MAX" else m["ups"][self.pp_cursor] + 1
+            m["pp"][self.pp_cursor] += 10
             self.use_up()
             self.screen, self.msg = "puse", "PP was restored."
         elif k in ("Down", "Up"):                            # the game's list wraps
@@ -317,7 +325,8 @@ class UseGame(Game):
 
 def state(g):
     mons = [NS(personality=m["p"], held_item=m["held"], nickname=f"M{i}", species=m["species"], level=m["level"],
-               hp=m["hp"], max_hp=m["mx"], status=m["status"], moves=list(m["moves"]), pp=list(m["pp"]), is_egg=False)
+               hp=m["hp"], max_hp=m["mx"], status=m["status"], moves=list(m["moves"]), pp=list(m["pp"]), is_egg=False,
+               pp_bonuses=list(m.get("ups", [0] * 4)))
             for i, m in enumerate(g.party)]
     return GameState(frame=0, mode="overworld" if g.screen == "over" else "unknown", map_group=0, map_num=0,
                      x=0, y=0, party=mons)
@@ -532,6 +541,17 @@ def test_tm_on_four_moves_hands_over_on_page_one(monkeypatch):
     assert "should a move be deleted" in r["prompt"]["text"] and g.screen == "puse" and g.log[-1][0] == "A"
     # the battle prompt's packet (task 30 fault 9): the new move and the current ones, to choose what to forget
     assert r["packet"] == {"options": [{"option": "skip"}]} and r["move"] == "Roar" and seen[0][1] == 46, r
+
+
+def test_a_candys_learn_packet_reads_the_pokemon_after_its_level_up(monkeypatch):
+    import pipeline.battle.preview as pv
+    g = UseGame(bag={0: [102]})
+    g.learn, was, seen = True, g.party[0]["level"], []
+    ex = make_exec(g)
+    ex.battle.tables.move_names[52] = "Ember"
+    monkeypatch.setattr(pv, "move_learn_packet", lambda mon, mid, t: seen.append((mon.level, mid)) or {"options": []})
+    r = ex.use_item("Rare Candy", 1)
+    assert r["reason"] == "learn_move" and seen == [(was + 1, 52)], (r, seen)
 
 
 def ctx_game(pocket, cur=0):
@@ -906,6 +926,98 @@ def test_pp_item_dropped_down_never_confirms_the_wrong_move():
     assert r["status"] == "done" and g.party[0]["pp"] == [5, 15, 0, 0]
 
 
+@pytest.mark.parametrize("iid, typed, ups, after", [(71, "PP Up", 0, 1), (71, "pp up", 2, 3), (72, "PP Max", 0, 3), (72, "Pp Max", 2, 3)])
+def test_a_pp_up_goes_on_the_chosen_move(iid, typed, ups, after):
+    g = ether_game()
+    g.bag, g.party[0]["ups"] = {0: [iid]}, [3, ups, 0, 0]          # the other move's limit does not matter
+    ex = make_exec(g)
+    r = ex.use_item(typed, 1)
+    assert r["reason"] == "needs_move" and "raises" in r["hint"] and g.log == []
+    assert ex.use_item(typed, 1, move=2)["reason"] == "no_such_move" and g.log == []
+    r = ex.use_item(typed, 1, move=1)
+    assert (r["status"], r["reason"], r["qty"]) == ("done", "used", {"before": 1, "after": 0}), r
+    assert g.party[0]["ups"] == [3, after, 0, 0] and g.party[0]["pp"] == [5, 15, 0, 0] and g.bad == [] and g.screen == "over"
+
+
+@pytest.mark.parametrize("iid, typed", [(71, "PP Up"), (72, "PP Max")])
+def test_a_move_with_three_pp_ups_takes_no_more_and_nothing_is_pressed(iid, typed):
+    g = ether_game()
+    g.bag, g.party[0]["ups"] = {0: [iid]}, [0, 3, 0, 0]
+    r = make_exec(g).use_item(typed, 1, move=1)
+    assert (r["status"], r["reason"]) == ("failed", "pp_up_limit") and g.log == [] and g.bag == {0: [iid]}
+    g.bag = {0: [49]}
+    assert make_exec(g).use_item("Ether", 1, move=1)["status"] == "done"       # the limit is the PP Ups' only
+
+
+BERRIES = 4        # the pocket's index
+
+
+class AskGame(UseGame):
+    """A script's berry question: its bag is locked to the Berries pocket and A picks at once; B gives no item."""
+
+    def __init__(self, berries=(519, 520), **kw):
+        super().__init__(bag={0: [28, 102, 114], BERRIES: list(berries)}, **kw)
+        self.screen, self.pocket, self.picked = "bag", BERRIES, None
+        self.sync()
+
+    def on_bag(self, k):
+        if k in ("Down", "Up"):
+            self.bcur = max(0, min(len(self.bag[BERRIES]), self.bcur + (1 if k == "Down" else -1)))
+        elif k in ("A", "B"):
+            if k == "A" and self.bcur < len(self.bag[BERRIES]):
+                self.picked = self.bag[BERRIES].pop(self.bcur)
+            self.screen = "over"
+
+
+def ask(g, monkeypatch, screen="bag_choose"):
+    for i, n in ((519, "Leppa Berry"), (520, "Aspear Berry")):
+        monkeypatch.setitem(ITEMS, i, {"id": i, "name": n, "pocket": "Berries", "field_use": 1, "importance": 0})
+    ex = make_exec(g)
+    ex.profile.layouts["Bag"]["pockets"]["Berries"] = {"index": BERRIES, "offset": 0, "slots": 4}
+    ex._read_bag = lambda: {p: [{"id": i, "name": ITEMS[i]["name"], "qty": 1} for i in g.bag.get(n, [])]
+                            for p, n in (("Items", 0), ("Berries", BERRIES))}
+
+    def read(c, p):
+        st = state(g)
+        if g.screen == "bag":
+            st.screen = screen
+        return st
+    ex._read = read
+    return ex
+
+
+def test_the_item_a_script_asks_for_is_picked_in_its_bag(monkeypatch):
+    g = AskGame()
+    r = ask(g, monkeypatch).use_item("Aspear Berry")
+    assert (r["status"], r["picked"], g.picked) == ("done", "Aspear Berry", 520), r
+    assert r["bag_changes"] == {"Aspear Berry": {"before": 1, "after": 0}} and [k for k, _ in g.log] == ["Down", "A"]
+
+
+@pytest.mark.parametrize("item, slot, berries, reason", [
+    ("Potion", None, (519,), "wrong_pocket"), ("Rare Candy", None, (519,), "wrong_pocket"), ("Repel", None, (519,), "wrong_pocket"),
+    ("Aspear Berry", None, (519,), "not_in_bag"), ("Aspear Berry", 1, (519, 520), "bad_slot"), ("Nope", None, (519,), "unknown_item")])
+def test_a_wrong_pick_presses_nothing_and_leaves_the_scripts_bag_open(monkeypatch, item, slot, berries, reason):
+    g = AskGame(berries)
+    r = ask(g, monkeypatch).use_item(item, slot, allow_over_cap=True)
+    assert (r["status"], r["reason"]) == ("failed", reason) and g.log == [] and g.screen == "bag"
+
+
+def test_a_dropped_a_is_reported_and_a_cancelled_pick_is_over(monkeypatch):
+    g = AskGame(drop=("A",))
+    r = ask(g, monkeypatch).use_item("Leppa Berry")
+    assert (r["status"], r["reason"]) == ("interrupted", "menu_desync") and g.picked is None and [k for k, _ in g.log] == ["A"]
+    g = AskGame()
+    ex = ask(g, monkeypatch)
+    g.on_bag("B")
+    assert ex.use_item("Leppa Berry")["reason"] == "needs_slot" and g.log == []       # the ordinary use again
+
+
+def test_any_other_open_bag_picks_nothing(monkeypatch):
+    g = AskGame()
+    r = ask(g, monkeypatch, screen=None).use_item("Leppa Berry", 1)
+    assert r["status"] != "done" and "picked" not in r and g.picked is None and not any(k == "A" for k, _ in g.log)
+
+
 def test_use_repel_records_qty_and_refuses_without_one():
     g = UseGame(bag={0: [114]})
     r = make_exec(g).use_repel()
@@ -1010,3 +1122,592 @@ def test_an_evolutions_reworded_learn_question_is_handed_over_and_answered(monke
     assert (r["status"], r["reason"]) == ("done", "skipped" if forget is None else "replaced"), r
     assert g.party[0]["moves"] == [33, 45, 10, 22 if forget is None else 52] and g.screen == "over" and g.bad == []
     assert [e["type"] for e in r["new_events"]] == ["move_skipped" if forget is None else "move_learned"]
+
+
+# -- count=: many uses in one call, through the MCP tool, the recorder and the rules ------------------------
+class Mcp:
+    """use_item as the player calls it (FastMCP's own argument checks included) on a game with a recorder and rules."""
+
+    def __init__(self, g, path, monkeypatch):
+        import pipeline.mcp_server as mcp
+        from tests.test_rules_wiring import make
+        path.mkdir()
+        self.g, self.mcp, self.mode, self.mp = g, mcp, None, monkeypatch
+        ex = make_exec(g)
+        self.rec, self.dir, _ = make(path, [self.state()])
+        self.rec._reader = lambda c, p: self.state()
+        monkeypatch.setattr(ex, "_state", self.state)
+        monkeypatch.setattr(mcp, "read_state", lambda c, p: self.state())
+        monkeypatch.setattr(mcp, "_get_ctx", lambda: (g, ex.profile, ex))
+        monkeypatch.setattr(mcp, "_recorder", lambda: self.rec)
+        monkeypatch.setattr(mcp.control, "operation_lock", nullcontext)
+        monkeypatch.setattr(mcp.control, "session_text", lambda: None)
+
+    def state(self):
+        s = state(self.g)
+        s.badges, s.mode = [], self.mode or s.mode                   # no badge: the level cap is 15
+        return s
+
+    def __call__(self, item="Rare Candy", **kw):
+        res = asyncio.run(self.mcp.mcp.call_tool("use_item", {"item": item, "slot": 0, **kw}))
+        return json.loads(res.content[0].text)
+
+    def events(self, *kinds):
+        ev = [json.loads(x) for x in (self.dir / "events.jsonl").read_text().splitlines()]
+        return [(e["id"], e["type"], e["data"]) for e in ev if not kinds or e["type"] in kinds]
+
+
+@pytest.fixture
+def mcp_on(tmp_path, monkeypatch):
+    return lambda g, name="a": Mcp(g, tmp_path / name, monkeypatch)
+
+
+def candies(n, level=5):
+    g = UseGame(bag={0: [102] * n})
+    g.party[0]["level"] = level
+    g.sync()
+    return g
+
+
+def spent(g):
+    return keys(g, "puse").count("A")
+
+
+def after_use(g, n, act):
+    """``act()`` as soon as the n-th item has been used up."""
+    use_up, left = g.use_up, [n]
+
+    def used():
+        use_up()
+        left[0] -= 1
+        if left[0] == 0:
+            act()
+    g.use_up = used
+
+
+def test_count_uses_exactly_that_many_and_logs_each_as_a_single_call_does(mcp_on):
+    one, many = candies(5), candies(5)
+    single = mcp_on(one, "single")
+    for _ in range(3):
+        assert single()["reason"] == "used"
+    run = mcp_on(many, "many")
+    r = run(count="3")                                               # a number sent as text counts as that number
+    assert (r["status"], r["reason"], r["used"], r["count"], r["stopped"]) == ("done", "used", 3, 3, None), r
+    assert r["qty"] == {"before": 5, "after": 2} and len(many.bag[0]) == 2 and many.party[0]["level"] == 8
+    assert [e["type"] for e in r["new_events"]] == ["level_up"] * 3 and spent(many) == 3 and many.log == one.log
+    assert run.events() == single.events() and r["event_ids"] == [i for i, *_ in run.events()]
+    assert [d["effect"]["level"] for *_, d in run.events("item_used")] == [[5, 6], [6, 7], [7, 8]]
+    assert many.screen == "over" and not many.bad and many.party[1]["level"] == 5
+
+
+@pytest.mark.parametrize("count", [0, -1, "0", "three", 2.5])
+def test_a_count_that_is_no_number_of_uses_presses_nothing(mcp_on, count):
+    g = candies(3)
+    run = mcp_on(g)
+    try:
+        r = run(count=count)
+    except Exception as e:  # noqa: BLE001 - FastMCP refuses what is no whole number
+        assert "count" in str(e) and isinstance(count, (str, float))
+    else:
+        assert (r["status"], r["reason"]) == ("failed", "bad_count"), r
+    assert g.log == [] and len(g.bag[0]) == 3
+
+
+def test_a_count_above_one_needs_a_slot(mcp_on):
+    g = candies(3)
+    assert mcp_on(g)(slot=None, count=2)["reason"] == "bad_count" and g.log == []
+
+
+# what ends it: (item, bag, level, game set-up, uses it says, uses spent, status, stopped)
+def _learns(g):
+    """The second candy is spent and its level gained, then the game asks about a move (four known)."""
+    def ask(k, on=g.on_puse):
+        asks = g.learn
+        on(k)
+        if asks and k == "A":
+            UseGame.use_up(g)
+    g.party[0].update(moves=[33, 45, 10, 22], pp=[5, 5, 5, 5])
+    g.cfg.update(field_q=True)
+    g.on_puse = ask
+    after_use(g, 1, lambda: setattr(g, "learn", True))
+
+
+def _evolves(g):
+    g.use_up = lambda on=g.use_up: None if g.screen == "evo" else on()     # the candy is spent before its scene, once
+    after_use(g, 1, lambda: g.cfg.update(candy_evolves=True))
+
+
+def _full_hp(g):
+    after_use(g, 1, lambda: setattr(g, "on_puse", lambda k, on=g.on_puse: on(k) if k != "A" else setattr(
+        g, "msg", "It won't have any effect.")))
+
+
+def _dies(g):
+    after_use(g, 1, lambda: g.party[0].update(hp=0))
+
+
+def _never_closes(g):
+    after_use(g, 1, lambda: setattr(g, "on_puse", lambda k: None))
+
+
+STOPS = {
+    "level cap": ("Rare Candy", [102] * 5, 13, None, 2, 2, "interrupted", "rule_blocked"),
+    "bag runs out": ("Rare Candy", [102] * 2, 5, None, 2, 2, "done", "item_gone"),
+    "evolution": ("Rare Candy", [102] * 5, 5, _evolves, 2, 2, "done", "evolution"),
+    "learn question": ("Rare Candy", [102] * 5, 5, _learns, 2, 2, "interrupted", "learn_move"),
+    "no effect": ("Potion", [28] * 5, 5, _full_hp, 1, 1, "interrupted", "no_effect"),
+    "target dies": ("Potion", [28] * 5, 5, _dies, 1, 1, "interrupted", "rule_blocked"),
+    "not done": ("Rare Candy", [102] * 5, 5, _never_closes, 1, 1, "failed", "not_closed"),
+    "a stone": ("Fire Stone", [211] * 3, 5, None, 1, 1, "done", "evolution"),
+}
+
+
+@pytest.mark.parametrize("case", STOPS)
+def test_count_stops_at_once_and_says_how_many_were_used(mcp_on, case):
+    item, bag, level, setup, used, gone, status, stopped = STOPS[case]
+    g = UseGame(bag={0: list(bag)})
+    g.party[0]["level"] = level
+    if setup:
+        setup(g)
+    g.sync()
+    run = mcp_on(g)
+    r = run(item, count=99)
+    assert (r["status"], r["used"], r["stopped"]) == (status, used, stopped), r
+    assert len(bag) - len(g.bag[0]) == gone == len(run.events("item_used"))
+    assert r["qty"] == {"before": len(bag), "after": len(g.bag[0])}
+    if status == "interrupted" and stopped != "learn_move":          # refused before it was spent: the hint says both
+        assert f"used {used} of 99" in r["hint"], r
+
+
+def test_every_use_is_checked_by_the_rules_not_only_the_first(mcp_on):
+    g = candies(5, level=13)
+    run = mcp_on(g)
+    checked = []
+    run.rec.engine.check = lambda tool, args, s, emit=None, on=run.rec.engine.check: (
+        checked.append((tool, s.party[0].level)) or on(tool, args, s, emit))
+    r = run(count=5)
+    assert checked == [("use_item", 13), ("use_item", 14), ("use_item", 15)] and "level cap 15" in r["hint"], r
+    assert spent(g) == 2 and [d["reason"] for *_, d in run.events("goal_end")] == ["used", "used", "rule_blocked"]
+
+
+@pytest.mark.parametrize("n", [0, 1])
+@pytest.mark.parametrize("row", [False, True])
+def test_no_item_goes_out_in_a_battle_that_is_on_or_starts_between_two_uses(mcp_on, n, row):
+    g = stay_game() if row else candies(5)
+    run = row_on(mcp_on, g, fact=ROW if row else None)
+    if n:
+        on = run.rec.around
+
+        def around(*a):
+            out = on(*a)
+            run.mode = "battle"
+            return out
+        run.rec.around = around
+    else:
+        run.mode = "battle"
+    r = run(count=3)
+    assert (r["used"], r["stopped"], g.party[0]["level"], g.bag[0].count(102)) == (n, "not_in_overworld", 5 + n, 5 - n), r
+    pressed = list(g.log)
+    assert "menus open from the overworld only" in r["hint"] and run.mcp._get_ctx()[2]._row is None
+    assert run(count=2)["stopped"] == "not_in_overworld" and g.log == pressed          # no B into the battle
+    assert r["status"] == ("interrupted" if n else "failed") and len(run.events("item_used")) == n
+
+
+def test_count_on_an_item_that_is_not_repeatable_uses_it_once(mcp_on, monkeypatch):
+    monkeypatch.setitem(ITEMS, 880, {"id": 880, "name": "Gift Box", "pocket": "Items", "field_use": 4, "field_use_func": "0x1"})
+    for i in (900, 901):
+        monkeypatch.setitem(ITEMS, i, {"id": i, "name": f"Fossil {i}", "pocket": "Items", "field_use": 4, "field_use_func": "0x2"})
+    g = UseGame(bag={0: [880, 880, 880]})
+    r = mcp_on(g, "box")("Gift Box", count=3)
+    assert (r["status"], r["used"], len(g.bag[0]), keys(g, "ctx").count("A")) == ("done", 1, 2, 1) and r["stopped"], r
+    g = UseGame(bag={0: [28], 1: [289, 289]})                          # a TM the Pokemon knows after the first use
+    after_use(g, 1, lambda: setattr(g, "on_puse", lambda k, on=g.on_puse: on(k) if k != "A" else setattr(
+        g, "msg", "M0 already knows Fire Punch.")))
+    r = mcp_on(g, "tm")("TM01", count=2)
+    assert (r["used"], len(g.bag[1]), g.party[0]["moves"]) == (1, 1, [33, 7, 0, 0]) and r["stopped"], r
+
+
+def test_count_says_what_a_use_that_is_not_reported_as_used_did(mcp_on, monkeypatch):
+    """A use the game did not confirm and a bike got on count as one use, and stop with their own word."""
+    from pipeline.mcp_server import _use_many
+    monkeypatch.setitem(ITEMS, 880, {"id": 880, "name": "Gift Box", "pocket": "Items", "field_use": 4, "field_use_func": "0x1"})
+    g = UseGame(bag={0: [880, 880]})
+    g.use_up = lambda: None
+    r = mcp_on(g, "box")("Gift Box", count=3)
+    assert (r["status"], r["used"], r["stopped"], r["bag_changes"]) == ("done", 1, "used_unverified", {}), r
+    r = _use_many(lambda: {"status": "done", "reason": "got_on", "steps": 1}, 3)
+    assert (r["status"], r["used"], r["stopped"]) == ("done", 1, "got_on"), r
+    r = _use_many(lambda: {"status": "failed", "reason": "not_closed", "bag_changes": {"Gift Box": {"before": 2, "after": 1}}}, 3)
+    assert (r["status"], r["used"], r["stopped"]) == ("failed", 1, "not_closed"), r
+
+
+# -- shorter menu waits: a screen that changes late or early ------------------------------------------------
+class LateGame(UseGame):
+    """Counts frames: a press acts ``late[(key, screen)]`` frames after it goes down (``late[None]`` for the others);
+    presses made meanwhile wait their turn, so one press too many lands on the next screen."""
+
+    def __init__(self, late, **kw):
+        self.late, self.now, self.queue = late, 0, []
+        super().__init__(**kw)
+
+    def _tick(self, n):
+        for _ in range(n):
+            self.now += 1
+            while self.queue and self.queue[0][0] <= self.now:
+                getattr(self, "on_" + self.screen)(self.queue.pop(0)[1])
+                self.sync()
+
+    def advance(self, n):
+        self._tick(n)
+        return super().advance(n)
+
+    def press(self, seq):
+        k = seq[0].keys[0]
+        self.log.append((k, self.screen))
+        self.queue.append((self.now + self.late.get((k, self.screen), self.late.get(None, 1)), k))
+        self._tick(seq[0].hold + seq[0].release)
+        return 0
+
+
+SLOW = [("Down", "puse"), ("Down", "bag"), ("A", "ctx"), ("A", "puse"), ("B", "puse"), ("B", "bag"), ("B", "start"),
+        ("Start", "over")]
+
+
+@pytest.mark.parametrize("late", [{None: n} for n in (1, 24, 30, 40)] + [{k: n} for k in SLOW for n in (30, 52, 60, 100, 200)],
+                         ids=str)
+def test_a_screen_that_changes_late_never_spends_a_second_candy_or_feeds_another_pokemon(late):
+    g = LateGame(late, bag={0: [28, 43, 102, 102, 102]})
+    g.party.append(dict(g.party[0], p=0x2000))
+    g.party = [dict(m, moves=list(m["moves"]), pp=list(m["pp"])) for m in g.party]
+    g.sync()
+    ex = make_exec(g)
+    for n in (1, 2):
+        r = ex.use_item("Rare Candy", 2)
+        g._tick(300)                                                  # what was still under way lands now
+        used = (r["status"], r["reason"]) == ("done", "used")
+        assert [m["level"] for m in g.party] == [5, 5 + (n if used else n - 1), 5], r
+        assert g.bag[0].count(102) == 3 - (n if used else n - 1) and g.screen == "over" and g.bad == [], r
+        if not used:
+            assert r["status"] in ("failed", "interrupted") and 200 in late.values(), r      # every wait covers 100 frames
+            break
+
+
+@pytest.mark.parametrize("stuck", [("Start", "over"), ("Down", "bag"), ("Down", "puse"), ("B", "start")], ids=str)
+def test_a_screen_that_never_changes_is_a_failure_not_a_done(mcp_on, stuck):
+    g = UseGame(bag={0: [28, 102, 102, 102]})
+    on = getattr(g, "on_" + stuck[1])
+    setattr(g, "on_" + stuck[1], lambda k: None if k == stuck[0] else on(k))
+    run = mcp_on(g)
+    r = run(slot=1, count=3)
+    n = int(stuck[0] == "B")                                          # only the closing B comes after the use
+    assert r["status"] in ("failed", "interrupted") and (r["used"], g.party[1]["level"]) == (n, 5 + n), r
+    assert r["stopped"] in ("menu_desync", "not_closed") and g.bag[0].count(102) == 3 - n and not g.bad
+    assert len(run.events("item_used")) == n and len(run.events("goal_end")) == 1
+
+
+def test_the_shorter_waits_press_the_same_keys_in_less_time():
+    g = LateGame({}, bag={0: [28, 102]})
+    assert make_exec(g).use_item("Rare Candy", 2)["reason"] == "used"
+    assert [k for k, _ in g.log] == ["Start", "Up", "Up", "A", "Down", "A", "A", "Down", "A", "B", "B", "B"]
+    assert g.now <= 1000                                              # 1088 with the fixed waits
+
+
+# -- a counted use on a ROM that keeps the party screen open (mechanics.item_use_row) -------------------------
+ROW = {"screen": "party_menu", "texts": ["Choose a POKéMON.", "Choose POKéMON or CANCEL."]}
+
+
+class StayGame(LateGame):
+    """After an item that is still in the bag, the party screen turns ``pages`` pages and asks for the next Pokémon."""
+
+    def __init__(self, late=None, ask="Choose a POKéMON.", **kw):
+        self.ask, self.pages, self.keep = ask, 0, True
+        super().__init__(late or {}, **kw)
+
+    def use_up(self):
+        cur = self.bcur
+        super().use_up()
+        self.bcur = cur if self.keep else 0
+
+    def on_puse(self, k):
+        if self.pages:
+            self.pages -= k in ("A", "B")
+            if not self.pages:
+                self.msg = self.ask
+            return
+        n = len(self.bag[self.pocket])
+        super().on_puse(k)
+        if self.screen == "puse" and k == "A" and len(self.bag[self.pocket]) < n and self.item in self.bag[self.pocket]:
+            self.pages = 3
+
+
+def stay_game(n=5, level=5, **kw):
+    g = StayGame(bag={0: [28] + [102] * n}, **kw)
+    g.party[0]["level"] = level
+    g.sync()
+    return g
+
+
+def row_on(mcp_on, g, name="a", fact=ROW):
+    run = mcp_on(g, name)
+    if fact is not None:
+        run.mcp._get_ctx()[1].mechanics["item_use_row"] = fact
+    return run
+
+
+def opened(g):
+    return [k for k, _ in g.log].count("Start")
+
+
+def test_a_row_stays_in_the_menu_and_logs_what_single_uses_log(mcp_on):
+    one, many = stay_game(), stay_game()
+    a = row_on(mcp_on, one, "single")
+    for _ in range(4):
+        assert a()["reason"] == "used"
+    b = row_on(mcp_on, many, "many")
+    r = b(count=4)
+    assert (r["status"], r["used"], r["stopped"], r["qty"]) == ("done", 4, None, {"before": 5, "after": 1}), r
+    kinds = ("item_used", "level_up", "goal_start")
+    assert "menu_open" not in r and [e[1:] for e in b.events(*kinds)] == [e[1:] for e in a.events(*kinds)]
+    assert [d["reason"] for *_, d in b.events("goal_end")] == ["used"] * 4 and len(b.events("item_used")) == 4
+    assert (opened(one), opened(many)) == (4, 1) and many.party[0]["level"] == 9 and many.party[1]["level"] == 5
+    assert many.screen == "over" and not many.bad and many.now < one.now * 0.6
+
+
+@pytest.mark.parametrize("fact", [None, {}, {"screen": "bag", "texts": ROW["texts"]}, {"screen": "party_menu"}], ids=str)
+def test_a_rom_without_the_fact_uses_one_by_one_as_single_calls_do(mcp_on, fact):
+    one, many = stay_game(), stay_game()
+    a = row_on(mcp_on, one, "single", fact)
+    for _ in range(3):
+        a()
+    b = row_on(mcp_on, many, "many", fact)
+    assert b(count=3)["used"] == 3
+    assert many.log == one.log and many.now == one.now and opened(many) == 3 and b.events() == a.events()
+
+
+def test_a_row_stops_at_a_learn_question_with_nothing_pressed_on_it(mcp_on):
+    g = stay_game()
+    _learns(g)
+    r = row_on(mcp_on, g)(count=5)
+    assert (r["status"], r["used"], r["stopped"]) == ("interrupted", 2, "learn_move"), r
+    assert g.screen == "yn" and g.fq == "q" and not g.bad and opened(g) == 1 and g.party[0]["level"] == 7
+
+
+def test_a_row_stops_at_the_cap_and_closes_the_menu(mcp_on):
+    g = stay_game(level=13)
+    run = row_on(mcp_on, g)
+    r = run(count=5)
+    assert (r["status"], r["used"], r["stopped"], g.party[0]["level"]) == ("interrupted", 2, "rule_blocked", 15), r
+    assert g.screen == "over" and opened(g) == 1 and "used 2 of 5" in r["hint"]
+    assert [d["reason"] for *_, d in run.events("goal_end")] == ["used", "used", "rule_blocked"]
+
+
+def test_a_row_stops_at_an_evolution_with_the_menu_closed(mcp_on):
+    g = stay_game()
+    _evolves(g)
+    r = row_on(mcp_on, g)(count=5)
+    assert (r["status"], r["used"], r["stopped"], g.screen) == ("done", 2, "evolution", "over"), r
+
+
+@pytest.mark.parametrize("change", ["unknown text", "bag cursor moved"])
+def test_a_row_closes_and_reopens_when_the_screen_is_not_the_known_one(mcp_on, change):
+    g = stay_game(**({"ask": "Pick one."} if change == "unknown text" else {}))
+    g.keep = change == "unknown text"
+    r = row_on(mcp_on, g)(count=3)
+    assert (r["status"], r["used"], opened(g), g.screen) == ("done", 3, 3, "over"), r
+    assert g.party[0]["level"] == 8 and g.bag[0] == [28, 102, 102] and not g.bad
+
+
+def test_a_row_reports_no_effect_and_ends_in_the_overworld(mcp_on):
+    g = StayGame(bag={0: [28] * 5})                                     # 10 of 20 HP: the first Potion fills it
+    _full_hp(g)
+    r = row_on(mcp_on, g)("Potion", count=5)
+    assert (r["status"], r["used"], r["stopped"], len(g.bag[0]), g.screen) == ("interrupted", 1, "no_effect", 4, "over"), r
+
+
+def test_a_bridge_error_before_the_next_press_of_a_row_closes_the_menu(mcp_on, monkeypatch):
+    from pipeline.exec.menus import MenuDriver
+    g = stay_game()
+    run, on, seen = row_on(mcp_on, g), MenuDriver.party_cursor_to, []
+
+    def cursor(self, *a, **k):
+        seen.append(1)
+        if len(seen) == 2:
+            raise TimeoutError("socket")
+        return on(self, *a, **k)
+    monkeypatch.setattr(MenuDriver, "party_cursor_to", cursor)
+    g.ping = lambda: None
+    r = run(count=4)
+    assert (r["used"], r["stopped"], g.screen, g.party[0]["level"]) == (1, "bridge_error", "over", 6), r
+
+
+@pytest.mark.parametrize("late", [{None: n} for n in (24, 40)] + [{k: n} for k in SLOW for n in (52, 100, 200)], ids=str)
+def test_a_late_screen_in_a_row_never_feeds_another_pokemon_or_loses_count(mcp_on, late):
+    g = stay_game(late=late)
+    g.party[1:] = [dict(g.party[0], p=0x2000 + i, moves=[33, 0, 0, 0], pp=[10, 0, 0, 0]) for i in range(2)]
+    g.sync()
+    r = row_on(mcp_on, g)(slot=1, count=3)
+    g._tick(300)
+    n = 5 - g.bag[0].count(102)
+    assert [m["level"] for m in g.party] == [5, 5 + n, 5] and r["used"] == n and g.bag[0].count(28) == 1 and not g.bad, r
+    assert n == 3 or 200 in late.values(), r
+
+
+def _after_second_use(g, act):
+    """``act()`` once the second use of a row has turned its pages: the party screen asks for the next one."""
+    on, uses = g.on_puse, []
+
+    def press(k):
+        was = g.pages
+        on(k)
+        if was and not g.pages:
+            uses.append(1)
+            if len(uses) == 2:
+                act()
+    g.on_puse = press
+
+
+def test_an_unknown_error_in_a_row_closes_the_menu_and_is_the_one_reported(mcp_on, monkeypatch):
+    from pipeline.exec.menus import MenuDriver
+    g = stay_game()
+    run, on, seen = row_on(mcp_on, g), MenuDriver.party_cursor_to, []
+
+    def cursor(self, *a, **k):
+        seen.append(1)
+        if len(seen) == 2:
+            raise KeyError("a bug in the second use")
+        return on(self, *a, **k)
+    monkeypatch.setattr(MenuDriver, "party_cursor_to", cursor)
+    with pytest.raises(KeyError, match="a bug in the second use"):
+        run.mcp.use_item("Rare Candy", 0, count=4)
+    assert g.screen == "over" and g.party[0]["level"] == 6 and run.mcp._get_ctx()[2]._row is None
+
+
+def test_a_row_that_can_neither_go_on_nor_close_says_so_and_counts_its_presses(mcp_on):
+    g = stay_game()
+
+    def stuck():
+        g.msg, g.on_puse = "Something else.", lambda k: None
+        g.sync()
+    run = row_on(mcp_on, g)
+    ex = run.mcp._get_ctx()[2]
+    real = ex._row_open
+    ex._row_open = lambda *a: (stuck(), real(*a))[1]                       # changes between two uses
+    r = run(count=3)
+    assert (r["status"], r["used"], r["reason"], r["stopped"]) == ("interrupted", 1, "not_closed", "not_closed"), r
+    assert "close it by hand" in r["hint"] and "nothing pressed" not in r["hint"] and r["steps"] == len(g.log)
+
+
+@pytest.mark.parametrize("ask, mode, left", [("Pick one.", "unknown", False), ("Choose a POKéMON.", "dialogue", True)])
+def test_the_menu_counts_as_left_open_only_by_the_text_on_screen(ask, mode, left):
+    g = stay_game(ask=ask)
+    ex, real = make_exec(g), state
+    ex.profile.mechanics["item_use_row"] = ROW
+
+    def read():
+        s = real(g)
+        s.mode = mode if g.log else s.mode                                 # misread as soon as something was pressed
+        return s
+    ex._state = read
+    r = ex.use_item("Rare Candy", 1, stay=True)
+    assert r["reason"] == "used" and bool(r.get("menu_open")) is left and (ex._row is not None) is left
+    assert g.screen == ("puse" if left else "over")
+
+
+def test_a_row_stopped_at_the_cap_whose_menu_does_not_close_is_not_closed_in_every_field(mcp_on):
+    g = stay_game(level=13)
+    _after_second_use(g, lambda: setattr(g, "on_puse", lambda k: None))
+    r = row_on(mcp_on, g)(count=5)
+    assert (r["status"], r["used"], r["reason"], r["stopped"]) == ("failed", 2, "not_closed", "not_closed"), r
+    assert "level cap 15" in r["hint"] and ". The menu did not close with B" in r["hint"] and ".." not in r["hint"]
+
+
+def test_one_bridge_error_anywhere_in_a_reopen_leaves_no_menu_open_untold():
+    """The party screen changed after use 1, so use 2 closes and reopens; the state calls the open start menu "dialogue"."""
+    seen, k, fired = set(), 0, True
+    while fired:
+        k += 1
+        g, fired, calls = stay_game(2), False, [None]
+        ex = make_exec(g)
+        ex.profile.mechanics["item_use_row"] = ROW
+
+        def call(on):
+            def f(*a, **kw):
+                nonlocal fired
+                if calls[0] is not None:
+                    calls[0] += 1
+                    if calls[0] == k:
+                        fired = True
+                        seen.add(g.screen)
+                        raise TimeoutError("socket")
+                return on(*a, **kw)
+            return f
+
+        def read():
+            s = state(g)
+            s.mode = "dialogue" if g.screen == "start" else s.mode
+            return s
+        g.ping = lambda: None
+        for name in ("read", "read_many", "press", "advance"):
+            setattr(g, name, call(getattr(g, name)))
+        ex._state = call(read)
+        assert ex.use_item("Rare Candy", 1, stay=True).get("menu_open")
+        g.msg = "Something else."
+        g.sync()
+        n, d, on = len(g.log), ex.menus, ex._open_item_menu
+        n0 = d.presses
+
+        def opened_again(*a, **kw):                                   # up to the open item menu: what follows is any use's
+            on(*a, **kw)
+            calls[0] = None
+        ex._open_item_menu, calls[0] = opened_again, 0
+        try:
+            out = ex.use_item("Rare Candy", 1)
+        except TimeoutError as e:                                     # the MCP layer's _guard
+            out = {"error": str(e)}
+        out = ex.end_row(out)
+        assert g.screen == "over" or "by hand" in out.get("hint", ""), (k, g.screen, out)
+        assert out.get("steps", 0) == d.presses - n0 and len(g.log) - n <= d.presses - n0, (k, out)
+        assert ex._row is None and g.party[1]["level"] == 5 and not g.bad
+    assert {"puse", "bag", "start", "over", "ctx"} <= seen, seen
+
+
+def test_a_row_whose_menu_became_a_learn_question_gets_no_b():
+    g = stay_game()
+    ex = make_exec(g)
+    ex.profile.mechanics["item_use_row"] = ROW
+    assert ex.use_item("Rare Candy", 1, stay=True).get("menu_open")
+    g.msg = "Delete a move to make room for Ember?"
+    g.sync()
+    n = len(g.log)
+    r = ex.end_row(ex.use_item("Rare Candy", 1))
+    assert (r["reason"], len(g.log), r["steps"]) == ("not_closed", n, 0) and "by hand" in r["hint"], r
+
+
+# -- two items with one name ---------------------------------------------------------------------------------------
+def _twin(monkeypatch, of, iid):
+    monkeypatch.setitem(ITEMS, iid, {**ITEMS[of], "id": iid})
+
+
+@pytest.mark.parametrize("carried, picked", [
+    ([28], 28), ([1028], 1028), ([28, 1028], 28),       # one of them; both, equal stacks: the lower id
+    ([], 28), (None, 28),                               # neither, bag unread
+])
+def test_of_two_items_with_one_name_the_carried_one_is_meant(monkeypatch, carried, picked):
+    _twin(monkeypatch, 28, 1028)
+    ex = make_exec(UseGame(bag={0: carried or []}))
+    if carried is None:
+        ex._read_bag = lambda: {"Items": "not_discovered"}
+    assert ex._find_item("potion")[0]["id"] == picked
+    assert ex._find_item("Ether")[0]["id"] == 49
+    assert ex._find_item("Potiom") == (None, ["potion"])
+
+
+@pytest.mark.parametrize("carried", [28, 1028])
+def test_use_item_and_use_repel_take_the_carried_twin(monkeypatch, carried):
+    _twin(monkeypatch, 28, 1028)
+    r = make_exec(UseGame(bag={0: [carried]})).use_item("Potion", 1)
+    assert (r["status"], r["qty"]) == ("done", {"before": 1, "after": 0}), r
+    _twin(monkeypatch, 114, 1114)
+    repel = 114 if carried == 28 else 1114
+    r = make_exec(UseGame(bag={0: [repel]})).use_repel("Repel")
+    assert (r["status"], r["item_event"]["item_id"]) == ("done", repel), r

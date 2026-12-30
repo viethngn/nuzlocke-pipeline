@@ -144,6 +144,59 @@ def test_scan_hidden_item():
         (11, "Item11", 5, S.FLAG_HIDDEN_ITEMS_START + 5)
 
 
+@pytest.mark.parametrize("raw, item, hid", [
+    (struct.pack("<I", 11 | 403 << 11 | 1 << 24), 11, 403),                 # 1.15: item:11, id:13, quantity:7, underfoot:1
+    (struct.pack("<I", 11 | 0x1FFF << 11 | 127 << 24 | 1 << 31), 11, 0x1FFF),
+    (struct.pack("<HH", 11, 255), 11, 255),                                 # before it: two u16
+], ids=["packed", "packed-full", "two-u16"])
+def test_scan_hidden_item_layouts(raw, item, hid):
+    b = B()
+    b.events(bgs=[bg(7, 9, 8, raw)])
+    (e,) = of(ctx_for(b, [mi(events=EV)]), "hidden_item")
+    assert (e["item"], e["item_name"], e["hidden_item_id"], e["flag"]) == \
+        (item, f"Item{item}", hid, S.FLAG_HIDDEN_ITEMS_START + hid)
+
+
+def test_a_field_move_obstacles_item_is_no_gift(monkeypatch):
+    """A rock whose script hands out one of several items, one that has a single item, and an NPC's gift."""
+    from pipeline.world import graph
+    b = B()
+    give = lambda i: setvar2(i, 1) + b"\x09\x00"      # noqa: E731
+    b.put(0x300, give(4) + give(5) + b"\x02")
+    b.put(0x340, give(6) + b"\x02")
+    b.put(0x380, give(7) + b"\x29" + struct.pack("<H", 0x20) + b"\x02")
+    b.events(objs=[obj(i + 1, i, 1, s) for i, s in enumerate((0x300, 0x340, 0x380))])
+    ctx = ctx_for(b, [mi(events=EV)])
+    ctx.profile.rom_tables["moves"] = {}
+    monkeypatch.setattr(graph, "obstacle_script_map",
+                        lambda rom, p, counts: ({s: "rock_smash" for s in counts if s != a(0x380)}, {}))
+    evs = S.scan(ctx)
+    assert [(e["item"], e["type"], e.get("obstacle"), e.get("choice")) for e in evs] == [
+        (4, "obstacle_item", "rock_smash", True), (5, "obstacle_item", "rock_smash", True),
+        (6, "obstacle_item", "rock_smash", None), (7, "gift_item", None, None)]
+    from pipeline.rom.extract.items import build_sources
+    src = build_sources(evs, {"areas": []})
+    assert [src[i][0].get("one_of_several") for i in (4, 6, 7)] == [True, None, None]
+    assert src[7][0]["type"] == "gift_item" and src[7][0]["flag"] == 0x20 and "obstacle" not in src[7][0]
+
+
+def _hidden_code(add: bytes, get=0x200) -> RomImage:
+    """lsls r0, #8; lsrs r0, #19 (the 13-bit id); ``add``; bl FlagGet at ``get``."""
+    head = b"\x00\x02\xc0\x0c" + add
+    off = get - (0x100 + len(head) + 4)
+    bl = struct.pack("<HH", 0xF000 | off >> 12 & 0x7FF, 0xF800 | off >> 1 & 0x7FF)
+    return RomImage.from_bytes(bytes(0x100) + head + bl + bytes(0x200))
+
+
+@pytest.mark.parametrize("add, start", [(b"\xea\x30", 0xEA), (b"\xf5\x30\xff\x30", 0x1F4),            # adds #0xEA; #245, #255
+                                        (b"\xfa\x21\x49\x00\x40\x18", 0x1F4),                      # movs r1; lsls r1, #1; adds r0, r1
+                                        (b"\xea\x20", None)])                                      # the id is overwritten
+def test_the_hidden_items_first_flag_is_what_the_code_adds_before_flagget(add, start):
+    rom = _hidden_code(add)
+    assert S.hidden_flags_start(rom, a(0x200)) == (start and (start, [a(0x102)]))
+    assert S.hidden_flags_start(rom, a(0x210)) is None                             # another function is called
+
+
 def test_scan_shop():
     b = B()
     b.put(0x400, struct.pack("<3HH", 4, 5, 6, 0))
@@ -523,3 +576,195 @@ def test_scan_shop_with_an_unchecked_path_has_no_when():
     b.events(objs=[obj(2, 4, 4, 0x300)])
     (e,) = of(ctx_for(b, [mi(events=EV)]), "shop")
     assert "when" not in e                                            # a free path is never turned into a gate
+
+
+# -- `pokemart NULL`: the stock is one of nine lists, picked in code by the number of badges ---------------------------
+STOCK = [list(range(1, n + 3)) for n in range(S.MART_LEVELS)]               # [1, 2] .. [1..10]
+STOCK_B = [[1, 11, *range(3, n + 3)] for n in range(S.MART_LEVELS)]         # never sells 2; only this one sells 11
+BADGES = [300 + i for i in range(8)]
+
+
+def put_stock(b, table, lists):
+    """A pointer table at `table`, its lists after it."""
+    at = table + 4 * len(lists) + 4
+    for i, ids in enumerate(lists):
+        b.put(table + 4 * i, struct.pack("<I", a(at)))
+        b.put(at, struct.pack(f"<{len(ids) + 1}H", *ids, 0))
+        at += 2 * len(ids) + 2
+
+
+def mart_ctx(*tables, ptr=0, gated=False):
+    """A clerk (object 2 of map 0.0) whose script runs `pokemart ptr`, in a ROM with these stock tables."""
+    b = B()
+    _shop_script(b, 0x300, gated)
+    b.put(0x401, struct.pack("<I", ptr))
+    b.events(objs=[obj(2, 4, 4, 0x300)])
+    for i, lists in enumerate(tables):
+        put_stock(b, 0x3000 + 0x800 * i, lists)
+    ctx = ctx_for(b, [mi(events=EV)], mechanics={
+        "badge_flags": BADGES, "flag_bases": {"trainer_flags_start": 0x600, "system_flags": 0x900}})
+    ctx.tables.item = lambda i: SimpleNamespace(name=f"Item{i}", price=0 if i == 0 else 100)
+    return ctx
+
+
+def stock_at(events, *badges):
+    """The item ids of the one shop event open with these badges held and flag 0x110 set."""
+    from pipeline.exec.mart import _shut_now
+    s = SimpleNamespace(badges=list(badges), flags=bytes(64), flag=lambda f: f == 0x110)
+    (e,) = [e for e in events if not _shut_now(e, s)]
+    return [i["item"] for i in e["items"]]
+
+
+@pytest.mark.parametrize("gated", (False, True))
+def test_a_null_mart_has_one_stock_per_badge_count_with_the_items_every_table_sells(gated):
+    one, two = (of(mart_ctx(*t, gated=gated), "shop") for t in ((STOCK,), (STOCK, STOCK_B)))
+    assert len(one) == len(two) == 9
+    for n in range(9):
+        assert stock_at(one, *range(1, n + 1)) == STOCK[n]
+        assert stock_at(two, *range(1, n + 1)) == [1, *range(3, n + 3)]        # not 2 or 11: the setting is not read
+    assert all(e.get("when") == ([[GATED]] if gated else None) for e in one)
+
+
+GATED = {"flag": 0x110, "set": True}
+
+
+def test_a_null_mart_counts_badges_taken_out_of_order():
+    one = of(mart_ctx(STOCK), "shop")
+    assert stock_at(one, 1, 2, 3, 4, 6) == STOCK[5]                 # H&S: Chuck, Jasmine, Pryce in any order
+    assert stock_at(one, *range(1, 17)) == STOCK[8]                 # H&S has 16 badges: the game stops counting at 8
+
+
+NOT_STOCK = {
+    "eight": STOCK[:8], "never grows": [STOCK[3]] * 9, "loses an item": [*STOCK[:4], [1, 3, 4, 5, 6, 7], *STOCK[5:]],
+    "shrinks": STOCK[::-1], "an id with no price": [[*ids, 12] for ids in STOCK], "an item twice": [[*ids, 1] for ids in STOCK],
+    "an empty list": [[], *STOCK[1:]]}
+
+
+@pytest.mark.parametrize("lists", NOT_STOCK.values(), ids=NOT_STOCK)
+def test_no_stock_is_claimed_without_a_badge_count_table(lists):
+    ctx = mart_ctx(lists)
+    sc = S.Scanner(ctx)
+    sc.scan_map(ctx.data["maps"][0])
+    assert S.find_badge_marts(ctx.rom, set(range(1, 12))) == []
+    assert [e["items"] for e in sc.events if e["type"] == "shop"] in ([], [[]]) and len(sc.bad_ptrs) == 1
+
+
+def test_no_stock_table_through_a_word_that_is_no_pointer_or_a_list_with_no_end():
+    for off, word in ((0x3000 + 16, 7), (0x3000 + 16, 0x0F000000), (0x3000 + 16, a(0x3101))):
+        b = B()
+        put_stock(b, 0x3000, STOCK)
+        b.put(off, struct.pack("<I", word))
+        assert S.find_badge_marts(b.rom(), set(range(1, 12))) == []
+
+
+def test_a_pointer_before_the_table_does_not_shift_the_badge_counts():
+    b = B()
+    put_stock(b, 0x3000, [[1, 2], *STOCK])
+    assert S.find_badge_marts(b.rom(), set(range(1, 12))) == []     # nothing says where the table starts
+    b.put(0x2000, struct.pack("<I", a(0x3004)))                     # code points to it
+    assert S.find_badge_marts(b.rom(), set(range(1, 12))) == [(a(0x3004), STOCK)]
+    b.put(0x2004, struct.pack("<I", a(0x3000)))                     # and to the one before: not settled
+    assert S.find_badge_marts(b.rom(), set(range(1, 12))) == []
+
+
+@pytest.mark.parametrize("ptr", (0x0F000000, 0x00000004))
+def test_a_wrong_pokemart_pointer_that_is_not_null_is_reported(ptr):
+    ctx = mart_ctx(STOCK, ptr=ptr)
+    sc = S.Scanner(ctx)
+    sc.scan_map(ctx.data["maps"][0])
+    assert not [e for e in sc.events if e["type"] == "shop"]
+    (bad,) = sc.bad_ptrs
+    assert "pokemart item list" in str(bad) and "NULL" not in str(bad)
+
+
+@pytest.mark.parametrize("rom_id, tables", [("emerald-us-f3ae0881", 0), (SEAGLASS, 0), ("pokemon-hns-79ee6df0", 2)])
+def test_badge_count_tables_in_the_real_roms(rom_id, tables):
+    from pipeline.rom.profile import load_profile
+    from pipeline.rom.tables import RomTables
+    files = sorted((rom_dir(rom_id) / "rom").glob("*.gba"))
+    if not files:
+        pytest.skip(f"{rom_id} ROM not present")
+    rom, p = RomImage(files[0]), load_profile(rom_id)
+    t = RomTables(rom, p)
+    got = S.find_badge_marts(rom, {i for i in range(1, p.rom_tables["items"]["count"]) if t.item(i).price})
+    assert len(got) == tables
+    if tables:      # hns src/shop.c sShopInventories, then sShopInventories_PC (a challenge setting picks it)
+        first, pc = ([t.item(i).name for i in lists[0]] for _, lists in got)
+        assert first == ["Poké Ball", "Potion", "Antidote", "Burn Heal", "Ice Heal", "Awakening", "Paralyze Heal",
+                         "Repel", "Escape Rope"] and pc == [*first[:2], "Ether", *first[2:]]
+        assert [len(ids) for ids in got[0][1]] == [9, 11, 12, 13, 13, 16, 17, 19, 20]
+
+
+# -- the trainer flag base proven from the ROM's code (1.15.2 engines) ------------------------------------------------
+FLAG_GET, BADGE = 0x1000, 0x880
+HNS = "pokemon-hns-79ee6df0"
+HNS_ROMS = sorted((rom_dir(HNS) / "rom").glob("*.gba"))
+
+
+def _bl(at, to):
+    off = to - (at + 4)
+    return struct.pack("<HH", 0xF000 | off >> 12 & 0x7FF, 0xF800 | off >> 1 & 0x7FF)
+
+
+def _flag_rom(monkeypatch, base_imm=0xA0, at=0x2000, call=FLAG_GET, unlocks=(FLAG_GET,)):
+    """A ROM whose unlock functions call `unlocks` with a badge flag and whose code at `at` is HasTrainerBeenFought's:
+    movs r1, #base_imm; lsls r1, #3; mov ip, r1; add r0, ip; the u16 cast; bl `call`."""
+    b = B()
+    funcs = []
+    for i, get in enumerate(unlocks):
+        f = 0x1100 + 0x20 * i
+        b.put(f, struct.pack("<HH", 0x2088, 0x0100) + _bl(f + 4, get) + b"\x70\x47")    # r0 = 0x88 << 4
+        funcs.append((a(f) | 1, 15))
+    b.put(at, struct.pack("<6H", 0x2100 | base_imm, 0x00C9, 0x468C, 0x4460, 0x0400, 0x0C00) + _bl(at + 12, call))
+    monkeypatch.setattr("pipeline.rom.field_moves.field_move_table", lambda rom, tables: (0, tuple(funcs), ""))
+    return b
+
+
+def test_prove_trainer_flags_wants_the_base_added_before_flagget(monkeypatch):
+    got = S.prove_trainer_flags(_flag_rom(monkeypatch).rom(), None, 0x500, [BADGE])
+    assert "trainer_flags_start 0x500" in got and f"{a(FLAG_GET):#010x}" in got and got.endswith(f"{a(0x2000):#010x}")
+
+
+@pytest.mark.parametrize("kw", [{"base_imm": 0xA1},                              # another base
+                                {"at": 0x2001},                                  # not on a halfword
+                                {"call": FLAG_GET + 0x40},                       # the bl is not FlagGet
+                                {"unlocks": ()},                                 # no FlagGet found
+                                {"unlocks": (FLAG_GET, FLAG_GET + 0x40)}])       # two candidates
+def test_prove_trainer_flags_proves_nothing_else(monkeypatch, kw):
+    assert S.prove_trainer_flags(_flag_rom(monkeypatch, **kw).rom(), None, 0x500, [BADGE]) is None
+
+
+def _flag_step(monkeypatch, mechanics, **kw):
+    monkeypatch.setattr("pipeline.rom.extract.output.write_json", lambda *a, **k: None)
+    monkeypatch.setattr(S, "_layout_mechanics", lambda p: {
+        "trainer_flags_start": 0x500, "system_flags": 0x890, "badge01_flag": BADGE, "num_badges": 8})
+    ctx = ctx_for(_flag_rom(monkeypatch, **kw), [mi()], mechanics=mechanics)
+    S.step_scripts(ctx)
+    return ctx
+
+
+def test_step_scripts_records_the_engine_flag_bases_only_when_proven(monkeypatch):
+    ctx = _flag_step(monkeypatch, {"engine": "e"})
+    fb = ctx.profile.mechanics["flag_bases"]
+    assert (fb["trainer_flags_start"], fb["system_flags"]) == (0x500, 0x890)
+    assert "before FlagGet" in fb["evidence"][0] and len(fb["evidence"]) == 2
+    ctx = _flag_step(monkeypatch, {"engine": "e"}, base_imm=0xA1)
+    assert "flag_bases" not in ctx.profile.mechanics
+    assert any("not recorded" in n for n in ctx.report.notes)
+
+
+def test_step_scripts_leaves_flag_bases_the_profile_has(monkeypatch):
+    monkeypatch.setattr(S, "prove_trainer_flags", lambda *a: pytest.fail("nothing to prove"))
+    own = {"trainer_flags_start": 0x600, "system_flags": 0x900}
+    assert _flag_step(monkeypatch, {"flag_bases": dict(own)}).profile.mechanics["flag_bases"] == own
+
+
+@pytest.mark.skipif(not HNS_ROMS, reason="Heart & Soul ROM not present")
+def test_the_hns_profile_flag_base_is_the_one_its_code_proves():
+    from pipeline.rom.profile import load_profile
+    from pipeline.rom.tables import RomTables
+    prof, rom = load_profile(HNS), RomImage(HNS_ROMS[0])
+    fb = prof.mechanics["flag_bases"]
+    proof = S.prove_trainer_flags(rom, RomTables(rom, prof), fb["trainer_flags_start"], S.badge_flags(prof))
+    assert proof == fb["evidence"][0]
+    assert S.prove_trainer_flags(rom, RomTables(rom, prof), 0x860, S.badge_flags(prof)) is None

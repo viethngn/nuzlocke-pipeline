@@ -1895,6 +1895,22 @@
     }
    },
    {
+    "map": "8.0",
+    "source": "object",
+    "at": [
+     14,
+     6
+    ],
+    "local_id": 6,
+    "script": "0x083C16C7",
+    "how": "setflag",
+    "needs": {
+     "items": [],
+     "flags": [],
+     "var": null
+    }
+   },
+   {
     "map": "10.5",
     "source": "object",
     "at": [
@@ -9275,6 +9291,81 @@
      "var": [
       16474,
       1
+     ]
+    }
+   }
+  ],
+  "75": [
+   {
+    "map": "0.2",
+    "source": "coord",
+    "at": [
+     22,
+     37
+    ],
+    "local_id": null,
+    "script": "0x0838F399",
+    "how": "setflag",
+    "needs": {
+     "items": [],
+     "flags": [],
+     "var": [
+      16529,
+      3
+     ]
+    }
+   },
+   {
+    "map": "0.2",
+    "source": "coord",
+    "at": [
+     23,
+     38
+    ],
+    "local_id": null,
+    "script": "0x0838F399",
+    "how": "setflag",
+    "needs": {
+     "items": [],
+     "flags": [],
+     "var": [
+      16529,
+      3
+     ]
+    }
+   },
+   {
+    "map": "0.2",
+    "source": "coord",
+    "at": [
+     24,
+     37
+    ],
+    "local_id": null,
+    "script": "0x0838F399",
+    "how": "setflag",
+    "needs": {
+     "items": [],
+     "flags": [],
+     "var": [
+      16529,
+      3
+     ]
+    }
+   },
+   {
+    "map": "0.2",
+    "source": "map_script",
+    "at": null,
+    "local_id": null,
+    "script": "0x0838F399",
+    "how": "setflag",
+    "needs": {
+     "items": [],
+     "flags": [],
+     "var": [
+      16529,
+      3
      ]
     }
    }
@@ -24823,6 +24914,40 @@
     }
    }
   ],
+  "514": [
+   {
+    "map": "18.6",
+    "source": "object",
+    "at": [
+     17,
+     14
+    ],
+    "local_id": 2,
+    "script": "0x083D1B7C",
+    "how": "setflag",
+    "needs": {
+     "items": [],
+     "flags": [],
+     "var": null
+    }
+   },
+   {
+    "map": "18.6",
+    "source": "object",
+    "at": [
+     17,
+     14
+    ],
+    "local_id": 2,
+    "script": "0x083D1B7C",
+    "how": "removeobject",
+    "needs": {
+     "items": [],
+     "flags": [],
+     "var": null
+    }
+   }
+  ],
   "515": [
    {
     "map": "24.32",
@@ -24851,6 +24976,24 @@
     ],
     "local_id": 1,
     "script": "0x083B4B95",
+    "how": "setflag",
+    "needs": {
+     "items": [],
+     "flags": [],
+     "var": null
+    }
+   }
+  ],
+  "517": [
+   {
+    "map": "24.22",
+    "source": "object",
+    "at": [
+     39,
+     8
+    ],
+    "local_id": 2,
+    "script": "0x083E8D5A",
     "how": "setflag",
     "needs": {
      "items": [],
@@ -26787,6 +26930,46 @@
      "flags": [],
      "var": [
       16384,
+      0
+     ]
+    }
+   }
+  ],
+  "603": [
+   {
+    "map": "0.69",
+    "source": "coord",
+    "at": [
+     45,
+     19
+    ],
+    "local_id": null,
+    "script": "0x083A8EC7",
+    "how": "setflag",
+    "needs": {
+     "items": [],
+     "flags": [],
+     "var": [
+      16513,
+      0
+     ]
+    }
+   },
+   {
+    "map": "0.69",
+    "source": "coord",
+    "at": [
+     46,
+     18
+    ],
+    "local_id": null,
+    "script": "0x083A8EC7",
+    "how": "setflag",
+    "needs": {
+     "items": [],
+     "flags": [],
+     "var": [
+      16513,
       0
      ]
     }
@@ -44318,6 +44501,81 @@
      "var": [
       16474,
       1
+     ]
+    }
+   }
+  ],
+  "84": [
+   {
+    "map": "0.2",
+    "source": "coord",
+    "at": [
+     22,
+     37
+    ],
+    "local_id": null,
+    "script": "0x0838F399",
+    "how": "clearflag",
+    "needs": {
+     "items": [],
+     "flags": [],
+     "var": [
+      16529,
+      3
+     ]
+    }
+   },
+   {
+    "map": "0.2",
+    "source": "coord",
+    "at": [
+     23,
+     38
+    ],
+    "local_id": null,
+    "script": "0x0838F399",
+    "how": "clearflag",
+    "needs": {
+     "items": [],
+     "flags": [],
+     "var": [
+      16529,
+      3
+     ]
+    }
+   },
+   {
+    "map": "0.2",
+    "source": "coord",
+    "at": [
+     24,
+     37
+    ],
+    "local_id": null,
+    "script": "0x0838F399",
+    "how": "clearflag",
+    "needs": {
+     "items": [],
+     "flags": [],
+     "var": [
+      16529,
+      3
+     ]
+    }
+   },
+   {
+    "map": "0.2",
+    "source": "map_script",
+    "at": null,
+    "local_id": null,
+    "script": "0x0838F399",
+    "how": "clearflag",
+    "needs": {
+     "items": [],
+     "flags": [],
+     "var": [
+      16529,
+      3
      ]
     }
    }

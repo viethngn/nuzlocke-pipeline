@@ -12,7 +12,7 @@ An object that never moves (navigator.STILL_TYPES) with no hide flag is solid (i
 its map moves or removes it (`moved_objects`). An item ball with a flag is the gate `item_ball:<flag>` (picking it up opens it).
 
 Nodes   {id, map, tiles_count, kind: land|water, sample_tile}
-Edges   {from, to, kind: warp|connection|gate|script_warp, gate: null|surf|cut|rock_smash|strength|
+Edges   {from, to, kind: warp|connection|gate|script_warp, gate: null|surf|cut|rock_smash|strength|whirlpool|
          waterfall|dive|ledge|slope|mach|acro|flag_clear:<n>|item_ball:<n>|item:<id>, at: [x, y], map}   (map = the `from` node's map)
 `mach`: cracked floors and muddy slopes (the Mach Bike at full speed); `acro`: Acro Bike tiles. Graphs extracted before
 D-207 carry `bike` for both (read as closed).
@@ -31,8 +31,10 @@ it comes from the per-ROM file `roms/<rom-id>/extra_edges.json` (extra_edges), a
 A bg event whose script warps after a prompt (a door that asks "go through?") is a `script_warp` with gate "prompt_door"
 from the region beside its tile, `needs` = the checks passed before the prompt (prompt_warps); a template warp on its
 tile is dropped. Field-move gate edges (cut, rock_smash, strength) carry `obstacle` [x, y], the object's own cell, and
-`at` is the tile it is faced from (_obstacle_cell). A `waterfall` edge from above to below carries `down`
-(no Waterfall needed: it carries a surfer down).
+`at` is the tile it is faced from (_obstacle_cell). A strength edge has `pushes` when that many pushes straight on from
+`at` open the way (_pushes); without it the boulder only stands in the way. A `waterfall` edge from above to below carries `down`
+(no Waterfall needed: it carries a surfer down). A `whirlpool` edge carries `obstacle` and `land` [x, y], the water tile
+past the pool where its script sets the surfer down; the pool itself is solid.
 """
 from __future__ import annotations
 
@@ -50,7 +52,8 @@ from pipeline.world.world import World
 
 WARP_ID_NONE = 0xFF
 DYNAMIC_MAP = 0x7F                      # MAP_DYNAMIC: group and number 127 (destination set by script)
-GATE_BY_MOVE = {"Cut": "cut", "Rock Smash": "rock_smash", "Strength": "strength"}
+GATE_BY_MOVE = {"Cut": "cut", "Rock Smash": "rock_smash", "Strength": "strength", "Whirlpool": "whirlpool"}
+LOCALID_PLAYER, MOVEMENT_END = 0xFF, 0xFE
 # When one cluster of gate cells mixes gates, the edge carries the most demanding one (`gate`), and the others in `also`
 # when its obstacle cell does not open straight onto the far side.
 GATE_PRIORITY = ("acro", "mach", "strength", "rock_smash", "cut", "waterfall", "flag_clear", "item_ball", "item")
@@ -113,6 +116,20 @@ def _hm_and_move_names(rom: RomImage, profile):
     return {i: tables.move(m).name for i, m in tm_moves(rom, tables).items()}, lambda m: tables.move(m).name
 
 
+def _carries_player(rom: RomImage, w) -> bool:
+    """The walked script moves the player one way per facing (four applymovement of the player, each one action repeated
+    the same number of times): a whirlpool he passes over."""
+    runs = set()
+    for c in w.cmds:
+        if c.name != "applymovement" or c.args[0] != LOCALID_PLAYER:
+            continue
+        run = rom.bytes_at(c.args[1], 16).split(bytes([MOVEMENT_END]))[0]
+        if not 0 < len(run) < 16 or len(set(run)) != 1:
+            return False
+        runs.add(run)
+    return len(runs) == 4 and len({len(run) for run in runs}) == 1
+
+
 def obstacle_script_map(rom: RomImage, profile, counts: Counter) -> tuple[dict[int, str], dict]:
     """{script address: gate} for the shared field-move object scripts, and the evidence. `counts`: object script ->
     number of object events using it.
@@ -121,6 +138,8 @@ def obstacle_script_map(rom: RomImage, profile, counts: Counter) -> tuple[dict[i
     (`checkflag` of one of scan.badge_flags), names exactly one field move (Cut, Rock Smash or Strength) by
     `checkitem` of its TM/HM item and/or `checkpartymove`, and sets a field-effect argument. Its badge is the one its
     own flag stands for (the evidence's `badge`; field_moves.find_field_moves reads it); `check` is which test it makes.
+    A whirlpool's script names no move: one that checks a badge flag alone and carries the player over (_carries_player)
+    is Whirlpool's in a ROM whose HMs teach that move (`check` None).
     """
     from pipeline.rom.extract.scan import badge_flags
 
@@ -143,7 +162,10 @@ def obstacle_script_map(rom: RomImage, profile, counts: Counter) -> tuple[dict[i
         items = {c.args[0]: hm[c.args[0]] for c in w.cmds if c.name == "checkitem" and c.args[0] in hm}
         knows = {move_name(c.args[0]) for c in w.cmds if c.name == "checkpartymove"}
         moves = set(items.values()) | knows
-        if len(flags) != 1 or len(moves) != 1 or not any(c.name == "setfieldeffectargument" for c in w.cmds):
+        pool = not moves and len(flags) == 1 and _carries_player(rom, w)
+        if pool:
+            moves = {m for m in hm.values() if m.casefold() == "whirlpool"}
+        if len(flags) != 1 or len(moves) != 1 or not (pool or any(c.name == "setfieldeffectargument" for c in w.cmds)):
             continue
         (flag,), (move,) = flags, moves
         # the ROM's move names may be upper case (vanilla "CUT"): matched case-blind, kept under our name
@@ -153,25 +175,33 @@ def obstacle_script_map(rom: RomImage, profile, counts: Counter) -> tuple[dict[i
         found[sc] = GATE_BY_MOVE[move]
         evidence["scripts"].append({"script": f"0x{sc:08X}", "gate": GATE_BY_MOVE[move], "objects": n,
                                     "badge_flag": f"0x{flag:03X}", "badge": badge_of[flag], "move": move,
-                                    "check": "+".join(k for k, v in (("checkitem", items), ("checkpartymove", knows)) if v),
+                                    "check": "+".join(k for k, v in (("checkitem", items), ("checkpartymove", knows)) if v) or None,
                                     **({"hm_item": next(iter(items))} if items else {}),
                                     **({"other_flags": [f"0x{f:03X}" for f in other]} if other else {})})
     return found, evidence
 
 
 def _item_ball_scripts(rom: RomImage, profile, scripts: set[int]) -> set[int]:
-    """Object scripts that start with the shared item-ball native (picking the ball up sets its flag;
-    such an object is not a blocker the story removes)."""
+    """Object scripts that start with the shared item-ball native or `finditem` itself (setorcopyvar 0x8000 item,
+    setorcopyvar 0x8001 amount, callstd STD_FIND_ITEM): picking the ball up sets its flag, so such an object is not a
+    blocker the story removes."""
+    from pipeline.rom.extract.scan import STD_FIND_ITEM, VAR_AMOUNT, VAR_ITEM
     t = profile.rom_tables.get("object_item_native")
-    if not t:
-        return set()
-    native = _addr(t["addr"])
+    native = _addr(t["addr"]) if t else None
     cmds = cmds_for(profile)
     out = set()
     for sc in scripts:
         c = decode_at(rom, sc, cmds)
         if c is not None and c.name == "callnative" and c.args[0] == native:
             out.add(sc)
+            continue
+        for var in (VAR_ITEM, VAR_AMOUNT):
+            if c is None or c.name != "setorcopyvar" or c.args[0] != var:
+                break
+            c = decode_at(rom, c.addr + c.length, cmds)
+        else:
+            if c is not None and c.name == "callstd" and c.args[0] == STD_FIND_ITEM:
+                out.add(sc)
     return out
 
 
@@ -200,7 +230,9 @@ def _gate_cells(src: MapSource, obstacles: dict[int, str], balls: set[int],
     for o in md.objects:
         if not (0 <= o.x < md.width and 0 <= o.y < md.height) or (o.x, o.y) in warp_tiles:
             continue
-        if o.script in obstacles:
+        if obstacles.get(o.script) == "whirlpool":
+            solid.add((o.x, o.y))       # passed over in one go, never stood on: its edges are built apart
+        elif o.script in obstacles:
             cells[(o.x, o.y)] = obstacles[o.script]
         elif o.flag_id and (o.x, o.y) not in cells:
             cells[(o.x, o.y)] = f"{'item_ball' if o.script in balls else 'flag_clear'}:{o.flag_id}"
@@ -289,6 +321,7 @@ class _Regions:
         self.label = Labels()
         self.regions: list[dict] = []
         self._flood()
+        self._float()
         self._attach_warp_tiles()
 
     def beh(self, x: int, y: int) -> int:
@@ -373,19 +406,37 @@ class _Regions:
                 for i in set(lv.values()):
                     self.regions[i]["tiles"] += 1
 
+    def _float(self) -> None:
+        """A region of plain tiles all at the water's elevation (1) beside water, with no warp on it, is surfed over (the
+        foam below a waterfall): a surfer gets off only on a mismatch onto elevation 3 (CanStopSurfing), and no walker
+        gets to it. Its kind becomes water; the region numbers stay as they are."""
+        tiles: dict[int, list] = defaultdict(list)
+        for t, _e, i in label_states(self.label):
+            if self.regions[i]["kind"] == "land":
+                tiles[i].append(t)
+        doors = {(w.x, w.y) for w in self.src.md.warps}
+        wet = {t for t, k in self.kind.items() if k == "water" and self.world.tile(*t)[2] == 1}
+        for i, ts in tiles.items():
+            if all(self.world.tile(*t)[2] == 1 and t not in doors for t in ts) \
+                    and any((x + dx, y + dy) in wet for x, y in ts for dx, dy, _b in _DIRS.values()):
+                self.regions[i]["kind"] = "water"
+                self.kind |= dict.fromkeys(ts, "water")
+
     def states(self, t) -> list[tuple[int, int]]:
         """(elevation carried on tile t, region) per state of t."""
         lv = self.label.levels.get(t)
         return sorted(lv.items()) if lv else [(self.world.tile(*t)[2], self.label[t])] if t in self.label else []
 
     def _attach_warp_tiles(self) -> None:
-        """A warp tile with its collision bit set is a leaf of the first adjacent region (or its own
-        region when only gate cells touch it); it never joins regions together."""
+        """A warp tile with its collision bit set is a leaf of the region of the tile below it (an animated door opens
+        only to a player walking up into it: field_control_avatar.c TryDoorWarp; the tile above may be a walkable roof),
+        else of the first adjacent region (or its own region when only gate cells touch it); it never joins regions
+        together."""
         for w in self.src.md.warps:
             t = (w.x, w.y)
             if t in self.label or t in self.gates or not (0 <= w.x < self.w and 0 <= w.y < self.h):
                 continue
-            nb = [self.label[(w.x + dx, w.y + dy)] for dx, dy, _b in _DIRS.values()
+            nb = [self.label[(w.x + dx, w.y + dy)] for dx, dy, _b in sorted(_DIRS.values(), key=lambda v: v[2] != "south")
                   if (w.x + dx, w.y + dy) in self.label]
             if nb:
                 self.label[t] = nb[0]
@@ -449,24 +500,47 @@ def _cuts(r, cluster, starts, goals, gate) -> bool:
     return True
 
 
+def _pushes(r: "_Regions", cell, frm, lb: int) -> int | None:
+    """How many pushes of the boulder on `cell`, straight on from `frm`, open the way to region `lb`; None when it jams
+    first. Every other object stands at its starting place."""
+    dx, dy = cell[0] - frm[0], cell[1] - frm[1]
+    level, me, k = r.world.tile(*cell)[2], cell, 0
+    while True:     # TryPushBoulder: the tile past it must be free and of its elevation; the player follows onto its own
+        past, k = (me[0] + dx, me[1] + dy), k + 1
+        if r.kind.get(past) != "land" or (level and r.world.tile(*past)[2] not in (0, 15, level)):
+            return None
+        if k > 1 and lb in regions_of(r.label, me):
+            return k
+        for ex, ey, bname in _DIRS.values():
+            n = (me[0] + ex, me[1] + ey)
+            if n != past and n in r.label and lb in regions_of(r.label, n) \
+                    and not B.directionally_blocked(r.beh(*me), r.beh(*n), bname):
+                return k
+        me = past
+
+
 def _obstacle_cell(r: "_Regions", cluster, gate: str, la: int, lb: int, at):
     """(the obstacle cell, the tile of region `la` to face it from) for a field-move gate edge la -> lb, or None.
     Candidates: the cluster's cells holding that gate with a walkable tile of `la` beside them. Rule: one that also has a
     tile of `lb` beside it first (its far side is reached without passing another gated or flagged cell), then the
-    nearest to `at` (Manhattan), then the one in `at`'s row or column, then the lowest (y, x)."""
+    nearest to `at` (Manhattan), then the one in `at`'s row or column, then the lowest (y, x). A boulder that a push from
+    a tile of `la` gets out of the way goes before all, faced from that tile."""
     cands = []
     for t in cluster:
         if r.gates[t] != gate or r.world.tile(*t)[1] != 0:
             continue
         near: dict[int, tuple[int, int]] = {}
+        opens = False
         for dx, dy, bname in _DIRS.values():
             n = (t[0] + dx, t[1] + dy)
             if n in r.label and n not in r.gates and not B.directionally_blocked(r.beh(*n), r.beh(*t), _OPP[bname]):
                 for li in sorted(regions_of(r.label, n)):
                     near.setdefault(li, n)
+                    if gate == "strength" and li == la and not opens and _pushes(r, t, n, lb):
+                        near[la], opens = n, True
         if la in near:
             d = abs(t[0] - at[0]) + abs(t[1] - at[1])
-            cands.append(((lb not in near, d, t[0] != at[0] and t[1] != at[1], t[1], t[0]), t, near[la]))
+            cands.append(((not opens, lb not in near, d, t[0] != at[0] and t[1] != at[1], t[1], t[0]), t, near[la]))
     return min(cands)[1:] if cands else None
 
 
@@ -632,7 +706,8 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
             if not n_edges:
                 notes["connections with no walkable edge tile pair"] += 1
 
-        # currents: a one-way step between two water regions (riding a current) is a `current` gate edge
+        # currents: a one-way step between two water regions (riding a current) is a `current` gate edge; onto or off
+        # tiles surfed over that are no water (_float) it is a plain step
         for (x, y), li in sorted(r.label.items(), key=lambda kv: (kv[0][1], kv[0][0])):
             if r.kind.get((x, y)) != "water":
                 continue
@@ -641,7 +716,20 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                 lb = r.label.get(b)
                 if lb is not None and lb != li and r.kind.get(b) == "water" and r.step_ok((x, y), bname) \
                         and not B.directionally_blocked(r.beh(x, y), r.beh(*b), bname):
-                    edges.add(nid(li), nid(lb), "gate", "current", (x, y), s.key)
+                    gate = "current" if B.is_water(r.beh(x, y)) and B.is_water(r.beh(*b)) else None
+                    edges.add(nid(li), nid(lb), "gate", gate, (x, y), s.key)
+
+        # whirlpools: faced from the water, the script carries the surfer straight over to the water past the pool
+        pools = {(o.x, o.y) for o in md.objects if obstacles.get(o.script) == "whirlpool"}
+        for x, y in sorted(pools, key=lambda t: (t[1], t[0])):
+            for dx, dy, _b in _DIRS.values():
+                a, land = (x - dx, y - dy), (x, y)
+                while land in pools:
+                    land = (land[0] + dx, land[1] + dy)
+                if a not in pools and r.kind.get(a) == r.kind.get(land) == "water" and r.label[a] != r.label[land]:
+                    e, new = edges.add(nid(r.label[a]), nid(r.label[land]), "gate", "whirlpool", a, s.key)
+                    if new:
+                        e |= {"obstacle": [x, y], "land": list(land)}
 
         # surf: shore tiles between land and water regions. The game offers Surf, and lets the surfer off, only at
         # player elevation 3 with a mismatch: elevation-3 land, or 15 that keeps it (IsPlayerFacingSurfableFishableWater,
@@ -660,7 +748,7 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                     continue
                 # fast water: "the current is too fast" to Surf onto (exp1152 field_control_avatar.c
                 # GetInteractedWaterScript, EventScript_CurrentTooFast); a surfer may still move onto it
-                if r.beh(*b) != B.MB_FAST_WATER and (elev == 3 or (elev == 15 and _dismount_over_bridge(r, (x, y), li, (3,)))):
+                if B.is_water(r.beh(*b)) and r.beh(*b) != B.MB_FAST_WATER and (elev == 3 or (elev == 15 and _dismount_over_bridge(r, (x, y), li, (3,)))):
                     edges.add(nid(li), nid(lb), "gate", "surf", (x, y), s.key)
                 if r.step_ok(b, _OPP[bname]) and (elev != 15 or _dismount_over_bridge(r, (x, y), li)):
                     edges.add(nid(lb), nid(li), "gate", None, b, s.key)
@@ -747,8 +835,9 @@ def build_graph_from_sources(sources: list[MapSource], obstacles: dict[int, str]
                     if la != lb:
                         ob = _obstacle_cell(r, cluster, gate, la, lb, a) if gate in GATE_BY_MOVE.values() else None
                         e, new = edges.add(nid(la), nid(lb), "gate", gate, ob[1] if ob else a, s.key)
-                        if new and ob:
-                            e["obstacle"] = list(ob[0])
+                        k = _pushes(r, *ob, lb) if ob and gate == "strength" else None
+                        if ob and (new or (k and "pushes" not in e)):
+                            e |= {"at": list(ob[1]), "obstacle": list(ob[0]), **({"pushes": k} if k else {})}
                         if gate == "waterfall" and "north" in sides[la] and "south" in sides[lb]:
                             e["down"] = True        # surfed onto from above, it carries you down: no Waterfall needed
                         # the way also crosses each other gate of the cluster that no way inside it goes round
@@ -1429,6 +1518,63 @@ def extra_edges(path) -> list[dict]:
     return recs
 
 
+MAP_SCRIPT_ON_LOAD = 1          # include/constants/map_scripts.h
+
+
+def retiled_ways(rom: RomImage, profile, maps, sources: list[MapSource], obstacles, balls, moved, triggers) -> list[dict]:
+    """[{map, needs, tiles: [[x, y, grid value]], ways: [[from node, to node, at]]}] per path of an on-load map script whose
+    `setmetatile`s join regions of the stored layout (a shutter or door a flag keeps open): `needs` are the path's checks,
+    `at` the from-region's tile nearest the changed ones. A path with a check that can not be stated is left out."""
+    from pipeline.rom.extract.flags import VARS_FROM
+    from pipeline.rom.extract.triggers import script_paths
+
+    by_key = {s.key: s for s in sources}
+    cmds = cmds_for(profile)
+    std = _addr(profile.rom_tables["std_scripts"]["addr"]) if "std_scripts" in profile.rom_tables else None
+    out = []
+    for ev in event_scripts(rom, profile, maps):
+        src = by_key.get(ev["map"])
+        if ev["type"] != MAP_SCRIPT_ON_LOAD or src is None or not rom.contains(ev["script"]):
+            continue
+        try:
+            paths, _over = script_paths(rom, ev["script"], cmds, std)
+        except Exception:  # noqa: BLE001 - an unreadable script opens nothing
+            continue
+        md, base = src.md, None
+        for when, trail, why in paths:
+            put = [c.args for c in trail if c.name == "setmetatile"]
+            if not put or why or _unstated(trail) or any("check" in c for c in when) \
+                    or any(v >= VARS_FROM for a in put for v in a[:3]):
+                continue
+            grid = list(src.grid)
+            for x, y, tile, wall in put:        # MapGridSetMetatileIdAt keeps the elevation
+                if x < md.width and y < md.height:
+                    i = y * md.width + x
+                    grid[i] = grid[i] & 0xF000 | tile & 0x3FF | (0xC00 if wall else 0)
+            cells = {(i % md.width, i // md.width) for i, v in enumerate(grid) if v != src.grid[i]}
+            if not cells:
+                continue
+            args = (obstacles, balls, moved.get(src.key, ()), triggers.get(src.key, ()))
+            base = base or _Regions(src, *args)
+            opened = _Regions(MapSource(src.key, md, grid, src.name), *args)
+            joined: dict[int, dict[int, list]] = defaultdict(lambda: defaultdict(list))   # opened region -> stored region -> tiles
+            for t, e, i in label_states(opened.label):
+                if (j := region_at(base.label, t, e)) is not None:
+                    joined[i][j].append(t)
+            ways = []
+            for i, parts in joined.items():
+                near = [c for c in cells if i in regions_of(opened.label, c)]
+                if len(parts) < 2 or not near:
+                    continue
+                for a, tiles in sorted(parts.items()):
+                    at = min(tiles, key=lambda t: (min(abs(t[0] - x) + abs(t[1] - y) for x, y in near), t[1], t[0]))
+                    ways += [[base.node_id(a), base.node_id(b), list(at)] for b in sorted(parts) if b != a]
+            if ways:
+                out.append({"map": src.key, "needs": when, "ways": ways,
+                            "tiles": sorted([x, y, grid[y * md.width + x]] for x, y in cells)})
+    return out
+
+
 def build_graph(rom: RomImage, profile, maps, extra: list[dict] | None = None) -> Graph:
     """The world graph of a ROM. `maps` is `extract.maps.list_maps(...)`; `extra`: the ROM's extra_edges records."""
     fmt = map_format(profile)
@@ -1472,5 +1618,7 @@ def build_graph(rom: RomImage, profile, maps, extra: list[dict] | None = None) -
     g.notes["item-ball scripts"] = len(balls)
     g.notes["objects moved by scripts"] = moved        # map_regions needs it to rebuild a map's regions as here
     g.notes["step trigger gates"] = gates               # and this
+    # notes, not edges: the segment pass (reach.py) can not place when such a flag is set; travel's Nav plans over them
+    g.notes["ways a map script opens on load"] = retiled_ways(rom, profile, maps, sources, obstacles, balls, moved, gates)
     g.notes["region_rules"] = REGION_RULES
     return g

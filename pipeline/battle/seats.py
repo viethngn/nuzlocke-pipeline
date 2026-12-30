@@ -20,8 +20,8 @@ BATTLE_TYPE_MULTI = 1 << 6
 BATTLE_TYPE_TWO_OPPONENTS = 1 << 15
 BATTLE_TYPE_INGAME_PARTNER = 1 << 22
 
-PARTNER_SLOTS = (3, 4, 5)
-PARTNER_BATTLES_SUPPORTED = False
+PARTNER_SLOTS = (3, 4, 5)      # in team order, whatever ours leave empty; the open party menu interleaves them with ours
+MENU_PARTNER_ROWS = (1, 4, 5)  # there (party_menu.c TrySwitchInPokemon, a multi battle)
 
 # include/constants/battle.h, expansion/1.9.3. ALL_BATTLERS is ((1 << 8) | MOVE_TARGET_USER) there.
 MOVE_TARGET = {
@@ -50,6 +50,18 @@ def battle_format(flags: int | None) -> str | None:
     if flags & BATTLE_TYPE_INGAME_PARTNER:
         return "partner"
     return "double" if flags & BATTLE_TYPE_DOUBLE else "single"
+
+
+def partner_slots(fmt: str | None, party, ledger=None, order: str = "team") -> set[int]:
+    """The indexes of `party` that hold the partner's Pokémon. In team order: those whose `slot` (Mon.slot, else the index:
+    with fewer than three of ours the list has no gap where the slots do) is in PARTNER_SLOTS, less what the run ledger
+    owns. `order` "menu" (GameState.party_order): any slot can be the partner's, so only the ledger tells; without
+    one none is named."""
+    if fmt != "partner" or (order == "menu" and ledger is None):
+        return set()
+    return {i for i, m in enumerate(party) if hasattr(m, "personality")
+            and (order == "menu" or getattr(m, "slot", i) in PARTNER_SLOTS)
+            and (ledger is None or ledger.key(m) not in ledger.party_mons)}
 
 
 def seat(battler: int, fmt: str) -> str:

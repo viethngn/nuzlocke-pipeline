@@ -24,7 +24,8 @@ def mon_key(personality, species, shed=frozenset()) -> int | None:
 
 class RunLedger:
     def __init__(self, area_of_map: dict | Callable | None = None, families: dict[int, int] | None = None,
-                 shed: frozenset = frozenset()):
+                 shed: frozenset = frozenset(), shiny_clause: bool = True):
+        self.shiny_clause = shiny_clause             # rules.yaml's: a shiny gift uses no area and is always usable
         self.area_of_map = area_of_map or {}
         self.families = families or {}
         self.shed = shed                             # species ids that are Shedinja-type copies (mon_key)
@@ -52,6 +53,8 @@ class RunLedger:
         self.badges = 0
         self.starter: int | None = None              # species id of the `why: starter` gift
         self.battle_open = False                     # a battle_start with no battle_end yet
+        self._start_party: list = []                 # the personalities in the latest battle_start's party, by slot
+        self.fought: set | None = None               # personalities that may have been out in the latest battle; None: not known
         self.battle_starts = 0                       # battle_start events of any kind: a new one is a new battle
         self.recoveries = 0                          # `nuz recover` loads: a battle open before one is over
         self.open_start: str | None = None           # id of the open battle's battle_start
@@ -70,8 +73,9 @@ class RunLedger:
         self.tail: dict | None = None
 
     @classmethod
-    def from_events(cls, events: Iterable[dict], area_of_map=None, families=None, shed=frozenset()) -> "RunLedger":
-        led = cls(area_of_map, families, shed)
+    def from_events(cls, events: Iterable[dict], area_of_map=None, families=None, shed=frozenset(),
+                    shiny_clause=True) -> "RunLedger":
+        led = cls(area_of_map, families, shed, shiny_clause)
         for e in events:
             led.apply(e)
         return led
@@ -111,11 +115,22 @@ class RunLedger:
             opp = d.get("opponent") or []
             self._lead = opp[0].get("species") if opp and isinstance(opp[0], dict) else None
             self._battle_faints, self.tail = [], None
+            up = [m["personality"] for m in d.get("party") or [] if isinstance(m, dict) and m.get("hp")
+                  and m.get("personality") is not None]
+            self.fought = set(up[:2]) if up and not d.get("late") else None      # the lead, and a double's second
+            self._start_party = [m.get("personality") if isinstance(m, dict) else None for m in d.get("party") or []]
             if self.battle_kind == "trainer":
                 evidence = {k: d[k] for k in ("trainer", "trainer_id", "trainers", "party", "party_unreadable", "late")
                             if k in d}
                 self.trainer_begun.append({**evidence, "badges": self.badges, "battle_start": self.open_start,
                                            "lead": self._lead})
+        elif t == "turn" and self.fought is not None:
+            out = {d.get("active"), *(d.get("actives") or {}).values()} - {None}
+            act = d.get("action") if isinstance(d.get("action"), dict) else {}
+            # the one sent out may be off the field again (Roar): its slot in the party the battle began with
+            slots = [o["switch"] for o in (act, *(act.get("orders") or [])) if isinstance(o, dict) and "switch" in o]
+            sent = {self._start_party[i] if type(i) is int and 0 <= i < len(self._start_party) else None for i in slots}
+            self.fought = None if slots and not out or None in sent else self.fought | out | sent
         elif t == "rule_note" and d.get("note") == "catch_unread_closed" and self.catch_unread is not None \
                 and self.catch_unread.get("id") == d.get("catch"):
             self.catch_unread = None
@@ -206,6 +221,8 @@ class RunLedger:
                 self.party_mons[self.key(d)]["egg"] = True
             if d.get("why") == "starter" and self.starter is None:
                 self.starter = d.get("species")
+            if self.shiny_clause and d.get("shiny"):
+                return      # an older log judged a shiny gift like any other (counts, usable false): the clause decides
             if d.get("counts") and d.get("area_key"):
                 self.areas_used[d["area_key"]] = ev.get("id")
             if d.get("usable") is False and self.key(d) is not None:

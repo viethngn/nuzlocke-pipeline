@@ -77,6 +77,7 @@ def pm(p, species=261, level=5, hp=20, name=None, dead=False, egg=False):
 
 class PcGame:
     """screen: over | pcmenu | msg1 | msg2 | main | pss; sub (in pss): browse | menu | chooser | lastmsg | yesno."""
+    items_at, choose_at = ITEMS, CHOOSE
 
     def __init__(self, party, boxes=None, drop=()):
         self.ew, self.iw = bytearray(0x40000), bytearray(0x8000)
@@ -119,9 +120,9 @@ class PcGame:
         struct.pack_into("<I", self.iw, PTR - IW, STORAGE)
         self.ew[STORAGE - EW] = self.cur_box
         self.ew[AREA - EW], self.ew[POS - EW] = self.area, self.pos
-        self.ew[CHOOSE - EW] = self.chooser
+        self.ew[self.choose_at - EW] = self.chooser
         for k, t in enumerate(self.menu):
-            struct.pack_into("<IBBBB", self.ew, ITEMS - EW + 8 * k, PTRS[t], k + 1, 0, 0, 0)
+            struct.pack_into("<IBBBB", self.ew, self.items_at - EW + 8 * k, PTRS[t], k + 1, 0, 0, 0)
 
     # -- bridge --------------------------------------------------------------------------
     def advance(self, n):
@@ -509,6 +510,64 @@ def test_the_walk_to_the_pc_takes_no_detour_limit():
     ex.walk_to = lambda *a, **kw: calls.append((a, kw)) or {"status": "done", "reason": "arrived"}
     assert ex.pc_deposit(2, 1)["status"] == "done"
     assert calls == [((10, 3), {"confirm": True, "detour_limit": None})]
+
+
+def shop_open_pc_exec(close):
+    """The real _reach_pc with a shop's BUY list open; ``close(ex, shut)`` stands in for _close_shop (shut() closes it)."""
+    g = PcGame(party3())
+    ex = real_reach_exec(g, "pcmenu")
+    opened, field = [True], g.state
+    g.state = lambda: dataclasses.replace(field(), mode="unknown", screen="mart_list") if opened[0] else field()
+    ex._close_shop = lambda s: close(ex, lambda: opened.__setitem__(0, False))
+    return g, ex
+
+
+def test_a_pc_tool_goes_on_in_the_same_call_from_an_open_shop():
+    g, ex = shop_open_pc_exec(lambda ex, shut: shut() or True)
+    r = ex.pc_deposit(2, 1)
+    assert r["status"] == "done" and r["closed_shop"] is True, r
+    clean(g)
+
+
+def test_the_shops_b_count_for_a_pc_tool_too():
+    def close(ex, shut):
+        ex.mart_driver.presses += 2                 # the B's of _close_shop; the list still reads open after them
+        return True
+    g, ex = shop_open_pc_exec(close)
+    r = ex.pc_deposit(2, 1)
+    assert "the shop was closed with B" in r["hint"] and r["steps"] == 2, r
+
+
+class HallOfFameGame(PcGame):
+    """The PC menu with HALL OF FAME: 5 entries, as many as the storage main menu, in the same window."""
+
+    def _n_win(self):
+        return (5, W_PC) if self.screen == "pcmenu" else super()._n_win()
+
+    def sync(self):
+        super().sync()
+        if self.screen == "main":                # the last message before it stays in gStringVar4
+            self.ew[STR4 - EW:STR4 - EW + 120] = encode_text("POKéMON Storage System opened.").ljust(120, b"\xff")
+
+
+@pytest.mark.parametrize("call", [lambda ex: ex.pc_deposit(2, 1), lambda ex: ex.pc_withdraw(1, 1), lambda ex: ex.pc_move(1, 1, 2)])
+def test_a_pc_menu_as_long_as_the_storage_main_menu_works_for_every_mode(call):
+    g = HallOfFameGame(party3(), [{0: pm(200, name="Taillow")}] + [{} for _ in range(BOXES - 1)])
+    r = call(real_reach_exec(g, "pcmenu"))
+    assert r["status"] == "done", r
+    clean(g)
+
+
+def test_the_storage_main_menu_is_never_taken_for_a_pc_menu_of_five():
+    g = HallOfFameGame(party3())
+    d = make_exec(g).pc_driver
+    for screen, want in (("pcmenu", "pc_menu"), ("main", "pc_main")):
+        g.screen = screen
+        g.sync()
+        assert d.pc_screen() == want
+    g = HallOfFameGame(party3())
+    r = real_reach_exec(g, "main").pc_deposit(2, 1)
+    assert r["reason"] == "no_pc_menu" and r["closed"] is True and "A" not in [k for k, *_ in g.log]
 
 
 def test_someone_elses_prompt_at_the_pc_is_left_alone():
@@ -1122,3 +1181,101 @@ def test_heal_at_center_passes_travels_stop_through_whole():
             "the tool", "heal_at_center")) and sim.interacts == [], r
         assert key is None or r[key] == stop[key]
         assert "travel_to again with the same target" not in r["hint"]
+
+
+# -- the box screen's struct is a heap block: sStorage pointer + layouts.PCStorage offsets --------------------
+SSTORAGE, MENU_OFF, CHOOSE_OFF = IW + 0x49C4, 2928, 7544
+
+
+class HeapGame(PcGame):
+    """The struct lives at ``heap``; sStorage points at it while the box screen is open and is NULLed when it is
+    freed. ``bad(game)`` may answer another pointer value. Nothing is at the fixed ITEMS / CHOOSE addresses."""
+
+    def __init__(self, heap, bad=lambda g: None):
+        self.heap, self.bad_ptr = heap, bad
+        self.items_at, self.choose_at = heap + MENU_OFF, heap + CHOOSE_OFF
+        super().__init__(party3())
+
+    def sync(self):
+        super().sync()
+        v = self.bad_ptr(self)
+        struct.pack_into("<I", self.iw, SSTORAGE - IW, (self.heap if self.screen == "pss" else 0) if v is None else v)
+
+
+def heap_exec(g):
+    ex = make_exec(g)
+    ex.profile.symbols["sStorage"] = sym(SSTORAGE)
+    ex.profile.layouts["PCStorage"].update(menu_items=MENU_OFF, chooser_box=CHOOSE_OFF)
+    return ex
+
+
+@pytest.mark.parametrize("heap", [EW + 0x2000, EW + 0x30000])
+def test_menu_and_chooser_are_read_through_the_pointer_wherever_the_struct_sits(heap):
+    g = HeapGame(heap)
+    ex = heap_exec(g)
+    assert ex.pc_deposit(2, 3)["reason"] == "deposited" and g.boxes[2][0]["p"] == 101
+    assert ex.pc_withdraw(3, 1)["reason"] == "withdrawn" and g.entries == ["STORE", "WITHDRAW"]
+    clean(g)
+
+
+def _unpicked(g, r):
+    assert r["status"] != "done" and g.entries == [] and g.bad == [] and len(g.party) == 3 and g.screen == "over"
+    assert [k for k, screen, _ in g.log if screen == "pss" and k not in ("A", "B", "Down", "Up")] == []
+    assert sum(k == "A" and screen == "pss" for k, screen, _ in g.log) == 1        # only the A that opens the menu
+
+
+@pytest.mark.parametrize("ptr", [0, IW, EW + 0x40000 - 100, 0x08000000])
+def test_a_null_or_out_of_range_pointer_picks_nothing(ptr):
+    g = HeapGame(EW + 0x2000, bad=lambda g: ptr)
+    r = heap_exec(g).pc_deposit(2, 3)
+    assert r["reason"] == "menu_desync" and f"sStorage reads 0x{ptr:08X}" in r["hint"]
+    _unpicked(g, r)
+
+
+def test_a_struct_without_a_decodable_menu_is_not_discovered():
+    g = HeapGame(EW + 0x2000, bad=lambda g: EW + 0x30000)
+    r = heap_exec(g).pc_deposit(2, 3)
+    assert r["status"] == "failed" and r["reason"] == "not_discovered"
+    _unpicked(g, r)
+
+
+def test_a_struct_freed_before_the_chooser_is_read_presses_no_arrow_and_no_a():
+    g = HeapGame(EW + 0x2000, bad=lambda g: 0 if g.sub == "chooser" else None)
+    r = heap_exec(g).pc_deposit(2, 3)
+    assert r["status"] != "done" and r["reason"] == "menu_desync" and g.entries == ["STORE"] and len(g.party) == 3
+    assert not any(k in ("Left", "Right") for k, _, _ in g.log) and all(not b for b in g.boxes)
+
+
+def test_the_bad_pointer_hint_does_not_deny_an_open_box_screen():
+    r = heap_exec(HeapGame(EW + 0x2000, bad=lambda g: 0)).pc_deposit(2, 3)
+    assert "no box screen is open" not in r["hint"]
+
+
+class _Reads:
+    def __init__(self):
+        self.at = []
+
+    def read(self, a, n):
+        self.at.append(a)
+        return bytes(n)
+
+
+@pytest.mark.parametrize("rom_id", ["seaglass-3.0-b9f4d332", "emerald-us-f3ae0881"])
+@pytest.mark.parametrize("pointer_only", [False, True])
+def test_a_profile_without_pointer_and_offsets_reads_the_fixed_addresses(rom_id, pointer_only):
+    from pipeline.rom.profile import load_profile
+    p = load_profile(rom_id)
+    assert "sStorage" not in p.symbols
+    if pointer_only:                          # a pointer with no offsets (pret symbols alone) is not used
+        p.symbols["sStorage"] = sym(SSTORAGE)
+    c = _Reads()
+    d = PcDriver(c, p, ROM)
+    d.chooser(), d.item_texts(5)
+    assert c.at == [p.symbols["sChooseBoxMenu.curBox"].addr, p.symbols["sStorage.menuItems"].addr]
+
+
+def test_the_hns_profile_holds_the_offsets_of_its_struct():
+    from pipeline.rom.profile import load_profile
+    p = load_profile("pokemon-hns-79ee6df0")       # offsetof in the hack's own pokemon_storage_system.c
+    lay = p.layouts["PCStorage"]
+    assert (lay["menu_items"], lay["chooser_box"]) == (MENU_OFF, CHOOSE_OFF) and p.symbols["sStorage"].addr == 0x020349C4

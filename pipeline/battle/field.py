@@ -151,6 +151,20 @@ def normalize(text: str) -> str:
     return " ".join(text.lower().split())
 
 
+def turns_left(counter: dict | None) -> list[int] | None:
+    """Turns a counter may still have, one per length its effect can have, shortest first; 0 = that length has passed.
+    None: the start was not seen or the length is not known."""
+    if not counter or counter["elapsed"] is None:
+        return None
+    return [max(int(n) - counter["elapsed"], 0) for n in re.findall(r"\d+", counter["lasts"])] or None
+
+
+def _may_be_over(counter: dict | None) -> bool:
+    """Its shortest length has passed: the end line may have been missed (a page can go by unread)."""
+    left = turns_left(counter)
+    return left is not None and left[0] == 0
+
+
 def line_side(t: str) -> str | None:
     """"you" / "foe" from the side words on one normalised line; foe words win ("your foe")."""
     words = set(re.findall(r"[a-z']+", t))
@@ -177,6 +191,8 @@ class FieldTracker:
         self.counters: dict = {"weather": None, "terrain": None, "trick_room": None,
                                "side": {"you": {}, "foe": {}}}
         self.seen = False          # any battle line fed since reset
+        self.upkeep = False        # this turn printed the weather's upkeep line
+        self.upheld = False        # the turn just ended did: the weather is up now, whatever its count
         self.ram = False           # the weather was read from gBattleWeather since reset
         self.ram_read = False      # the latest read gave a weather the tracker took (the actor resets it per read)
         self.ram_error: str | None = None   # why the last gBattleWeather read failed (text was used)
@@ -191,7 +207,11 @@ class FieldTracker:
         return {"elapsed": elapsed, "lasts": lasts or "unknown"}
 
     def end_turn(self) -> None:
-        """One full turn passed: advance every counter with a known start."""
+        """One full turn passed: advance every counter with a known start, and end each screen and Trick Room whose
+        longest length has passed (its end line was missed). Weather and terrain stay, in doubt (`_may_be`): an
+        ability's weather has no end on some ROMs."""
+        self.upheld, self.upkeep = self.upkeep, False
+
         def bump(c):
             if c and c["elapsed"] is not None:
                 c["elapsed"] += 1
@@ -199,8 +219,12 @@ class FieldTracker:
         bump(self.counters["terrain"])
         bump(self.counters["trick_room"])
         for s in ("you", "foe"):
-            for c in self.counters["side"][s].values():
+            for n, c in list(self.counters["side"][s].items()):
                 bump(c)
+                if not any(turns_left(c) or [1]):
+                    del self.side[s][n], self.counters["side"][s][n]
+        if not any(turns_left(self.counters["trick_room"]) or [1]):
+            self.trick_room = self.counters["trick_room"] = None
 
     def ram_weather(self, w: str, verified: bool) -> None:
         """gBattleWeather's weather: it wins over the text when its bit layout is `verified` (the profile's
@@ -241,15 +265,21 @@ class FieldTracker:
             self.counters["weather"] = self._counter(p.lasts)
             return f"weather {p.value}"
         if k == "weather_continue":
+            self.upkeep = True
             if self.weather != p.value:
                 self.weather = p.value
                 self.counters["weather"] = self._counter(None, None)   # start unseen
                 return f"weather {p.value} (already up)"
+            c = self.counters["weather"]
+            if turns_left(c):      # drop the lengths over by now even for a start after a turn's upkeep
+                c["lasts"] = " or ".join(n for n in re.findall(r"\d+", c["lasts"])
+                                         if int(n) > c["elapsed"]) or "unknown"
             return None
         if k == "weather_suppressed":
             self.weather_suppressed = True
             return "weather suppressed"
         if k == "weather_end":
+            self.upkeep = self.upheld = False
             if self.weather is None:
                 return None
             self.weather, self.counters["weather"] = None, None
@@ -304,8 +334,10 @@ class FieldTracker:
 
     def _may_be(self, kind: str, now: str | None) -> tuple[list, list[str]]:
         """(the other states `kind` (weather / terrain) may be in, None = none up; the unconfirmed phrases behind
-        them): a start of another value, or an end of the one up, that this ROM may word unseen."""
-        alts, names = [], []
+        them): a start of another value, or an end of the one up, that this ROM may word unseen; none too once the
+        shortest length of the one up has passed."""
+        over = now is not None and _may_be_over(self.counters[kind]) and not (kind == "weather" and self.upheld)
+        alts, names = [None] if over else [], []
         for p in PHRASES:
             if not p.rom or self.phrase_check.get(f"field.{p.kind}.{p.match}") is not False:
                 continue
@@ -333,8 +365,12 @@ class FieldTracker:
         weather_may_be, w_names = self._may_be("weather", self.weather) if self.seen and not self.ram_read else ([], [])
         terrain_may_be, t_names = self._may_be("terrain", self.terrain) if self.seen else ([], [])
         unconfirmed = ", ".join(w_names + t_names)
+        over = {s: [n for n, c in self.counters["side"][s].items() if _may_be_over(c)] for s in ("you", "foe")}
         return {"weather": self.weather, "terrain": self.terrain, "trick_room": self.trick_room,
-                "side": {"you": dict(self.side["you"]), "foe": dict(self.side["foe"])},
+                # a screen that may be over is taken as whichever is worse for us: ours as over, the foe's as up
+                "side": {"you": {n: v for n, v in self.side["you"].items() if n not in over["you"]},
+                         "foe": dict(self.side["foe"])},
+                "screens_may_be_over": over,
                 "known": self.seen or self.ram,
                 "source": (f"text (unconfirmed phrases: {unconfirmed})" if unconfirmed else "text") if self.seen
                 else "ram" if self.ram else "none",

@@ -49,12 +49,12 @@
         <DecisionCard card={view.card} header={view.header} />
       </Moment>
       <div class="notes" bind:clientHeight={room}>
-        {#if say}<VoiceBox {say} {room} />{/if}
+        {#if say}<VoiceBox {say} {room} narrator={view.header.narrator} />{/if}
         <Feed feed={view.feed} skip={say?.id ?? null} />
       </div>
     </aside>
     <TeamBar team={view.team} />
-    {#if view.end}<EndCard end={view.end} />{/if}
+    {#if view.end}<EndCard end={view.end} narrator={view.header.narrator} />{/if}
   </main>
 {/if}
 

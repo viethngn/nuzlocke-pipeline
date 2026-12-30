@@ -1,5 +1,11 @@
 """battle_turn({"switch": n}) in a battle: the party menu is driven by its cursor and the submenu entry's text."""
-from tests.helpers.fake_battle import act, bmon, move_menu, text
+import struct
+from types import SimpleNamespace as NS
+
+import pytest
+
+from pipeline.rom.profile import Symbol
+from tests.helpers.fake_battle import LAY, act, bmon, move_menu, text
 from tests.test_actor import OVER, PARTY4, mk, simple_turn
 
 KNOWN = ("over", "battle", "party")
@@ -312,3 +318,86 @@ def test_the_bench_tells_a_shedinja_from_the_ninjask_on_the_field():
     a._dead = lambda party: set()
     assert [i for i, _ in a._bench((7, 291))] == [0, 2]
     assert [i for i, _ in a._bench((7, 132))] == [0]
+
+
+# -- trapped ----------------------------------------------------------------------------------------------------------
+ABILITIES = {66: "Blaze", 23: "Shadow Tag", 71: "Arena Trap", 42: "Magnet Pull", 256: "Neutralizing Gas", 0: ""}
+# the game's own words: Emerald and Seaglass (1.9.3), Heart & Soul (1.15.2 src/battle_message.c:75), all (strings.c)
+REFUSALS = ("WOBBUFFET's SHADOW TAG\nprevents switching!",
+            "The opposing Wobbuffet is preventing\nswitching out with its Shadow Tag Ability!",
+            "HOTWINGS can't be switched\nout!")
+
+
+def able(raw, ability):
+    raw = bytearray(raw)
+    struct.pack_into("<H", raw, LAY["ability"], ability)
+    return bytes(raw)
+
+
+def named(a, status3=None):
+    """The fake's abilities by name, and with `status3` a gStatuses3 of those words (1.9.3)."""
+    a.tables.ability = lambda i: NS(name=ABILITIES[i])
+    if status3:
+        a.profile.symbols["gStatuses3"] = Symbol(0x100, 16, ["t"])
+        read, words = a.client.read, struct.pack("<4I", *status3)
+        a.client.read = lambda ad, n: words[ad - 0x100:ad - 0x100 + n] if 0x100 <= ad < 0x110 else read(ad, n)
+    return a
+
+
+def facing(ability, start="act", said="", mine=66, status3=None, hp=18):
+    n = pm_nodes()
+    n["act"] = act(lambda f: {0: "move", 2: "pm"}.get(f.vals["act"]), text="What will\nHOTWINGS do?")
+    n["move"] = move_menu(lambda f: "t1", nmoves=2)
+    n["t1"] = {"text": "HOTWINGS used Ember!", "on": {"A": "act2"}}
+    n["trap"] = {"cb2": "party", "text": "", "vartext": said, "on": {"A": "pm_back"}}
+    n["pm_back"] = {"cb2": "party", "text": "Choose a POKéMON.", "on": {"B": "act"}}
+    f, a = mk(n, start, known=KNOWN, party_menu=True, party=PARTY4, vals={"act": 0},
+              player=able(bmon(hp=hp, personality=HOT), mine), foe=able(bmon(263, name="Wurmple"), ability))
+    return f, named(a, status3)
+
+
+@pytest.mark.parametrize("ability", [23, 71])
+def test_a_certain_trap_is_refused_before_any_press_and_the_turn_goes_on(ability):
+    f, a = facing(ability)
+    r = a.battle_turn({"switch": 2})
+    assert (r["status"], r["reason"]) == ("failed", "illegal_action") and f.presses == [], r
+    assert ABILITIES[ability] in r["hint"] and "nothing was pressed" in r["hint"], r["hint"]
+    assert a.battle_turn({"move": 0})["reason"] == "turn" and f.cur == "act2"
+
+
+@pytest.mark.parametrize("foe, mine", [(66, 66), (42, 66), (23, 256), (0, 66)])
+def test_a_switch_that_no_certain_trap_stops_is_made(foe, mine):
+    """No trap, Magnet Pull on no Steel, our Neutralizing Gas, a foe's ability that is unread (switch_unknown)."""
+    f, a = facing(foe, mine=mine)
+    assert a.battle_turn({"switch": 2})["status"] == "done" and f.cur == "act2" and not f.unexpected
+
+
+@pytest.mark.parametrize("said", REFUSALS)
+def test_the_games_refusal_closes_the_party_menu_and_the_next_turn_works(said):
+    f, a = facing(0, said=said)
+    f.nodes["sub"]["on"]["A"] = lambda f: "trap"
+    r = a.battle_turn({"switch": 2})
+    assert (r["status"], r["reason"]) == ("failed", "trapped") and f.cur == "act" and not f.unexpected, r
+    f.vals["act"] = 0
+    assert a.battle_turn({"move": 0})["reason"] == "turn" and f.cur == "act2"
+
+
+@pytest.mark.parametrize("hp", [0, 18])
+def test_a_menu_the_game_opened_is_never_refused_for_a_trap(hp):
+    """A faint (hp 0), or Baton Pass, U-turn, Eject Button and Emergency Exit (alive), into a Shadow Tag."""
+    f, a = facing(23, start="pm", hp=hp)
+    assert a.battle_turn({"switch": 2})["status"] == "done" and f.cur == "act2" and not f.unexpected
+
+
+@pytest.mark.parametrize("ability, status3", [(23, [0, 1 << 16, 0, 0]), (71, [1 << 26, 0, 0, 0]), (71, [1 << 23, 0, 0, 0])])
+def test_1_9_3_gastro_acid_magnet_rise_and_telekinesis_in_memory_free_the_switch(ability, status3):
+    f, a = facing(ability, status3=status3)
+    assert a.battle_turn({"switch": 2})["status"] == "done"
+
+
+def test_octolock_ends_when_its_user_leaves():
+    f, a = facing(66, status3=[0, 0, 0, 0])
+    a._battle_state()
+    for line in ("Hotwings can no longer escape because of Octolock!", "Foe Wurmple fainted!", "Foe sent out Mankey!"):
+        a.conditions.feed(line)
+    assert a.battle_turn({"switch": 2})["status"] == "done"

@@ -1,6 +1,7 @@
 """D-344: rocks, boulders and trees have their own grid marks; a refused target on or next to an item names where to
 stand and which way to face."""
 import json
+from dataclasses import replace
 from types import SimpleNamespace as NS
 
 from pipeline.world.graph import _make_world, map_regions, map_source
@@ -32,6 +33,18 @@ def test_room_objects_names_an_obstacle_by_its_script_and_the_legend_names_only_
     assert r["legend"] == LEGEND + ", S boulder (Strength)" and "R rock" not in r["legend"]
     ex._travel_nav = NS(obstacles={})
     assert ex.room_grid(sim.read(None, None))["legend"] == LEGEND
+
+
+def test_a_boulder_with_a_trainer_type_and_no_sight_is_a_boulder_and_a_trainer_stays_one():
+    """H&S 24.26: its boulders carry trainer types 759-762."""
+    sim, ex = _room(bytes(400))
+    t = sim.world.map.objects
+    t[3] = replace(t[3], trainer_type=759)
+    kinds = lambda: {r["id"]: r["kind"] for r in ex.room_objects(sim.read(None, None))}  # noqa: E731
+    ex._travel_nav = NS(obstacles={0x08000000: "strength"})
+    assert kinds()[4] == "boulder" and kinds()[1] == "trainer"
+    ex._travel_nav = NS(obstacles={})
+    assert kinds()[4] == "trainer"
 
 
 class _Ball(Sim):
@@ -147,3 +160,15 @@ def test_a_plain_stand_tile_comes_before_one_with_a_one_way_edge():
     assert sim._pickup_hint("0.1", (2, 1))[1] == ((2, 2), "up")
     sim.src.grid[5 * 2 + 2] = B.MB_IMPASSABLE_NORTH | (3 << 12)   # both one-way: still named
     assert sim._pickup_hint("0.1", (2, 1))[1] == ((2, 0), "down")
+
+
+def test_an_item_with_no_name_is_said_unknown_never_none():
+    sim = _Ball(["#####", "##.##", "##.##", "....."], [_o(1, 2, 1, BALL)], (0, 3))
+    ev = sim._script_events[0]
+    for kind, want in (("item_ball", "the item (which one is not known) item ball"),
+                       ("hidden_item", "the hidden item (which one is not known)")):
+        ev.update(type=kind, item_name=None)
+        words = sim._pickup_hint("0.1", (2, 1))[0]
+        assert words.startswith(want) and "None" not in words, words
+        del ev["item_name"]
+        assert sim._pickup_hint("0.1", (2, 1))[0] == words

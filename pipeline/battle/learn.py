@@ -40,6 +40,7 @@ FORGET_SETTLE_FRAMES = 60    # the summary screen's fade-in after its callback2 
 STOP_PROMPT_FRAMES = 60
 HM_REFUSED_FRAMES = 90
 PRESS_TRIES = 3              # a yes/no press dropped before the box takes input is pressed again
+LATE_FRAMES = 120            # a press that shows nothing for this long is called dropped, and pressed again
 
 
 IDLE_FRAMES = 30            # between the two no-press snapshots that drop bytes changing by themselves
@@ -225,16 +226,21 @@ class LearnMixin:
     def _answer(self, call, scr, key: str, question: str):
         """Press `key` at the open `question` (a texts.py key) until its text or callback changes. The box takes input
         a few frames after its text is printed, so a press can be dropped: it is pressed again (PRESS_TRIES in all)
-        only while the same question is re-read on a yes/no screen. The changed screen, or None."""
+        only while the same question is re-read on a yes/no screen. The changed screen, or None. After a repeat the first
+        press may only have been late and the others still to land (on the next question): they are waited out and the
+        screen read again, except on "did not learn", where a press only turns the text."""
         q, attr = self._prompt_text(scr, question), self._holder(scr, question)
         call.stale.add(q)
+        at = []
         for _ in range(PRESS_TRIES):
+            at.append(call.frames)
             self._tap(call, key)
-            s = self._await(call, lambda s: flat(getattr(s, attr)) != flat(q) or s.cb2 != scr.cb2, STOP_PROMPT_FRAMES)
-            if s is not None:
-                return s
-            s = self._screen()
-            if flat(getattr(s, attr)) != flat(q) or s.cb2 != scr.cb2 or not self._on_yes_no(s):
+            changed = lambda s: flat(getattr(s, attr)) != flat(q) or s.cb2 != scr.cb2   # noqa: E731
+            s = self._await(call, changed, LATE_FRAMES) or self._screen()
+            if changed(s) or not self._on_yes_no(s):
+                if len(at) > 1 and "did not learn" not in flat(getattr(s, attr)):
+                    self._wait(call, at[-1] - at[0])
+                    s = self._screen()
                 return s
         return None
 
@@ -282,13 +288,19 @@ class LearnMixin:
             return stop(f"the forget cursor reads {cur}, not 0-4")
         while cur != slot:
             key, want = ("Down", cur + 1) if slot > cur else ("Up", cur - 1)
+            at = []
             for _ in range(2):                    # a key the screen dropped (still fading in) is pressed once more
+                at.append(call.frames)
                 self._tap(call, key, 4, 8)
                 pressed.append(key)
                 self._wait(call, 24)
-                now = read(want)
+                while (now := read(want)) == cur and call.frames - at[-1] < LATE_FRAMES:
+                    self._wait(call, 12)
                 if now != cur:
                     break
+            if len(at) > 1:                       # the first may only have been late: let the second land, read again
+                self._wait(call, at[-1] - at[0])
+                now = read(want)
             if now != want:
                 return stop(f"the forget cursor is {now}, expected {want} after {key}")
             cur = now
@@ -305,9 +317,11 @@ class LearnMixin:
                 break
         if gone is None:
             self._learn_ctx = None
+            allowed = (getattr(self.profile, "mechanics", None) or {}).get("can_forget_hm") is True
+            hm = "" if allowed else " (an HM move can't be forgotten)"
             return self._res(call, "failed", "forget_refused", self._basic(None, self._screen()),
                              f"the forget screen stayed open after {', '.join(pressed)} with the cursor on "
-                             f"{name or f'slot {slot}'} (an HM move can't be forgotten); learn_move(another slot) "
+                             f"{name or f'slot {slot}'}{hm}; learn_move(another slot) "
                              "picks another here; press_buttons B gives the new move up, at once or after "
                              "'Stop learning X?': there learn_move(None, reason) stops learning, or press_buttons B "
                              "(No) again back to 'Delete a move?' and learn_move(another slot)", slot=slot)

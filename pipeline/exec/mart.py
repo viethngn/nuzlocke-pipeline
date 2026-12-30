@@ -31,12 +31,14 @@ from pipeline.exec.navigator import DELTA, map_var
 from pipeline.exec.travel import (PLACE_RE, STALE_HINT, _norm, _when_text, door_stop_hint, match_towns, said_for,
                                   trip_stop, when_holds, wild_kw)
 from pipeline.rom.charmap import decode_text
+from pipeline.rom.extract.scan import MART_LEVELS
 from pipeline.rom.discover.mart import money, parse_buy_prompt, parse_sell_prompt
 
 MAX_QTY = 99
 GOAL_BACK = 14
 POLLS = 12
 SOLD_AT_LISTED = 5
+STOCK_MAY_CHANGE = " (stock can change with the story: a clerk's own BUY list is the truth)"
 TEXT_POLLS = 48                    # x 15 frames: a shop question printing at slow text speed (8 frames a letter)
 QTY_RE = re.compile(r"^×(\d+)$")
 YEN_RE = re.compile(r"¥([\d,]+)$")
@@ -55,7 +57,10 @@ def buy_prompt(text: str) -> tuple[str, int, int] | None:
 
 
 def _shut_now(rec: dict, s) -> bool:
-    # a place's or shop variant's `when` reads failing now; an unread check shuts nothing
+    # a place's or shop variant's `when` or badge count reads failing now; an unread check shuts nothing
+    held = getattr(s, "badges", None)
+    if "badges" in rec and held is not None and min(len(held), MART_LEVELS - 1) != rec["badges"]:
+        return True
     flag = lambda n: s.flag(n) if len(s.flags or b"") > n // 8 else None  # noqa: E731
     return bool(rec.get("when")) and when_holds(rec["when"], map_var(s), flag, lambda i: None) is False
 
@@ -227,6 +232,11 @@ class MartMixin:
                     break
         return out
 
+    def _selling(self, ids, s) -> dict[int, int]:
+        """{id: 2 when a clerk of this map sells it, 1 when another Mart does, 0}: which of `ids` a shop means by a name."""
+        here = f"{s.map_group}.{s.map_num}"
+        return {i: 2 if self._clerks(here, i, s) else int(bool(self._sellers(i, s))) for i in ids}
+
     def _shut(self, s) -> dict[tuple[str, int], dict]:
         """{(map, local id): place} of the clerks whose `when` (places.json: the checks every path of their script to the
         shop passes) reads failing now: that shop is not open yet (a story flag or variable). An unread check shuts none."""
@@ -250,8 +260,13 @@ class MartMixin:
             if k in shut:
                 out += self._closed_marts({k: shut[k]})
             elif all(_shut_now(e, s) for e in es):
-                out.append({"map": k[0], "town": clerks[k].get("town"),
-                            "opens": _when_text([p for e in es for p in e["when"]], lambda i: f"item {i}")})
+                paths = [p for e in es if "badges" not in e for p in e["when"]]
+                opens = [_when_text(paths, lambda i: f"item {i}")] if paths else []
+                if by_count := [e for e in es if "badges" in e]:    # each count's stock holds the one's before: the fewest
+                    e = min(by_count, key=lambda e: e["badges"])
+                    opens.append(" ".join(([f"with {e['badges']} or more badges"] if e["badges"] else [])
+                                          + ([_when_text(e["when"], lambda i: f"item {i}")] if e.get("when") else [])))
+                out.append({"map": k[0], "town": clerks[k].get("town"), "opens": " or ".join(opens)})
         return out
 
     @staticmethod
@@ -326,8 +341,8 @@ class MartMixin:
             if not sellers:
                 shut_here = self._shut_for(iid, s, shut, in_town if town else marts)
                 return res("failed", "not_sold_here", hint=f"no shop the map data (places.json) marks as a mart"
-                           f"{f' in {town}' if town else ''} sells this item in any shop variant (script_events.json)"
-                           f"{' that is open now (`closed_marts`: shut until a story step)' if shut_here else ''}; "
+                           f"{f' in {town}' if town else ''} has this item in a known stock list (script_events.json)"
+                           f"{' and is open now (`closed_marts`: shut until a story step)' if shut_here else ''}{STOCK_MAY_CHANGE}; "
                            "nothing was pressed", **({"closed_marts": shut_here} if shut_here else {}))
             if key not in sellers and getattr(self, "_graph_stale", bool)():
                 return res("failed", "world_graph_stale", hint=STALE_HINT)
@@ -386,8 +401,9 @@ class MartMixin:
         clerks = self._open_clerks(key, iid, shut, s)
         if not clerks:
             here = closed.get("closed_marts", []) if iid is None else self._shut_for(iid, s, shut, {key})
-            return res("failed", "not_sold_here", s, hint=f"no clerk in this mart ({key}) sells that item in any shop variant "
-                       "(script_events.json)" + (" that is open now (`closed_marts`)" if here else "") + ": another mart may",
+            return res("failed", "not_sold_here", s, hint=f"no known stock list (script_events.json) of a clerk in this mart ({key}) "
+                       "has this item" + (" and is open now (`closed_marts`)" if here else "") + STOCK_MAY_CHANGE
+                       + "; another mart may sell it",
                        **({"closed_marts": here} if here else {}))
         world = self.world_cache.get(self.client, self.profile, self.rom, s)
         spot, held = None, []
@@ -458,8 +474,8 @@ class MartMixin:
                   shop: dict | None = None, on_wild: str = "stop", **extra) -> dict:
         trip: dict = {}
         out = self._goal_run(self.mart_driver, goal, s, body,
-                             reach=lambda res: self._reach_clerk(goal, s, res, iid, town, confirm=confirm, shop=shop,
-                                                                 trip=trip, on_wild=on_wild),
+                             reach=lambda s, res: self._reach_clerk(goal, s, res, iid, town, confirm=confirm, shop=shop,
+                                                                    trip=trip, on_wild=on_wild),
                              failed=("not_sold_here", "quantity_unavailable"), opens="shops open", noun="the shop", **extra)
         return with_trip(out, trip, self._state()) if trip.get("steps") else out
 
@@ -471,7 +487,7 @@ class MartMixin:
     def buy(self, item: str, qty: int = 1, town: str | None = None, confirm: bool = False, on_wild: str = "stop") -> dict:
         goal = {"type": "buy", "item": item, "qty": qty, **({"town": town} if town else {})}
         s = self._state()
-        rec, near = self._find_item(item)
+        rec, near = self._find_item(item, lambda ids: self._selling(ids, s))
         if rec is None:
             return goal_result("failed", goal, "unknown_item", 0, s, f"no item {item!r}" + (f"; did you mean {near}" if near else ""))
         if not self._qty_ok(qty):

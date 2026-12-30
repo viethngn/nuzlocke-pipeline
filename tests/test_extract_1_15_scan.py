@@ -42,7 +42,7 @@ def ext(tmp_path_factory):
         rc = ex.run_extract(HNS, None)
         read = lambda n: json.loads((tmp / "extracted" / f"{n}.json").read_text())   # noqa: E731
         yield SimpleNamespace(rc=rc, profile=pm.load_profile(HNS), events=read("script_events"),
-                              battle_text=read("battle_text"), bosses=read("bosses"), fly=read("fly"),
+                              battle_text=read("battle_text"), bosses=read("bosses"), fly=read("fly"), graph=read("world_graph"),
                               rom=RomImage(tmp / "rom" / ROM_FILES[0].name),
                               report=(tmp / "extracted" / "extraction_report.md").read_text())
     finally:
@@ -316,3 +316,41 @@ def test_the_region_map_index_anchor_holds_on_hns_and_a_wrong_index_is_refused()
     names = json.loads((rom_dir(HNS) / "anchors.json").read_text())["region_map_names"]["names"]
     assert find_region_map_names(rom, names, 63)["addr"] == 0x08D55DEC
     assert "off the 28x15 region map" in find_region_map_names(rom, names, 70)["not_found"]
+
+
+@needs_rom
+def test_the_badge_count_marts_get_nine_stocks_without_the_items_of_one_table_only(ext):
+    # hns src/shop.c: sShopInventories[0..8]; sShopInventories_PC (a challenge setting) adds Ether, Elixir and the Max ones
+    clerks: dict = {}
+    for e in ext.events:
+        if e["type"] == "shop" and "badges" in e:
+            clerks.setdefault((e["map"], e["object_id"]), []).append([i["item_name"] for i in e["items"]])
+    assert clerks and all([len(s) for s in c] == [9, 11, 12, 13, 13, 16, 17, 19, 20] for c in clerks.values())
+    assert not {"Ether", "Max Ether", "Elixir", "Max Elixir"} & {n for c in clerks.values() for s in c for n in s}
+
+
+@needs_rom
+def test_hidden_item_flags_start_where_the_roms_code_says(ext):
+    """hns constants/flags_hns.h: FLAG_HIDDEN_ITEMS_START = HNS_ITEM_BALL_START 0xEA, read from the ROM's three FlagGet calls."""
+    from pipeline.rom.extract.scan import badge_flags
+    hid = {e["flag"]: e for e in ext.events if e["type"] == "hidden_item"}
+    assert len(hid) == 144 and all(f == e["hidden_item_id"] + 0xEA and e["flag_basis"] == "rom" for f, e in hid.items())
+    assert "adds 0xea to the bg event's id before FlagGet at 0x0813749a, 0x0816d966, 0x0816db34" in ext.report
+    other = {e["flag"] for e in ext.events if e["type"] != "hidden_item" and isinstance(e.get("flag"), int)}
+    # the game's own map data gives these three the flag of an item ball in the same forest (hns ViridianForest_hns/map.json)
+    assert {(f, hid[f]["map_name"]) for f in set(hid) & other} == {(f, "Viridian Forest") for f in (400, 404, 405)}
+    assert max(hid) < 0x500 and not set(hid) & set(badge_flags(ext.profile))       # below every trainer flag
+
+
+@needs_rom
+def test_the_shared_rocks_items_are_no_gifts_and_plain_item_balls_are_gates_of_their_own(ext):
+    rocks = [e for e in ext.events if e["type"] == "obstacle_item"]
+    assert {e["item_name"] for e in rocks} == {"Yellow Shard", "Green Shard", "Red Shard", "Blue Shard", "Heart Scale"}
+    assert {(e["script"], e["obstacle"], e["choice"]) for e in rocks} == {("0x083503FC", "rock_smash", True)}
+    assert not any(e["script"] == "0x083503FC" for e in ext.events if e["type"] == "gift_item")
+    gates = [e["gate"] for e in ext.graph["edges"] if e["gate"]]
+    balls = {e["flag"] for e in ext.events if e["type"] == "item_ball"}
+    ball_gates = {int(g.split(":")[1]) for g in gates if g.startswith("item_ball:")}
+    assert ball_gates and ball_gates <= balls
+    # the Machine Part's script does more than hand it over, so its object stays a story gate, as Team Rocket's (flag 140) do
+    assert balls & {int(g.split(":")[1]) for g in gates if g.startswith("flag_clear:")} == {467} and "flag_clear:140" in gates

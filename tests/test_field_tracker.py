@@ -1,3 +1,5 @@
+import pytest
+
 from pipeline.battle.field import PHRASES, FieldTracker
 
 
@@ -349,3 +351,180 @@ def test_a_terrain_already_up_replaces_another_and_keeps_its_own_count():
     assert (out["terrain"], out["counters"]["terrain"]) == ("misty", {"elapsed": None, "lasts": "unknown"})
     assert feed(t, "The grass disappeared from the battlefield.")["terrain"] == "misty"      # the old one's end
     assert feed(t, "The mist disappeared from the battlefield.")["terrain"] is None
+
+
+# -- an end line that was never read (a gym fight, 2026-12-26: Reflect set on turn 5 still shown on turn 17) ------------
+def test_a_screen_whose_end_line_was_missed_is_doubted_then_ended():
+    from pipeline.battle.conditions import ConditionsTracker
+    from pipeline.battle.preview import _field_summary
+    t = ConditionsTracker()
+    for line in ("Reflect made your team stronger against physical moves!",
+                 "Light Screen made the opposing team stronger against special moves!",
+                 "The tailwind blew from\nbehind your team!"):
+        t.feed(line)
+
+    def after(turns):
+        for _ in range(turns):
+            t.end_turn()
+        return t.field.export(), t.export()
+
+    f, c = after(3)
+    assert f["side"] == {"you": {"reflect": True, "tailwind": True}, "foe": {"light_screen": True}}
+    f, c = after(1)       # turn 5 of the screens: still sure; Tailwind's 4 turns have passed
+    assert f["side"]["you"] == {"reflect": True} and f["screens_may_be_over"] == {"you": [], "foe": []}
+    f, c = after(1)       # 5 turns passed: over unless a Light Clay set it. Ours counts as over, the foe's as up
+    assert f["side"] == {"you": {}, "foe": {"light_screen": True}}
+    s = _field_summary(f)
+    assert s["screens"] == {"you": [], "foe": ["light_screen"]}
+    assert s["screens_may_be_over"] == {"you": ["reflect"], "foe": ["light_screen"]}
+    assert c.compact()["you"]["side"] == {"reflect": "≈0-3"}
+    f, c = after(3)       # 8 turns: over whatever set it
+    assert f["side"] == {"you": {}, "foe": {}} and "screens_may_be_over" not in _field_summary(f)
+    assert c.compact()["you"] == {} and c.compact()["foe"] == {}
+
+
+def test_weather_past_its_length_may_be_over_unless_an_upkeep_line_says_it_is_up():
+    def run(upkeep):
+        t = FieldTracker()
+        feed(t, "It started to rain!", "X twisted\nthe dimensions!")
+        for _ in range(5):
+            if upkeep:
+                t.feed("Rain continues to fall.")
+            t.end_turn()
+        return t.export()
+    assert run(False)["weather_may_be"] == [None] and run(False)["trick_room"] is None
+    out = run(True)
+    assert (out["weather"], out["weather_may_be"], out["counters"]["weather"]["lasts"]) == ("rain", [], "5 or 8")
+
+
+REFLECT = {"you": "Reflect made your team stronger against physical moves!",
+           "foe": "Reflect made the opposing team stronger against physical moves!"}
+
+
+def ended(t, turns):
+    for _ in range(turns):
+        t.end_turn()
+    return t.export()
+
+
+@pytest.mark.parametrize("side", ["you", "foe"])
+def test_a_late_end_line_does_no_harm_and_a_new_screen_counts_from_its_own_start(side):
+    team = {"you": "Your team's", "foe": "The opposing team's"}[side]
+    t = FieldTracker()
+    t.feed(REFLECT[side])
+    assert ended(t, 4)["side"][side] == {"reflect": True}              # set on turn N: up for the hits of turn N+4
+    assert ended(t, 1)["screens_may_be_over"][side] == ["reflect"]     # from N+5 only a Light Clay's is still up
+    out = feed(t, REFLECT[side])                                       # set again while the old one was in doubt
+    assert out["screens_may_be_over"][side] == [] and out["counters"]["side"][side]["reflect"]["elapsed"] == 0
+    assert ended(t, 7)["screens_may_be_over"][side] == ["reflect"]
+    assert ended(t, 1)["counters"]["side"][side] == {}
+    assert t.feed(f"{team} Reflect\nwore off!") == []                  # the count removed it before
+    assert feed(t, REFLECT[side])["side"][side] == {"reflect": True}
+    assert t.feed(f"{team} Reflect\nwore off!") == [f"{side} reflect ended"]      # an end line on time
+    assert ended(t, 9)["side"][side] == {}
+
+
+def test_effects_of_one_length_end_with_it_and_a_renewed_one_starts_over():
+    t = FieldTracker()
+    feed(t, "The tailwind blew from\nbehind your team!", "Your party is covered\nby a veil!",
+         "Your team became\nshrouded in MIST!", "X twisted\nthe dimensions!")
+    assert set(ended(t, 3)["side"]["you"]) == {"tailwind", "safeguard", "mist"}
+    out = ended(t, 1)
+    assert set(out["side"]["you"]) == {"safeguard", "mist"} and out["trick_room"] is True
+    t.feed("The tailwind blew from\nbehind your team!")
+    out = ended(t, 1)
+    assert out["side"]["you"] == {"tailwind": True} and out["trick_room"] is out["counters"]["trick_room"] is None
+    assert out["screens_may_be_over"] == {"you": [], "foe": []}        # one length: up or over, never in doubt
+    assert ended(t, 2)["side"]["you"] == {"tailwind": True} and ended(t, 1)["side"]["you"] == {}
+
+
+def test_an_effect_with_an_unknown_start_or_length_is_never_ended_by_the_count():
+    t = FieldTracker()
+    feed(t, *REFLECT.values(), "X twisted\nthe dimensions!")
+    t.counters["side"]["you"]["reflect"] = t._counter("5 or 8", None)
+    t.counters["side"]["foe"]["reflect"] = t._counter(None)
+    t.counters["trick_room"] = t._counter("5", None)
+    t.feed("Light Screen made your team stronger against special moves!")
+    out = ended(t, 12)
+    assert out["side"] == {"you": {"reflect": True}, "foe": {"reflect": True}} and out["trick_room"] is True
+    assert out["screens_may_be_over"] == {"you": [], "foe": []}
+
+
+def test_lines_that_take_a_screen_away_after_the_count_did_keep_side_and_counter_together():
+    lines = ("Your team's Reflect\nwore off!", "Reflect stopped working!", "The wall shattered!",
+             "All screens on the field were\ncleansed!",
+             "The opposing Cinderace swapped the battle effects affecting each side of the field!")
+    for turns in (0, 5, 8):
+        for line in lines:
+            t = FieldTracker()
+            feed(t, *REFLECT.values())
+            ended(t, turns)
+            t.feed(line)
+            for _ in range(9):
+                assert {s: set(v) for s, v in t.side.items()} == \
+                    {s: set(v) for s, v in t.counters["side"].items()}, (turns, line)
+                t.end_turn()
+            assert t.export()["side"] == {"you": {}, "foe": {}}, (turns, line)
+    feed(t, *REFLECT.values())
+    ended(t, 6)
+    t.reset()                                                          # the battle ended
+    assert ended(t, 1)["screens_may_be_over"] == {"you": [], "foe": []}
+
+
+@pytest.mark.parametrize("start", ["It started to rain!", "The foe's Kyogre's Drizzle\nmade it rain!"])
+def test_weather_with_upkeep_lines_is_never_in_doubt_however_long_it_lasts(start):
+    t = FieldTracker()
+    t.feed(start)
+    for _ in range(12):
+        t.feed("Rain continues to fall.")
+        t.end_turn()
+        out = t.export()
+        assert (out["weather"], out["weather_may_be"]) == ("rain", [])
+    assert out["counters"]["weather"]["lasts"] == "unknown"            # longer than any length: no end is claimed
+
+
+def test_an_upkeep_line_rules_out_only_the_length_that_would_be_over():
+    t = FieldTracker()
+    t.feed("It started to rain!")
+    for turn, lasts in enumerate(("5 or 8",) * 5 + ("8",) * 2, 1):
+        t.feed("Rain continues to fall.")
+        assert t.counters["weather"]["lasts"] == lasts, turn
+        t.end_turn()
+    assert t.export()["weather_may_be"] == [] and ended(t, 1)["weather_may_be"] == [None]     # turn 8's line unseen
+
+
+def test_weather_started_after_the_turns_upkeep_keeps_its_short_length_open():
+    """Drizzle sent out after a KO: turn 1 has no upkeep line, so 4 more lines leave a 5-turn rain one turn."""
+    from pipeline.battle.conditions import ConditionsTracker
+    t = ConditionsTracker()
+    t.feed("It started to rain!")
+    t.end_turn()
+    for _ in range(4):
+        t.feed("Rain continues to fall.")
+        t.end_turn()
+    assert t.field.counters["weather"] == {"elapsed": 5, "lasts": "5 or 8"}
+    assert t.field.export()["weather_may_be"] == []             # the line just read says it is up
+    assert t.export().compact()["field"]["weather_turns"] == "≈1-3"
+
+
+def test_weather_still_up_past_every_length_has_unknown_turns_left():
+    from pipeline.battle.conditions import ConditionsTracker
+    for ram in (True, False):
+        t = ConditionsTracker()
+        t.feed("It started to rain!")
+        for _ in range(9):
+            if not ram:
+                t.feed("Rain continues to fall.")
+            t.end_turn()
+            if ram:
+                t.field.ram_weather("rain", True)
+        assert t.field.export()["weather_may_be"] == []
+        assert t.export().compact()["field"]["weather_turns"] == "unknown"
+
+
+def test_a_terrain_past_its_shortest_length_may_also_be_none():
+    t = FieldTracker()
+    t.feed("Grass grew to cover\nthe battlefield!")
+    assert ended(t, 4)["terrain_may_be"] == []
+    out = ended(t, 1)
+    assert (out["terrain"], out["terrain_may_be"]) == ("grassy", [None])

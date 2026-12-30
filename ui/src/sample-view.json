@@ -10,7 +10,8 @@
       "deaths": 1,
       "caught": 7,
       "goal": "travel to Harbor Town",
-      "area": "Harbor Town Gym"
+      "area": "Harbor Town Gym",
+      "narrator": "Claude"
     },
     "team": [
       { "nickname": "Pumice", "species": "Marshtomp", "icon": "/sprites/icons/marshtomp/icon-0.png", "level": 24, "hp": 41, "max_hp": 76, "status": null },

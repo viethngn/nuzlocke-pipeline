@@ -5635,3 +5635,594 @@ Scope `rom:<id>` marks lessons for that ROM. When onboarding a new ROM, read eve
 - **Alternatives:** SVG in the README (GitHub blocks the web fonts, so the text would change); a numbered-steps concept diagram.
 - **Cost if wrong / revisit when:** the PNGs go stale when the HTML or the system changes: export again. The architecture diagram merges parts to stay at nine boxes (the controller and operator are not drawn).
 - **Refs:** docs/diagrams/, README.md
+
+### D-615 · 2026-12-24 · A faint page the text skipped is read from HP, for both sides
+- **By:** claude (first stretch of a real Heart & Soul run: three clean wild KOs ended `outcome_unknown`)
+- **Scope:** general
+- **Decision:** when a single battle ends and the last page's RAM shows a battler at 0 HP after a hit this turn (or by its own move), its missing `ko` / `faint` event is logged with `basis: "hp"`; a wild foe that fell so makes the outcome `won`. Off in doubles and with an unreadable party slot. The tracker keeps the last closed hit per target side, so our recoil or Life Orb page no longer hides the KO.
+- **Why:** fast battles with instant text go straight from the hit to the exp page. An unlogged faint of ours would be an unlogged death. The exp text is no evidence: a catch prints it too.
+- **Cost if wrong / revisit when:** with no page read after the hit the outcome stays unknown. When both faints are unread, ours is logged first whatever the game's order. Our unread faint is not added when the battle ends as ran, fled or caught.
+- **Refs:** pipeline/battle/hits.py, actor.py, tests/test_actor.py, tests/test_rules_wiring.py
+
+### D-616 · 2026-12-24 · Numbers sent as text, empty encounter slots and a badge note the player cannot need
+- **By:** claude (first two stretches of a real Heart & Soul run)
+- **Scope:** general
+- **Decision:**
+  - A digits-only text (0-9) that is nobody's nickname is the index it writes, wherever a tool takes an index or a name.
+  - A species 0 slot is no encounter. The tools drop such slots when they load the tables; the extracted files keep them. Where a map has no table for a method, no encounter is at stake: no `encounter_at_risk` stop. A method the rules do not know keeps the stop, and every rod name counts as `rod`.
+  - The note on unmodelled Gen 3 badge boosts is hidden when the badges are read and none is owned.
+- **Why:** `use_item(slot=0)` was refused twice because the number came as "0". Towns listed "??????????" as an open encounter. The filter is not in the extraction, since areas are ordered by wild levels, these fake ones included.
+- **Cost if wrong / revisit when:** a wrongly missing table would drop the stop that protects an area's one encounter; a test checks every real table of three ROMs. With 1 or 2 badges the badge note still shows, though it covers only later badges.
+- **Refs:** pipeline/state/slots.py, pipeline/nuzlocke/engine.py, pipeline/rom/extract/encounters.py, pipeline/battle/preview.py
+
+### D-617 · 2026-12-24 · What a hit's missing page leaves open, held item swaps, and shops stocked by badge count
+- **By:** claude (third stretch of the real Heart & Soul run)
+- **Scope:** general; the shop part is for ROMs whose clerks run `pokemart NULL` (rom:pokemon-hns-79ee6df0)
+- **Decision:**
+  - When no effectiveness page was read, "normal" is logged only where the ROM's type chart says 1x too. Otherwise the chart's word, or null, with "effectiveness" in `unknown`.
+  - `give_item` to a holder turns the "already holding" page and answers the swap question yes; the old item goes to the bag.
+  - The extraction finds the stock tables by badge count by their shape and lists one shop per badge count, with only the items every found table sells.
+  - A `not_sold_here` answer says that the known stock lists do not have the item, and that stock can change with the story.
+- **Why:** two super effective hits were logged as normal, a swap ended in `menu_desync`, and Cherrygrove's clerk was said not to sell Poké Balls while he did.
+- **Cost if wrong / revisit when:** a type changed in battle can be inferred wrong. A save setting picks the shop table and is not read, so four items are left out. The swap is not checked live.
+- **Refs:** pipeline/battle/hits.py, pipeline/exec/items.py, pipeline/exec/mart.py, pipeline/rom/extract/scan.py
+
+### D-618 · 2026-12-24 · Badge-count shops count the badges held, and a doubtful table claims nothing
+- **By:** claude (tests of D-617; supersedes its flag-based shop conditions)
+- **Scope:** general
+- **Decision:** a shop event of a badge-count table carries `badges: n` (8 means 8 or more), compared with the number of badges held; `when` keeps only the script's own checks. A pointer row longer than nine is a table only when the ROM points to exactly one possible start, else no table is claimed. `find_item` shows `badges_needed`.
+- **Why:** the game counts badges in any order; written as flag checks, a run that skips a gym got too small a stock. One more pointer in front would have shifted every level.
+- **Cost if wrong / revisit when:** a row of exactly nine is accepted without checking that code points to it.
+- **Refs:** pipeline/rom/extract/scan.py, items.py, pipeline/exec/mart.py, pipeline/nuzlocke/lookups.py
+
+### D-619 · 2026-12-24 · What the battle tools do not know is null, and a move they cannot use is no threat
+- **By:** claude (first gym of the real Heart & Soul run, then a separate tester's ten bugs)
+- **Scope:** general
+- **Decision:**
+  - A move that took no HP with no page that says why has `missed: null`. In singles, a move whose "used" page was lost is recorded from the one move whose PP dropped since the menu (`move_source: "pp"`), and the result tells it in `unread`. After a Spite nothing is named.
+  - A damage number that may hold another change (a berry's heal, the target's own HP cost, Life Orb, end of turn) is null, not a net number. A hit above its preview row's non-crit maximum with no crit page has `crit: null`.
+  - Our Rollout / Ice Ball / Fury Cutter rows show the very next use. RAM's lock decides the chain over the text; a foe that is locked in with no known count is shown at the chain's top.
+  - A foe move at a known 0 PP is `blocked`. A foe with no move left to use gets a Struggle row and `foe_struggle`, in doubles too. `goes_first_why` names the priority move behind it.
+  - The level cap warning comes once per result. It stops for members at the cap once the game was read to give such a member 0 EXP (rule_note `exp_stops_at_cap`, folded back after a restart); a later EXP gain there withdraws it. A soft cap is never evidence.
+- **Why:** misses were logged as hits, a berry's heal was hidden in a net damage, the preview understated Rollout, and a warning the ROM makes pointless came every turn.
+- **Cost if wrong / revisit when:** more nulls than needed: a harmless foe status move also hides our lost move's damage. In doubles a move whose "used" page is lost is still not reported.
+- **Refs:** pipeline/battle/actor.py, hits.py, preview.py, preview_doubles.py, power_rules.py, condition_rules.py, pipeline/nuzlocke/engine.py
+
+### D-630 · 2026-12-24 · Script lists, full-party catches, PP-only heals and phone calls are read as what they are
+- **By:** claude (first gym of the real Heart & Soul run)
+- **Scope:** general; the list and phone reads are for engines with `sFirstTextPrinter` (expansion 1.15)
+- **Decision:**
+  - A script's list is told from the START menu by its window height (2 tiles an entry; the START menu has 2 more). Dynamic lists are read from `gTasks` with their names. A list whose names cannot be read says so.
+  - "Add X to your party?" is the prompt `add_to_party`. After yes the player picks who goes to the PC with `press_buttons`; no tool does it, since one A sends that Pokémon at once.
+  - A catch that is only seen in the party does not end the battle in the log: the battle ends with the actor's own end or on the field. This replaces the earlier rule from the tides-04 case, which stays for a finished `nickname`.
+  - `heal_at_center` counts a PP rise as healed, and says "unknown" where nothing could show a heal.
+  - A phone call's text is read on 1.15's linked-list printers. `dialogue` with no message carries a note.
+- **Why:** a choice was reported as the START menu with the advice to press B, a catch lost its nickname in the log, a real heal was called a failure, and calls had no text.
+- **Cost if wrong / revisit when:** "Add X" is a fixed English pattern until the extraction carries that string. The offsets come from source and save states and are not checked live.
+- **Refs:** pipeline/exec/menus.py, field.py, naming.py, dialogue.py, pipeline/state/reader.py, pipeline/battle/screen.py, texts.py, pipeline/run/recorder.py
+
+### D-631 · 2026-12-24 · Shorter menu waits, and a second press only after the first can no longer land
+- **By:** claude (candies took 13 minutes of the first recording; a separate tester found the late-screen cases)
+- **Scope:** general
+- **Decision:**
+  - A menu press ends its wait as soon as the screen shows its effect, instead of a fixed number of frames. A text page is turned as soon as its printer waits.
+  - A press is repeated only after the whole wait; after a repeat, the same time passes again before the cursor is read (`press_once`). `pipeline/battle/learn.py` follows the same rule inline, since its presses are counted per call.
+  - `use_item(count=n)` is n single uses in one call: each is checked against the rules and logged on its own, and the first that is not a plain `used` stops it (`used`, `stopped`).
+- **Why:** a screen about a second late took a second press: a candy went to the wrong Pokémon, a No became a Yes, and in battle the wrong move could be forgotten.
+- **Cost if wrong / revisit when:** a menu that is late on every press now fails instead of guessing. `field_learn_move(None)` on an open forget screen can still press B twice, about 180 frames apart; nothing is lost there. The palette settles stay fixed waits.
+- **Refs:** pipeline/exec/menus.py, items.py, pc.py, naming.py, pipeline/battle/learn.py, pipeline/mcp_server.py
+
+### D-632 · 2026-12-25 · RAM says whether a turn was played, whether Rollout is locked, and what a status move did
+- **By:** claude (live check of D-615 to D-631 on a Heart & Soul test run, then a separate tester)
+- **Scope:** general; `status2` confirmed by layout and `rolloutTimer` are for engines with their own layout file (expansion 1.15.2)
+- **Decision:**
+  - A turn counts as played when a "used" page was read, or when PP fell or HP or a battler changed since the action menu. An open move menu is then closed with B; its text is never battle text and never gets an A.
+  - An inferred `status2` offset is confirmed when personality, status1, status2 and otId all sit where the engine's struct has them. Seaglass and Emerald stay unconfirmed.
+  - `rolloutTimer` gives the chain count. Without it a foe's locked Rollout counts one more use, and ours shows its lowest power.
+  - Status moves carry `result` landed / failed. It is left out when anything else in that turn can explain the change; in doubles RAM alone gives none. A "But it failed!" that two moves could own goes to neither.
+  - Evidence for `exp_stops_at_cap` is also a KO with the team Exp. Share on, where a member at the cap kept its EXP and one that never fought gained some. The ledger tracks who may have fought; unknown means no evidence.
+- **Why:** a played turn came back as `menu_desync` with no hits, and the preview promised a sure KO with Rollout at x8 when the hit was x2.
+- **Cost if wrong / revisit when:** no save had confusion, wrap, Substitute or a Rollout lock active; those bits rest on compiling the header. Page checks for abilities and items are English only.
+- **Refs:** pipeline/battle/actor.py, hits.py, state.py, conditions.py, preview.py, pipeline/nuzlocke/engine.py, ledger.py
+
+### D-633 · 2026-12-25 · Item names are made canonical at the tool boundary, and a party in motion says so
+- **By:** claude (same live check)
+- **Scope:** general
+- **Decision:**
+  - A typed item becomes the ROM's own name before the rules, the log and the tool see it: accents, case and spaces are ignored, and two possible items are never guessed between. Bans compare the same way. Nickname uniqueness stays exact.
+  - Filled party slots past the game's count belong to the party when their trainer id is the player's. A gap, or a member that cannot be told from a partner's, gives `party_note`.
+  - A living member the game itself puts in a box is logged as `pc_deposit`, with a `why`.
+  - The learn packet is built from the read at the question, and carries the level cap.
+  - The PokéNav / Pokégear and a shop's BUY list are named screens with a note. No tool reads a call made from the Pokégear: its window stays open after the call.
+  - D-177: the help text was wrong, not the code. `find_encounter` and `fish` refuse only when the unusable gift leads.
+- **Why:** "Poke Ball" was unknown, half the party vanished for a moment in a swap, and the one sent away was never logged as boxed.
+- **Cost if wrong / revisit when:** 6478 save states read the same party as before; a swap in progress is only tested with fakes. With a count of 3 or less a traded member and a partner's Pokémon look the same, and nothing is said.
+- **Refs:** pipeline/names.py, pipeline/mcp_server.py, pipeline/state/reader.py, pipeline/run/recorder.py, pipeline/nuzlocke/rules.py, pipeline/guide.py
+
+### D-634 · 2026-12-25 · A second sleep in one turn counts as landed, and a failed escape is counted where it is shown
+- **By:** claude (second live check on a Heart & Soul test run, then separate testers)
+- **Scope:** general; `exp_gen`, `exp_cap.setting_max` and `playerTrainerId` are recorded for rom:pokemon-hns-79ee6df0
+- **Decision:**
+  - The sleep count only falls while a Pokémon sleeps. A higher count after a sleep move means it woke and was put to sleep again: `landed`. A changed item or a curing ability makes an unchanged status unknown, never `failed`.
+  - A read "But it failed!" page is judged against the target as it was at that page, not at the end of the turn. A lone "woke up" or "fast asleep" page is no result page.
+  - A RUN counts as played with more than one page, the game's own "couldn't get away", or PP or HP that changed. It is counted before the preview of the same result.
+  - Without evidence the cap warning says it is not known whether the game stops exp at the cap. The first evidence is told once, also when it was read inside `grind` or `travel_to`. A first reading that exp does not stop is logged too.
+  - The over-cap bound uses the ROM's own exp facts from its profile. A foe that can transform counts as the highest yield it can copy; unread battlers count the whole team. An exp setting we do not read counts at its highest.
+- **Why:** a Hypnosis that landed was logged as failed (2 of 2), escape tries stayed at 0, and a bound of 5748 exp stood against a real gain of 144.
+- **Cost if wrong / revisit when:** the second sleep was replayed from logged turns, the escape count was seen live. `boss_exp` does not count a boss's Ditto as transformed. The "Less Escapes" setting has other odds and is not read. Older engines print one text for a refused and a failed escape.
+- **Refs:** pipeline/battle/hits.py, actor.py, state.py, pipeline/nuzlocke/engine.py, pipeline/exec/grind.py, pipeline/run/recorder.py, roms/pokemon-hns-79ee6df0/profile.json
+
+### D-635 · 2026-12-25 · A goal that closes an open shop reads the field again, and the PC menu is named from the ROM's code
+- **By:** claude (same live check)
+- **Scope:** general; `pc_menu` question and entries for rom:pokemon-hns-79ee6df0
+- **Decision:**
+  - After closing a shop left open by hand, a goal waits for the field, reads the state again and goes on. `steps` counts those presses, results carry `closed_shop`, and hints say the shop was closed first. A bridge failure during the closing is backed out with the shop's driver.
+  - The PC menu's question and entries come from the profile (`PCStorage.pc_menu`), read from the ROM's code. An unknown entry count or another ROM says the names cannot be read.
+  - "<name>'s PC" as the last string built tells the PC menu from the storage main menu, since with HALL OF FAME both have 5 entries.
+  - A locked field gives the same texts as `get_state` for the START menu, a call, or a lock without a message.
+- **Why:** `buy` with the list open refused on its own stale read and said "nothing pressed" after pressing B; the PC tools would stop working once HALL OF FAME is listed.
+- **Cost if wrong / revisit when:** seen live with 4 entries, both the names and the storage menu's own text. The 5-entry menu comes from the ROM's code only. After two bridge failures in a row a hint can still say too little about the B presses.
+- **Refs:** pipeline/exec/items.py, menus.py, mart.py, pc.py, executor.py, pipeline/state/reader.py, pipeline/rom/discover/pc_storage.py
+
+### D-636 · 2026-12-25 · A counted item use keeps the menu open only on a ROM known to support it
+- **By:** user (one by one is the right universal behaviour), claude (the gated path; a separate tester, two rounds)
+- **Scope:** general; the fact is per ROM and set for none yet
+- **Decision:**
+  - `use_item(count=n)` closes and reopens the menus for every use, as in D-631. A ROM whose profile has `mechanics.item_use_row` ({screen: "party_menu", texts, evidence}) stays on the party screen between uses.
+  - Before each next use it reads the screen, its question, the item under the bag cursor and the Pokémon. Anything else: close and reopen. Rules are checked and events logged for each use as before.
+  - A row that stops closes the menu, or says that it could not. A battle and a learn question get no B.
+- **Why:** each Rare Candy took about 25 s, most of it closing and reopening menus, but not every game stays on that screen after a use.
+- **Cost if wrong / revisit when:** run only on fakes so far; the fact is set for a ROM after a live check. A gift or newcomer seen in a row that ends early is judged at the next tool call. A profile edited during a row stops it.
+- **Refs:** pipeline/exec/items.py (`row_texts`, `_row_open`, `end_row`), pipeline/mcp_server.py, pipeline/run/recorder.py, tests/test_use_item.py
+
+### D-637 · 2026-12-25 · Under pytest there is no real active run
+- **By:** claude
+- **Scope:** general
+- **Decision:** `active_run()` returns None for the real `.nuz/session.json` while pytest's environment variables are set. Tests that patch the session file work as before.
+- **Why:** a scratch test outside `tests/` missed the throwaway run of `tests/conftest.py` and wrote 19 fake events into the run being played.
+- **Cost if wrong / revisit when:** a plain Python script that imports the server still sees the real run, and a test that opens a run folder by path can still write there.
+- **Refs:** pipeline/run/context.py, tests/test_run_context.py
+
+### D-638 · 2026-12-25 · Heart & Soul keeps the party screen open between counted uses
+- **By:** claude (live check on a test run, after the user's ruling in D-636)
+- **Scope:** rom:pokemon-hns-79ee6df0
+- **Decision:** `mechanics.item_use_row` is set for this ROM: after a use the party screen asks "Choose a POKéMON." or "Choose POKéMON or CANCEL." while the item is left.
+- **Why:** read in the engine source at the ROM's version and seen live: the second candy took about 500 frames, against about 1,470 one by one. A learn question stopped the row with the prompt open, the level cap stopped it in the overworld.
+- **Cost if wrong / revisit when:** seen with Rare Candy only. Using up the last one without a learn question, and healing items in a row, were not seen live; an unknown screen falls back to closing and reopening.
+- **Refs:** roms/pokemon-hns-79ee6df0/profile.json
+
+### D-639 · 2026-12-25 · The Bug-Catching Contest uses the National Park's encounter, first wild Pokémon only
+- **By:** user
+- **Scope:** rom:pokemon-hns-79ee6df0
+- **Decision:** in the contest the first wild Pokémon met is the National Park's one chance, as in any area. No searching on for a better one, although the game suspends its own one-catch rule there (`IsNuzlockeCaptureSuspended`, src/nuzlocke.c).
+- **Why:** the user keeps the strict rule. "Meet several, keep one" was offered (10% for Scyther or Pinsir at each meeting) and turned down.
+- **Cost if wrong / revisit when:** the tools' area rule should already say this, but it was not checked that the contest map counts as the same area as the park. The Safari Zone, where the game suspends its rule too, is still to be ruled.
+- **Refs:** none
+
+### D-640 · 2026-12-26 · Walks hold the direction over safe straight stretches
+- **By:** user (asked for smoother, faster walking and agreed to the approach), claude (design, live check on a test run)
+- **Scope:** general; rom:pokemon-hns-79ee6df0 (the landing byte)
+- **Decision:** `walk_to`, and every trip built on it, holds the direction once over up to 12 straight plain tiles: (n - 1) x 8 + 6 frames, 8 being a run step, the fastest a player on foot moves. A runner lands on the last tile, a walker short of it, nobody past it. Anything a check could stop for keeps one tap per tile: encounter tiles, tiles unbeaten trainers can see (also with `fight_trainers`), step triggers, doors, forced movement, other elevation, tiles next to a moving object, gate rooms, bikes, surfing, a poisoned party. Floor is judged by a list of allowed behaviours. Only a tap may record a bump. `step` stays one tap per tile. Heart & Soul gets `PlayerAvatar.tile_transition_off` = 3, so a press is followed by the wait it needs instead of a fixed one.
+- **Why:** taps with a check between them took 27 frames a tile in the real run and looked jerky in the video. The rule needs no knowledge of the running state, so D-165's "exact whatever the run state is" still holds.
+- **Cost if wrong / revisit when:** live, running, on foot: holds for 1 to 5 tiles moved exactly that many; a town route took 12 frames a tile against 15 with taps and the new byte (22 before); about 380 tiles between Ecruteak and Goldenrod without an overshoot or a bump; a phone call in mid-stretch and a trainer's view stopped it as before. A held press that lands further than its tiles is reported as `overshot`, on the plan or off it. `steps` counts 1 for a press in which the map changed. Not seen live: walking pace, an Egg hatching in mid-stretch, Seaglass and Emerald. An `overshot` result would mean a step faster than 8 frames.
+- **Refs:** pipeline/exec/executor.py, pipeline/exec/field.py, pipeline/world/behaviors.py, roms/pokemon-hns-79ee6df0/profile.json, tests/test_running.py
+
+### D-641 · 2026-12-26 · The preview tells a Ghost's Curse and a Pursuit on our switch; a hit on the one that left is read from the party
+- **By:** claude (seen live in Morty's gym on Heart & Soul)
+- **Scope:** general
+- **Decision:** (1) Curse by a user that is a Ghost now (its current types) is no stat move anywhere: the row says it costs half the user's max HP and takes 1/4 of the target's every turn until it switches out, and a foe's gives a warning before it lands. (2) A foe's usable Pursuit gets `if_you_switch` (its doubled numbers) and a warning; left out for a partner's Pokémon, which we cannot switch, and in `switch_ins`. (3) A damaging move after which our Pokémon left the seat takes `hp_after` and damage from that Pokémon's own party slot; later pages about the seat never touch that record. It stays null for a foe, the partner's, a shared personality (Ninjask and Shedinja), 0 HP and Regenerator; with an unread ability the damage is marked unknown. (4) A Pokémon that faints right after coming in, with the page of its cause unread, gets "cause unknown", not the move that hit the one before it.
+- **Why:** the preview showed Curse as +1 Attack and Defense, so nothing warned of the drain, and Pursuit's double hit on a switch (34 and 28 damage) was reported as null. An independent tester found the wrong numbers and causes in (3) and (4) before the commit; a wrong number is worse than null.
+- **Cost if wrong / revisit when:** not seen live yet. That the party slot holds the HP before the "Go! X!" page is read from the game's source (hns src/battle_script_commands.c:1831, src/battle_controllers.c:2308), not measured. Known gap: a move without a Pokémon target (Swords Dance) whose page was read can still be named for a faint with an unread cause in the same turn. In a partner battle the Curse warning says "your X" for the partner's Pokémon, as other warnings do.
+- **Refs:** pipeline/battle/mechanics.py, preview.py, preview_doubles.py, hits.py, hits_doubles.py, actor.py, pipeline/run/check_log.py, tests/test_preview.py, tests/test_hits.py, tests/test_hits_doubles.py, tests/test_ko_attribution.py
+
+### D-642 · 2026-12-26 · The overlay's text box carries the story's narrator
+- **By:** user (seen on the first public stream)
+- **Scope:** general
+- **Decision:** a story's entry in `roms/<id>/stories.yaml` may have `narrator:`; the overlay's text box and the end card's goodbye show that name, "Claude" without it. The episode number stays badges + 1: one episode per badge, however many recordings it takes.
+- **Why:** the label was hard-coded, so a story told by a character was signed "Claude". The file is git-ignored, so no story's names reach tracked files.
+- **Cost if wrong / revisit when:** the server reads the file only at its start. Shorts still say "Claude" (`SPEAKER` in pipeline/shorts/page.py); give them the same key when a Short is made for such a story.
+- **Refs:** pipeline/run/context.py, pipeline/ui/view.py, pipeline/ui/server.py, ui/src/panels/VoiceBox.svelte, ui/src/panels/EndCard.svelte, tests/test_ui_view.py
+
+### D-643 · 2026-12-26 · A remembered screen ends by its own length, and in doubt the preview takes the worse case
+- **By:** claude (reported by a player agent, fix agreed by the user)
+- **Scope:** general
+- **Decision:** screens, Tailwind, Safeguard, Mist and Trick Room are remembered from battle text. They now end when their longest length has passed, without waiting for the end line. Between the shortest and the longest length (5 and 8 for a screen) the preview takes our side's as over and the foe's as still up, and says so in `screens_may_be_over`. Weather and terrain are never ended by the count, since an ability's weather may have no end; past their shortest length they may also be none, unless that turn's upkeep line was read. Turns left that cannot be known read "unknown".
+- **Why:** on Heart & Soul the page "Reflect wore off" was not read, so Reflect of turn 5 was still counted on turn 17 and foe physical damage showed at about half: a likely KO read as 60 to 72%.
+- **Cost if wrong / revisit when:** our own Light Clay screen counts as over for its last 3 turns. While a foe's screen is in doubt our damage shows low, which matters when a wild Pokemon must not be KO'd; the note says so. The missed pages remain: reading the side timers from RAM would be the lasting cure, but their addresses need live verification. No live check yet.
+- **Refs:** pipeline/battle/field.py, pipeline/battle/conditions.py, pipeline/battle/preview.py, pipeline/battle/actor.py, tests/test_field_tracker.py, tests/test_conditions_preview.py, tests/test_preview_doubles.py
+
+### D-644 · 2026-12-27 · The party submenu's field moves are named from gFieldMoveInfo on 1.15.2
+- **By:** claude (seen live on Heart & Soul, fix agreed by the user)
+- **Scope:** general; expansion 1.15.2 on
+- **Decision:** when the old sFieldMoves list is not in the ROM once, unchanged, the menu reader names field-move entries from gFieldMoveInfo, by the entry's index. The run found must start with Cut and hold at least the layout's `count` entries; otherwise the entries stay `<field move>`. `fly` needed no change: it already takes an entry named Fly.
+- **Why:** this game lists an HM move for a Pokémon that can learn it, with the HM in the bag. `fly` could match entries only to moves the Pokémon knows, so it failed `entry_not_found` with FLY on the screen.
+- **Cost if wrong / revisit when:** checked against the ROM file, not live yet. A hack that puts a new move before Cut with a NULL function pointer would shift every name by one (none seen); requiring the table's address as a literal in the ROM would close that. `unlearned_hm_use` is still undiscovered for Heart & Soul: `nuz discover --only hm_unlearned` on a test run can now decide it.
+- **Refs:** pipeline/exec/menus.py, pipeline/rom/field_moves.py, tests/test_menus.py, tests/test_field_moves.py, tests/test_fly.py
+
+### D-645 · 2026-12-27 · recap and boss_info show the level cap in force
+- **By:** claude (seen live on Heart & Soul, fix agreed by the user)
+- **Scope:** general
+- **Decision:** `recap` takes the owned badge numbers from state.json when the list is as long as the log's confirmed badge count, so its cap and next boss follow D-539 as `next_boss` does. `boss_info` keeps `cap` (the boss's own segment cap) and adds `level_cap`, the one in force, once at the top.
+- **Why:** with badges won in a free order, `recap` named another leader and a cap of 36 while the other tools said 33, and `boss_info` showed only the boss's own 36.
+- **Cost if wrong / revisit when:** without a reachable emulator `boss_info`, `species_info` and `next_boss` still know only the badge count and fall back to badge-flag order. Passing state.json's `badge_numbers` in `_lookup_env` would cure that; not needed in live play. The tool docstrings are now at their size limit.
+- **Refs:** pipeline/run/recap.py, pipeline/nuzlocke/lookups.py, pipeline/mcp_server.py, pipeline/guide.py, tests/test_recap.py, tests/test_lookups.py
+
+### D-646 · 2026-12-27 · Battles beside a partner are unlocked after a live check; a loss there is logged as a loss
+- **By:** claude (the live check and the unlock agreed by the user; the loss ruling is claude's, put to the user)
+- **Scope:** general; rom:pokemon-hns-79ee6df0 (live-checked there, expansion 1.15.2)
+- **Decision:** (1) `PARTNER_BATTLES_SUPPORTED` and its refusals are gone; wild double battles stay refused. (2) `gMain.inBattle` (0x03006011, mask 0x02) is in the Heart & Soul profile: without it the open party menu of any battle was read in the menu's order, so slot numbers were wrong. (3) The partner's Pokémon are told by one rule, `seats.partner_slots`: slots 3 to 5 less what the run owns, and by the ledger alone when the order is the menu's. They carry `partner: true`, have no standing, are refused as the partner's and never as dead, and are left out of the overlay. (4) Beside a partner all six slots are read: with fewer than three picked the party count stops at the first empty slot. (5) The byte before the menu cursor (`menuType`) names the pick-who-fights screen and the line-up, which closes by itself. (6) The game's loss text beside a partner is `lost` and ends the run. This supersedes the `unknown` / `partner_loss_text` part of D-155; that all of ours fainted is no loss while the partner fights on, and that the partner's win counts as won, stay as ruled in D-152.
+- **Why:** played on a separate copy of the game with one, two and three picked, to wins and to a loss. The loss text is printed only once the partner has none left either, and a white-out follows; `outcome_unknown` left a lost run open.
+- **Cost if wrong / revisit when:** on such a loss the healthy members that were not picked are logged as deaths too, as in any lost battle under `run_ends`; the run is over either way. In that loss this game's own Nuzlocke mode put a boxed Pokémon in the place of an un-picked member. Predicted exp is up to twice the paid one there, as the partner takes a share. `check-log` during a partner battle reports the partner's Pokémon as out of step with the cast. An order with a bad `pos` still gets a hint that names "right". emerald-us has no `gMain.inBattle`: `nuz discover emerald-us --only battle_flag`.
+- **Refs:** pipeline/battle/seats.py, actor.py, doubles.py, choose_party.py, orders.py, pipeline/state/reader.py, pipeline/nuzlocke/engine.py, pipeline/run/recorder.py, roms/pokemon-hns-79ee6df0/profile.json, tests/test_team_order.py, tests/test_partner_battle.py
+
+### D-647 · 2026-12-27 · Battle text is watched every 2 frames while a key is pressed or a wait runs
+- **By:** claude (found in the live check of D-646)
+- **Scope:** general
+- **Decision:** `BattleActor` presses and waits through `EmuClient.watch`: one bridge batch that also reads the battle's memory every 2 frames. Each page is judged with the memory of its own frame. What proves that a turn was played is a page read since the order or a moved turn counter, so a very short turn is no longer "not taken". Where a page is still missed, a battler read alive and now at 0 HP gives its KO or faint once, with `basis: "hp"`; a change on the attacker's ally counts only when the move can reach it. Text of at most 16 characters without end punctuation is dropped as a drawing label.
+- **Why:** with instant text a page lives 4 to 20 frames, and one A with its release was 24 frames without a read: 7 of 50 pages were lost, against 0 of 151 now, at the same turn time. In the real run's log 66 of 699 single-battle moves had been named from PP because their page was never read.
+- **Cost if wrong / revisit when:** a page that lives 4 frames could still fall between two batches (gaps of 0 to 4 frames, none seen). If the buffer kept the text from before the order through more than one press, that text would count as the turn (strict xfail tests; the action menu overwrites it in this game). Turns played with `press_buttons` are not watched. The label rule could drop a short trainer line that ends in "♪" or a quote on another ROM; none of Heart & Soul's 3,250 texts does.
+- **Refs:** pipeline/emu/client.py, pipeline/battle/watch.py, actor.py, doubles.py, hits.py, hits_doubles.py, tests/test_battle_watch.py
+
+### D-648 · 2026-12-27 · The game's exp setting is read, not taken at its highest
+- **By:** claude (seen live on Heart & Soul, the look at it agreed by the user)
+- **Scope:** general; rom:pokemon-hns-79ee6df0
+- **Decision:** a profile may have `gSaveblock3.expSetting` with `mechanics.exp_cap.setting_factors`; the exp estimates use the factor read now, and `setting_max` (D-634) only when it cannot be read.
+- **Why:** this run plays at x1 and every prediction was double, with cap warnings for Pokémon that would not pass it. 153 of the 157 gains above 0 in the run's log fit the formula exactly and the other 4 were lower; a live KO was predicted 114 and paid 114.
+- **Cost if wrong / revisit when:** x1.5, x2 and x0 rest on the ROM's code, not on a save state. At x0 a "gained 0 Exp." page is taken as proof that exp stops at the cap, and that note stays after the setting goes back: `_exp_stop_seen` should ignore x0 if anyone plays so.
+- **Refs:** pipeline/state/reader.py, pipeline/exec/grind.py, pipeline/nuzlocke/engine.py, roms/pokemon-hns-79ee6df0/profile.json, tests/test_grind.py, tests/test_reader.py
+
+### D-649 · 2026-12-27 · A tap while surfing is held 3 frames
+- **By:** claude (seen live on Heart & Soul, the look at it agreed by the user)
+- **Scope:** general
+- **Decision:** while the avatar's surfing flag is set, a one-tile tap is 3 frames held and 6 released, not 6 and 3. On foot, on a bike and with the flag unread nothing changes; surfing still goes one tap per tile (D-640).
+- **Why:** this game surfs at 4 frames a tile (upstream 8), so a 6-frame hold moved two tiles and nearly every press ended `overshot`. Three frames is one tile at either speed. Live: 67 steps on water with corners without an overshoot.
+- **Cost if wrong / revisit when:** a bike faster than 6 frames a tile would overshoot in the same way.
+- **Refs:** pipeline/exec/executor.py, tests/test_running.py
+
+### D-650 · 2026-12-27 · Hidden items are unpacked from 1.15's bit fields
+- **By:** claude (found through a "hidden None" in a walk result)
+- **Scope:** general; expansion 1.15 on; rom:pokemon-hns-79ee6df0
+- **Decision:** a hidden item event whose top byte is set is read as item (11 bits), id (13), quantity (7), underfoot (1); otherwise as the two old 16-bit fields. The hidden items in Heart & Soul's `script_events.json`, `areas.json` and `items.json` are re-extracted.
+- **Why:** 141 of its 144 hidden items had no name, the other 3 a wrong one, and every flag was wrong, so a taken one could not be told.
+- **Cost if wrong / revisit when:** an old-layout ROM with hidden-item ids of 256 or more would be misread (highest seen: 111).
+- **Refs:** pipeline/rom/extract/scan.py, pipeline/exec/travel.py, tests/test_extract_scan.py
+
+### D-651 · 2026-12-27 · Code is tested on a second copy of the game while a real run stays open
+- **By:** claude (agreed by the user)
+- **Scope:** general
+- **Decision:** a separate git worktree with a copy of the ROM folder, its own `NUZ_BRIDGE_PORT` and a test run started from a copy of the real run's battery save. The session file, the emulator that `stop.sh` ends and the battery save are all per checkout, so the real game, its window and its log are not touched. Live results: `fly` works (closes the open check of D-644); the item, `learn_move` and static-Pokémon fixes made on the way were seen there too.
+- **Why:** restarting the real emulator breaks the recording and needs the user at the machine.
+- **Cost if wrong / revisit when:** the `nuz` MCP server always drives the real game: a test copy must be driven by a script that checks the run id and the port first.
+- **Refs:** pipeline/launch/launch.py
+
+### D-652 · 2026-12-27 · A loss beside a partner ends the run
+- **By:** user
+- **Scope:** general
+- **Decision:** when the game reports a loss in a battle beside a partner, the run is logged as lost at once, like any other lost battle. Confirms that part of D-646; no code change.
+- **Why:** the user: "a loss beside a partner would still count as run ending". Replaces the older plan's rule that such a loss is raised with the user and not logged.
+- **Cost if wrong / revisit when:** a game that scripts a partner battle to be lost and lets the story go on would end the run wrongly.
+- **Refs:** D-646, docs/superpowers/plans/2026-11-20-double-battles.md, tests/test_partner_battle.py
+
+### D-653 · 2026-12-28 · Every team of a boss is shown in full, in every lookup
+- **By:** user (the ruling of D-278 and D-288, repeated after a live miss; the fix approved), claude (the change)
+- **Scope:** general; rom:pokemon-hns-79ee6df0
+- **Decision:** `boss_info` (by name and by id), `next_boss` and the "several match" answers give every team of the name in full. The upcoming fight's teams come in `sheets`, each with `when` (the condition the script picks it by) and `applies` (that read now, null when unread); all others in `other_teams`, labelled (same fight, rematch, earlier / later fight, not known), instead of the bare `other_ids`. No team is left out because of `applies`. The extractor gives every team a leader's script can pick before that badge to that badge's segment (`teams`); one that only the later game brings is `rematch: true`; one that cannot be told is `rematch: null` and listed in `maybe_teams`. The guide's boss and strategy topics now say to read every team. Supersedes in D-289: "an entry with no segment is never an upcoming fight", the `other_ids` list, and "`boss_info(id)` is unchanged".
+- **Why:** Heart & Soul gives Chuck, Jasmine and Pryce three teams each on one script, by which of the other two are beaten. The extractor tagged only the lowest, so the real one was a bare id that looked like a rematch: the player prepared for a top level of 33 and met 38, and three Pokémon died. D-288 kept the "open every id" rule in one ROM's lessons and briefs only, and it was not carried to this ROM; D-288's own revisit condition ("if a player misses an `other_ids` sheet, make `boss_info` inline every sheet") is now met.
+- **Cost if wrong / revisit when:** answers are longer (Pryce 1.7k -> 6.6k characters; the nameless rival's 18 teams about 10k). A leader's team fought by another script is called a rematch by its level alone, and the label says so.
+- **Refs:** pipeline/rom/extract/{story,triggers}.py, pipeline/nuzlocke/lookups.py, pipeline/guide.py, roms/pokemon-hns-79ee6df0/extracted/bosses.json, tests/test_boss_teams.py
+
+### D-654 · 2026-12-28 · The level cap follows the team the game will really use
+- **By:** user (approved), claude (the change)
+- **Scope:** general; rom:pokemon-hns-79ee6df0
+- **Decision:** where a script picks one of several teams, the segment's cap is the highest level of the team that applies now, by the live flags or variables (`rules.live_segments`). Every reader of a cap uses it. The rule itself stays D-539 (the lowest cap among unbeaten leaders). When it cannot be read, the lowest cap counts and `level_cap_unsure` lists the cap per team. A read that claims more badges than the guarded count is not trusted for the flags either (D-133).
+- **Why:** on Heart & Soul the caps were 33 and 33 after the 5th and 6th badge; the teams really met give 35 and 38, and the game's own cap at 6 badges is 38 too.
+- **Cost if wrong / revisit when:** the badge event's `new_cap` and the overlay show the lowest cap without the unsure mark. `maybe_teams` is proven on made-up scripts only: no ROM here has one.
+- **Refs:** pipeline/nuzlocke/{rules,engine,lookups}.py, pipeline/run/{state,recap}.py, tests/test_boss_teams.py
+
+### D-655 · 2026-12-28 · The Speed badge boost counts in who goes first, and Speed is a whole number at every step
+- **By:** claude (seen live twice; the fix agreed by the user)
+- **Scope:** general; Gen 3 badge boosts (rom:pokemon-hns-79ee6df0)
+- **Decision:** where the config has Gen 3 badge boosts, the player's side (an NPC partner's Pokémon too, as in the game) gets x1.1 Speed with the owned badge, in every order the preview states, and in Gyro Ball and Electro Ball. Badges unread: the order worse for us, marked `speed_uncertain` / `faster_uncertain`. Doubles now read the badges, so the Attack and Sp. Atk boosts count there. No boost in link, Frontier and secret-base battles. `effective_speed` cuts to an integer after each step, in the engine's own order (from 1.15.2 the stat stage comes before the ability).
+- **Why:** the preview said "foe first" at 80 against 82 and 67 against 68, and ours moved first (88 and 74 with the boost). Kept fractions also showed "you first" where the game has a tie.
+- **Cost if wrong / revisit when:** Defense and Sp. Def boosts are still only noted. Vanilla Emerald has the same Speed boost in its code and it is not modelled there yet.
+- **Refs:** pipeline/battle/{mechanics,preview,preview_doubles,matchup,actor,doubles,state}.py, tests/test_badge_speed_boost.py
+
+### D-656 · 2026-12-28 · In battle the overlay's box gives what the player says before the turn's reason
+- **By:** user (seen on the stream)
+- **Scope:** general
+- **Decision:** a narration in battle shows in the text box at once and stays through the turn it was said before; the turn's reason shows only for a turn with no narration of its own. The reducer decides it (`said` on the battle card), the page only reads it. A switch's headline still shows above the narration. The Shorts do not get the field and are unchanged.
+- **Why:** the reason always won, so in one real log 104 of 156 battle narrations were said while an older reason held the box, and 103 were followed by the next reason within 2 seconds. "The newest wins" would have shown those for a moment only.
+- **Cost if wrong / revisit when:** a reason is not shown on a turn with a narration; it stays in the log.
+- **Refs:** pipeline/ui/card.py, ui/src/view.ts, pipeline/shorts/timeline.py
+
+### D-657 · 2026-12-28 · Status badges on the overlay have the game's colours
+- **By:** user
+- **Scope:** general
+- **Decision:** the background of each status badge is the colour of the game's own icon (`graphics/interface/status_icons.png`); bad poison shares poison's, frostbite shares freeze's. The letters stay dark.
+- **Why:** every status had the same yellow. White letters, as in the game, have a contrast of only 2:1 to 3.5:1 on these colours.
+- **Refs:** ui/src/panels/TeamBar.svelte
+
+### D-658 · 2026-12-29 · An explosion that Damp stops is shown as failing
+- **By:** user (approved), claude (the change)
+- **Scope:** general; the `dampBanned` flag is read on 1.15.2 only
+- **Decision:** where a living battler on the field has Damp, the preview gives an explosion 0 damage, no KO, no self-damage, and `fails` with the holder's name, in singles and doubles and for both sides. An unread ability on the field keeps the full numbers. In the matchup a foe's move that fails no longer outranks one that lands, and our move that fails in one of the possible cases is not our best.
+- **Why:** seen live: Explosion was shown with its damage beside a Damp holder. The check was only made for the user's own faint.
+- **Cost if wrong / revisit when:** a Mold Breaker user under Gastro Acid is still taken as breaking a few abilities in `mechanics.py`. With two Damp holders of ours, a bench row still shows the explosion.
+- **Refs:** pipeline/battle/{preview,preview_doubles,matchup,state}.py, pipeline/rom/tables.py, tests/test_preview_damp.py
+
+### D-659 · 2026-12-29 · Slides on ice are planned as one move
+- **By:** user (approved), claude (the change)
+- **Scope:** general
+- **Decision:** a step onto ice is one press that ends where the engine stops the player; every tile crossed is judged for sight, encounters, warps and triggers. Still objects not loaded yet are taken from the ROM's templates, for what ends a slide only. Trainers that only turn (movement types 0x17, 0x18) are walls in live walks on every ROM. A slide cut short is planned again.
+- **Why:** `walk_to` stepped onto ice as floor and stopped with "overshot"; an ice gym was walked by hand.
+- **Cost if wrong / revisit when:** the world graph still treats ice as floor, so `travel_to` can pick a leg that `walk_to` calls unreachable. A slide that pushes a Strength boulder is not modelled. About 11% slower plans on ordinary maps.
+- **Refs:** pipeline/exec/{navigator,executor,travel}.py, tests/test_ice.py
+
+### D-660 · 2026-12-29 · The game's own level cap is read, and warnings about passing the cap go where it holds
+- **By:** user (approved), claude (the change)
+- **Scope:** general code; rom:pokemon-hns-79ee6df0 data
+- **Decision:** `GameState.game_level_cap` comes from the player's Level Cap setting (`mechanics.exp_cap.game_cap`). Where it is read and not above the run's cap, no "can pass the cap" warning is given; boss notes say exp past it is lost. Candies are refused at the game's cap only; an Exp. Candy below it is allowed and its excess exp is lost. Unread or higher: as before.
+- **Why:** the game cuts the exp exactly at the cap; the tools kept warning of something that cannot happen.
+- **Cost if wrong / revisit when:** the Hard setting, 8 badges and the champion caps are read from the code only.
+- **Refs:** pipeline/state/reader.py, pipeline/nuzlocke/engine.py, pipeline/exec/grind.py, tests/test_game_level_cap.py
+
+### D-661 · 2026-12-29 · The trainer flag base is recorded once the ROM's code proves it
+- **By:** claude (approved by the user)
+- **Scope:** general, engines with their own data (1.15.2 on)
+- **Decision:** `step_scripts` records `flag_bases` when the ROM's code adds the engine's TRAINER_FLAGS_START before FlagGet; else a note says beaten stays unknown. The vanilla value is never recorded. A trainer behind several alarms, each with its own variable, still counts as unfought.
+- **Why:** beaten trainers read as unknown and stopped walks. Heart & Soul: base 0x500, 566 save states without a mismatch.
+- **Refs:** pipeline/rom/extract/scan.py, pipeline/exec/executor.py, tests/test_extract_scan.py, tests/test_executor.py
+
+### D-662 · 2026-12-29 · Whether HM moves can be forgotten is a fact per ROM
+- **By:** claude (approved by the user)
+- **Scope:** general; rom:pokemon-hns-79ee6df0 (they can), rom:emerald-us-f3ae0881 (they can't)
+- **Decision:** `mechanics.can_forget_hm`: true: HM slots are replaced like any other; false: the learn packet marks them `not_possible`; absent: as before (no mark, the field check refuses).
+- **Why:** the field check assumed every game refuses, and refused a legal choice on Heart & Soul. Its code has CannotForgetMove as a constant false.
+- **Cost if wrong / revisit when:** a new ROM needs the flag set by hand.
+- **Refs:** pipeline/battle/{preview,learn}.py, pipeline/exec/items.py, tests/test_field_learn_move.py
+
+### D-663 · 2026-12-29 · A phone call during a walk is read to its end and the goal goes on
+- **By:** user (approved), claude (the change)
+- **Scope:** general, where the profile proves a call's window
+- **Decision:** only the exact match-call window counts as a call. Its text is returned as `phone_calls` and logged where it rang. A question, a battle, another message or a script that moves the player stops the goal as before; no choice is ever answered. A call is never a scripted stop.
+- **Why:** calls broke healing trips and PC actions, and one was reported as a scripted stop.
+- **Cost if wrong / revisit when:** a call during a Mach Bike dash, or already open when a goal starts, still stops it.
+- **Refs:** pipeline/exec/{dialogue,executor}.py, pipeline/mcp_server.py, pipeline/run/recorder.py, tests/test_phone_call_walk.py
+
+### D-664 · 2026-12-29 · Ways a map script opens on load are part of the world graph's data
+- **By:** claude (approved by the user)
+- **Scope:** general; data rebuilt for rom:pokemon-hns-79ee6df0 only
+- **Decision:** extraction lists the ways an on-load script opens under a flag (gate `retiled`) and `travel_to` / `heal_at_center` plan over them. An exit that only comes back to the player's own region ranks last. A sign is never faced by stepping on the warp behind it.
+- **Why:** healing trips went up a floor and back, walked into a staircase, or found no way down from a tower's top floor.
+- **Cost if wrong / revisit when:** Emerald and Seaglass get these ways only when their world graph is extracted again; about 20 maps each would gain some.
+- **Refs:** pipeline/world/graph.py, pipeline/exec/travel.py, tests/test_retiled_ways.py
+
+### D-665 · 2026-12-29 · Travel plans the slides inside maps with ice
+- **By:** user (asked for the leftovers of D-659), claude (the change)
+- **Scope:** general
+- **Decision:** on maps with ice `travel_to` and `heal_at_center` search by the tile a leg lands on, and each leg must pass the walk's own planner; a leg with no slide is closed with its cause (story flag, Strength boulder, object, ice, elevation, warp). The stored graph keeps ice as floor. Maps without ice cost one cached test.
+- **Why:** the graph's regions lose where a slide ends, so trips picked legs the walk then called unreachable.
+- **Cost if wrong / revisit when:** a trip over ice takes up to 2 s to plan, a hopeless one up to 4 s. A pushed boulder still counts as a wall in the graph; a gate whose own tile is ice stays closed.
+- **Refs:** pipeline/exec/travel.py (Slides), tests/test_ice_travel.py
+
+### D-666 · 2026-12-29 · Still objects too far off to be seen are walls first, a guess second
+- **By:** claude
+- **Scope:** general
+- **Decision:** a walk is planned with the ROM's places of unloaded still objects as walls. Only when no way exists are those that may have moved (a sighted trainer beaten or unknown, an object a script moves) tried as a cost; the walk then says who blocked it. The others may refuse a way, and the hint says the place is from the ROM.
+- **Why:** a walk went 24 steps to end at a trainer it could have known of; a hard wall for all would refuse open ways, since a trainer who walked up stays there until the map reloads.
+- **Cost if wrong / revisit when:** 11,000 walks per ROM on ice-free maps: 17, 8 and 4 newly refused, each through such an object's tile. An object moved for good through a variable id is not known.
+- **Refs:** pipeline/exec/{navigator,executor}.py, tests/test_ice_travel.py
+
+### D-667 · 2026-12-29 · heal_at_center saves after every visit but one
+- **By:** user (asked for the leftover), claude (the rule)
+- **Scope:** general
+- **Decision:** a visit whose heal can not be shown (full HP before, an unread slot) saves too. When the party reads shorter after the nurse it does not save, and says so. A prompt door's hint quotes the question and names the map its warp leads to, and the tool that was called.
+- **Why:** the docstring promised a save that did not happen; a sign that resets switches was called a way "through".
+- **Refs:** pipeline/exec/{field,travel}.py, tests/test_field.py, tests/test_travel.py
+
+### D-668 · 2026-12-29 · A suppressed ability counts nowhere in the preview
+- **By:** user (asked for the leftover), claude (the change)
+- **Scope:** general
+- **Decision:** under Gastro Acid an ability reads "suppressed" (not unread) in every rule, and the calc gets an ability without effect. One rule says who breaks abilities (Mold Breaker and its like, Sunsteel Strike and its like); an Ability Shield stops it. With two Damp holders of ours, one is counted on for the bench rows.
+- **Why:** eight places asked for Mold Breaker directly and missed Gastro Acid.
+- **Cost if wrong / revisit when:** breakers still do not pass Sand Veil, Snow Cloak, Wonder Skin or Levitate's ground check; Neutralizing Gas from a third battler, Mycelium Might, Embargo and Magic Room on a Shield are not modelled. 960 ordinary previews are unchanged.
+- **Refs:** pipeline/battle/{mechanics,preview,preview_conditions,preview_doubles}.py, tests/test_mechanics.py, tests/test_preview_damp.py
+
+### D-669 · 2026-12-29 · Badges read but not logged yet are unknown, not 0
+- **By:** user (asked for the leftover), claude (the change)
+- **Scope:** general
+- **Decision:** while the run's log holds no badge and the game reads some, the look tools say the count is not confirmed (null). The read is still not trusted (D-133).
+- **Why:** a run started from a save said 0 badges and the first cap until its first action.
+- **Cost if wrong / revisit when:** until then `boss_info(vs_party=True)`, `battle_preview` and the rule checks still use the first cap.
+- **Refs:** pipeline/nuzlocke/{lookups,rules}.py, pipeline/run/recap.py, tests/test_badge_count_shared.py
+
+### D-670 · 2026-12-29 · The PC's box screen is read through its pointer
+- **By:** user (asked for the fix), claude (the change)
+- **Scope:** general; profile data for rom:pokemon-hns-79ee6df0
+- **Decision:** the menu list and the box chooser are read at `sStorage` + an offset, on every use. Discovery finds the pointer (with 2 to 5 party members) and doctor names profiles without it, which keep their fixed addresses. A boxed Pokémon at 0 HP reads `dead` with a note when no death is logged; an Egg never does.
+- **Why:** the screen lives on the heap, whose layout depends on the map: a profile discovered in one town failed in another.
+- **Cost if wrong / revisit when:** Emerald and Seaglass need `nuz discover <rom> --only pc_storage` again.
+- **Refs:** pipeline/exec/pc.py, pipeline/rom/discover/pc_storage.py, pipeline/rom/doctor.py, tests/test_pc.py
+
+### D-671 · 2026-12-29 · Whirlpools and waterfalls are ways a trip can take
+- **By:** user (asked for the fix), claude (the change)
+- **Scope:** general; data rebuilt for rom:pokemon-hns-79ee6df0 only
+- **Decision:** a whirlpool is a gate that needs what its own script checks (here badge 7 alone). A region of plain tiles at the water's elevation beside water (foam below a waterfall) is surfed over, so waterfalls join up. `unlearned_hm_use` in a profile says an HM in the bag and a party Pokémon that can learn it are enough.
+- **Why:** trips through the Dragon's Den and over every waterfall were refused although the game allows them.
+- **Cost if wrong / revisit when:** 1500 plans per ROM: none lost.
+- **Refs:** pipeline/world/{graph,reach}.py, pipeline/exec/{travel,field}.py, pipeline/rom/field_moves.py, tests/test_ice_travel.py
+
+### D-672 · 2026-12-29 · Boulders, bridge tiles and walls are named for what they are
+- **By:** claude
+- **Scope:** general
+- **Decision:** a Strength boulder is called one, `step` reports the push (`boulders_moved`), and an unreachable place names the trigger tiles that change the floor, or says that walls and not ice are the cause. A tile no way leads to is not suggested to stand on.
+- **Why:** players tried to talk to boulders, and spent turns on hints that could not work.
+- **Cost if wrong / revisit when:** a chain of such triggers is still not planned over.
+- **Refs:** pipeline/exec/{executor,travel}.py, pipeline/world/grid.py, tests/test_executor.py
+
+### D-673 · 2026-12-29 · Hidden items' flag base is read from the ROM; more things are item sources
+- **By:** claude
+- **Scope:** general; data rebuilt for rom:pokemon-hns-79ee6df0
+- **Decision:** the hidden-item base comes from the ROM's code (0xEA here, 0x1F4 in Emerald and Seaglass). A ball whose script is a plain `finditem` is an `item_ball` gate, and a rock that may drop one of several items is an `obstacle_item`.
+- **Why:** 17 hidden items read as taken. Proven in the game: picking one up set exactly the named flag.
+- **Cost if wrong / revisit when:** Emerald's stored graph needs a re-extraction for the ball gates.
+- **Refs:** pipeline/rom/extract/{scan,items,story}.py, tests/test_extract_scan.py
+
+### D-674 · 2026-12-29 · Lists have names, `choose` takes one, and a script's bag can be answered
+- **By:** claude
+- **Scope:** general; list data in the profile of rom:pokemon-hns-79ee6df0
+- **Decision:** the options of script lists are read from the ROM. `choose` takes an index or an option's exact name; a name or index not on the list is refused with the list and no press. When a script opens the bag, the screen is `bag_choose` and `use_item` without a slot picks the item. PP Up and PP Max ask for the move and stop at three.
+- **Why:** these screens could only be passed with raw buttons.
+- **Cost if wrong / revisit when:** the mulch, Blender and lady bags stay unnamed.
+- **Refs:** pipeline/exec/{dialogue,items}.py, pipeline/state/reader.py, pipeline/mcp_server.py, tests/test_use_item.py
+
+### D-675 · 2026-12-29 · A switch the game would refuse is refused first, only when certain
+- **By:** user (asked for the fix), claude (the rule)
+- **Scope:** general
+- **Decision:** previews show `switch_blocked` or `switch_unknown`, by the engine's own rules (abilities, traps, Ghosts, Shed Shell, Neutralizing Gas, items that do not work). `battle_turn` refuses a certain one before any press; an unknown one is tried, and the game's refusal is closed back to the action menu. Forced replacements are never refused.
+- **Why:** a trapped switch left the party menu open and no action worked. A wrong refusal could cost a Pokémon, so doubt never blocks.
+- **Cost if wrong / revisit when:** checked on 300,000 random states against the engines' source; Commander and Sky Drop were not part of it.
+- **Refs:** pipeline/battle/{mechanics,actor,doubles,preview,preview_doubles}.py, tests/test_actor.py
+
+### D-676 · 2026-12-29 · Last Resort, Rest, screens, Haze, Psych Up and Focus Energy are judged in the preview
+- **By:** claude
+- **Scope:** general
+- **Decision:** the preview says when these moves fail now. Last Resort uses the engine's own record of used moves; unread means `may_fail`. The battle text buffer is not shown on the field.
+- **Why:** the preview counted on moves that did nothing, and an older battle's text was read as the current one.
+- **Refs:** pipeline/battle/{mechanics,preview}.py, tests/test_preview.py
+
+### D-677 · 2026-12-29 · Seaglass's gStatuses3 address was a frame counter
+- **By:** claude; supersedes the address found by discovery
+- **Scope:** rom:seaglass-3.0-b9f4d332; discovery in general
+- **Decision:** 0x020005CC, proven by the ROM's code and 43 Leech Seed values in save states. Discovery accepts the seeder's bits, rejects overlaps with known symbols and needs a second pair.
+- **Why:** it wanted exactly 4, which a counter happened to hold once; the real word also carries who seeded.
+- **Refs:** pipeline/battle/condition_discovery.py, roms/seaglass-3.0-b9f4d332/profile.json, tests/test_conditions.py
+
+### D-678 · 2026-12-29 · Heart & Soul's story variables are known
+- **By:** claude
+- **Scope:** rom:pokemon-hns-79ee6df0
+- **Decision:** `sb1.vars` = 0x1ABC, 512 bytes, added by a full extraction. Step triggers and floor changes that depend on a variable are now read.
+- **Why:** proven by compiling the hack's headers and by 24 states of a run. 1859 walks: none newly refused.
+- **Refs:** roms/pokemon-hns-79ee6df0/profile.json, tests/test_ice_travel.py
+
+### D-679 · 2026-12-29 · A phone call is known by its command, caller's name included; boulder advice only when the push opens the way
+- **By:** claude
+- **Scope:** general; data rebuilt for rom:pokemon-hns-79ee6df0 only
+- **Decision:** the bytes of a caller's name are no longer decoded as script commands, so six maps' step triggers read as phone calls and a trip goes on through them. A trip names a tile to push a boulder from only when that straight push opens the way.
+- **Why:** a call on the road to the League read as a trainer battle, and the advice for one boulder jammed it.
+- **Cost if wrong / revisit when:** Emerald and Seaglass still have their old stored data. A rebuild shifts Emerald's areas for a cause not checked yet: find it before rebuilding.
+- **Refs:** pipeline/rom/extract/{script,triggers}.py, pipeline/exec/travel.py, tests/test_ice_travel.py
+
+### D-680 · 2026-12-29 · The Fly cursor is read and A is pressed only on the right town; a game may show several region maps
+- **By:** claude; replaces the blind cursor of D-297 where the map's struct is found
+- **Scope:** general; data for rom:pokemon-hns-79ee6df0
+- **Decision:** extraction finds every region map grid and stores a town's `squares`. `fly` finds the open map's struct in RAM, moves by the cursor it reads, tries each square and presses A only with the town's section under the cursor. Without the struct it still flies blind.
+- **Why:** six flights failed in one evening. After the first step into Kanto the hack shows a joined Johto+Kanto map with every town on another square, and only the first map was known.
+- **Cost if wrong / revisit when:** the struct is live-proven on Heart & Soul only; a miss elsewhere falls back to the blind way.
+- **Refs:** pipeline/exec/fly.py, pipeline/rom/extract/fly.py, tests/test_fly_region_map.py
+
+### D-681 · 2026-12-29 · A door belongs to the ground below it
+- **By:** claude
+- **Scope:** general; data rebuilt for rom:pokemon-hns-79ee6df0 only
+- **Decision:** a warp tile with collision joins the region of the tile below it before any other neighbour.
+- **Why:** a theater's door had joined the walkable roof above it, so trips to and from it had no path. Six doors changed here; of 82 compared trips none got worse and 8 became possible. An animated door only opens to a player walking up.
+- **Cost if wrong / revisit when:** Emerald has four such doors on Route 110, right only after its graph is rebuilt.
+- **Refs:** pipeline/world/graph.py, tests/test_world_graph.py
+
+### D-682 · 2026-12-29 · Stat boosts a foe starts with are extracted and shown before the fight
+- **By:** claude; follows the user's rule that a boss's full picture is always reported
+- **Scope:** general; data for rom:pokemon-hns-79ee6df0
+- **Decision:** the script command that queues starting boosts is found in the ROM and tied to its battle. trainers.json rows carry `start_boosts`: a list, `[]` for none, null for unknown, absent for not extracted. boss_info (also its numbers against the party), next_boss, area_info and the trainer stop state them. Twelve scripted wild battles that were not listed before are now statics.
+- **Why:** five trainers in a row had raised stats nothing had warned of. Only eight trainers in this game have them, none of them in the League or before it.
+- **Cost if wrong / revisit when:** for a team of several the data does not say which Pokémon gets the boost: the text says so and the numbers leave it out. A `goto_if` after a `waitstate` between boost and battle is not followed (strict xfail; no such script here).
+- **Refs:** pipeline/rom/extract/{scan,script,story}.py, pipeline/nuzlocke/lookups.py, pipeline/battle/matchup.py, tests/test_start_boosts.py
+
+### D-683 · 2026-12-29 · Only the needed parts of the extracted data were replaced in mid-run
+- **By:** claude
+- **Scope:** rom:pokemon-hns-79ee6df0
+- **Decision:** a full extraction would also add 13 gift items, flag setters and triggers and change surf reach and the areas' order. Those were left out while a run is being played.
+- **Cost if wrong / revisit when:** run the full extraction after the run and check the areas' order first.
+- **Refs:** roms/pokemon-hns-79ee6df0/extracted/
+
+### D-684 · 2026-12-29 · The shiny clause covers gifts
+- **By:** claude; narrows D-177 by the user's existing shiny clause
+- **Scope:** general
+- **Decision:** a shiny gift may always be used and uses no area. An older log is judged the same way when it is read again. A gift sent to the PC is logged with what the box says.
+- **Why:** a shiny gift was called unusable because its area had been used.
+- **Refs:** pipeline/nuzlocke/{engine,ledger}.py, pipeline/run/recorder.py, tests/test_nuzlocke_engine.py
+
+### D-685 · 2026-12-29 · A game option that replaces an ability is read
+- **By:** claude
+- **Scope:** rom:pokemon-hns-79ee6df0; the mechanism is general (profile `ability_setting`)
+- **Decision:** nine legendary Pokémon have another first ability while the option is on. team, species_info, boss_info and the preview name the one the game uses, for both sides.
+- **Why:** team said Pressure where the battle had Marvel Scale.
+- **Refs:** pipeline/state/reader.py, pipeline/nuzlocke/lookups.py, roms/pokemon-hns-79ee6df0/profile.json, tests/test_reader.py
+
+### D-686 · 2026-12-29 · Who goes first, a static foe's stats, lost held items and nameless gifts are said plainly
+- **By:** claude
+- **Scope:** general
+- **Decision:** `goes_first` answers for equal priority and `goes_first_unless` names the foe's priority moves; it stays 0 when every usable foe move beats ours. A foe whose stats in RAM are below what its IVs give is calculated from the RAM. battle_end and the result carry `held_items_lost` (null when it cannot be told yet). `nickname` with no keyboard open names the Name Rater.
+- **Why:** a 0 read as "we are slower"; a scripted battle fills stats before it rolls IVs; a berry knocked off is never given back by the game, and nothing said it was gone.
+- **Refs:** pipeline/battle/preview.py, pipeline/run/recorder.py, pipeline/exec/naming.py, tests/test_preview_priority.py, tests/test_run_recorder.py
+
+### D-687 · 2026-12-30 · Of two items with one name, the carried one is meant
+- **By:** claude
+- **Scope:** general; seen on rom:pokemon-hns-79ee6df0 (two Sitrus Berries, 523 and 897)
+- **Decision:** a name shared by several items means the one in the bag (the larger stack when both are), for a purchase the one the shop sells. Lookups with neither carried ask for the id. `item_info` and `find_item` show `same_name`, and `in_bag` counts by id.
+- **Why:** give_item looked for the other twin and said a carried berry was not in the bag.
+- **Refs:** pipeline/state/bag.py, pipeline/exec/{items,mart}.py, pipeline/battle/use_item.py, pipeline/nuzlocke/lookups.py, tests/test_lookups_bag_team_pc.py
+
+### D-688 · 2026-12-30 · The speaker's name box is not a menu; a walk that stops on a question says so
+- **By:** claude
+- **Scope:** general (engines with name boxes)
+- **Decision:** the small window with the speaker's name is not read as an open choice. A walking tool still answers nothing when a question such as the repel one comes up, but names it, lists the options and says how to go on.
+- **Cost if wrong / revisit when:** the cause of the phone call read as a choice is inferred from the engine source; the save states from that moment are gone. Check it on the next call.
+- **Refs:** pipeline/state/reader.py, pipeline/exec/executor.py, pipeline/battle/actor.py, tests/test_reader.py, tests/test_executor.py
+
+### D-689 · 2026-12-30 · Delayed hits and self-healing moves are modelled; a plain KO is warned about
+- **By:** claude
+- **Scope:** general
+- **Decision:** Future Sight and Doom Desire do 0 damage in the turn of use; `delayed` holds their numbers and `delayed_hit` warns of one on its way. Roost, Recover, Soft-Boiled, Moonlight, Synthesis, Morning Sun and Shore Up state what they heal and that they fail at full HP; Roost's `hits_after` gives the foe's moves on a user that is no longer Flying. A singles preview warns when a foe's plain or critical hit can KO, once per fact.
+- **Why:** a delayed hit was rated as an immediate KO, Roost was unknown, and a critical hit that could KO had no warning.
+- **Cost if wrong / revisit when:** a pending hit is not tracked in doubles, and its user is known by name only. Wish, Strength Sap and others stay unknown.
+- **Refs:** pipeline/battle/{preview,mechanics,hits,conditions}.py, tests/test_preview.py, tests/test_mechanics.py
+
+### D-690 · 2026-12-30 · The ability option also reaches the bench in battle
+- **By:** claude; completes D-685
+- **Scope:** rom:pokemon-hns-79ee6df0; the mechanism is general
+- **Decision:** the party read during a battle applies the same ability setting as the state read, through one shared function.
+- **Why:** the preview's `switch_ins` still named the replaced ability.
+- **Refs:** pipeline/state/reader.py, pipeline/battle/actor.py, tests/test_actor.py
+
+### D-691 · 2026-12-30 · A fight is beaten when the game says so, and a step trigger is named as one
+- **By:** claude; supersedes the counting by name in D-289
+- **Scope:** general
+- **Decision:** boss_info judges a fight by its trainer flag, then by the trainer id won in the log, then by name; when it cannot tell it says so. A rival with no name in the ROM is called "Rival". Fights started by stepping on a tile are marked: every tile in boss_info, once per area in area_info.
+- **Why:** an unbeaten rival was called "behind the run" because another nameless opponent had been counted for him.
+- **Refs:** pipeline/nuzlocke/lookups.py, tests/test_lookups.py
+
+### D-692 · 2026-12-30 · Followers are no obstacle, scripts that move the player are told, and a repel that blocks everything is refused
+- **By:** claude
+- **Scope:** general
+- **Decision:** the Pokémon that walks behind the player is ignored when checking whether a rock is gone. `interact` reports `moved` when the game's script changed the player's tile. `find_encounter` refuses at once (`repel_blocks`) when an active repel blocks every wild Pokémon of the place, else names which can pass.
+- **Why:** the follower stood where the smashed rock had been and travel tried to smash it; a search under a repel walked until it wore off.
+- **Cost if wrong / revisit when:** two rocks one behind the other still stop travel_to; `interact` on each works. Roaming Pokémon are not in the repel check.
+- **Refs:** pipeline/exec/{travel,dialogue,field}.py, tests/test_travel.py, tests/test_field.py
+
+### D-693 · 2026-12-31 · Two entries carry the number D-630
+- **By:** claude
+- **Scope:** general
+- **Decision:** both stay as written. D-630 of 2026-12-26 is the README diagrams (numbered on `main`); D-630 of 2026-12-24 is script lists, full-party catches, PP-only heals and phone calls (numbered on the Heart & Soul branch). Cite them with the date.
+- **Why:** two branches took the next free number at the same time. Old entries are never edited, and commits already name both.
+- **Alternatives:** renumbering one of them (commit messages would then point at the wrong entry).
+- **Cost if wrong / revisit when:** a bare "D-630" is ambiguous. In the commits of the Heart & Soul branch it means the 2026-12-24 one.
+- **Refs:** docs/decision-log.md
+
+### D-694 · 2026-12-31 · Fury Cutter stops at 160 power, and ours is shown at the least it can do
+- **By:** claude (found by the final review of the Heart & Soul branch)
+- **Scope:** general
+- **Decision:** Fury Cutter's power is never shown above 160, for a foe and for us. Our own Fury Cutter with landed uses counted is shown at base power, with a note that its next use can have more, on every ROM. This supersedes the Fury Cutter part of D-619 (our row at the next use's power) and of the older ruling that used the longest table with no cap.
+- **Why:** our row could say x8 or x16 (320 or 640 power) where the game gives 160, and a miss page that was not read left the count too high. Both make a KO that will not happen look sure. The cap is read from the source: `min(basePower, 160)` in 1.15.2; in 1.9.3 the count stops at 3, 4 or 5 by generation, which ends at 160 from base 40, 20 or 10.
+- **Alternatives:** the step count per generation (more data for the same 160); reading the game's own counter (its place in RAM is not known on any ROM).
+- **Cost if wrong / revisit when:** our Fury Cutter looks weaker than it is after some hits in a row. A hack that changes the move's base power or the cap needs its own value.
+- **Refs:** pipeline/battle/power_rules.py, pipeline/battle/preview.py, tests/test_power_rules.py, tests/test_preview_rollout_streak.py

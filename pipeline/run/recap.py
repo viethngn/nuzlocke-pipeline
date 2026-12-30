@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 from pipeline.nuzlocke import lookups
 from pipeline.nuzlocke.ledger import RunLedger
@@ -44,7 +45,7 @@ def _area(ex, key: str) -> str:
     return (f"{name} ({method})" if method else name) if name else key
 
 
-def recap(run_dir: Path, ex: lookups.Extracted, ledger: RunLedger, narrations: int = 5) -> dict:
+def recap(run_dir: Path, ex: lookups.Extracted, ledger: RunLedger, narrations: int = 5, state=None) -> dict:
     run_dir = Path(run_dir)
     evs = EventLog(run_dir / "events.jsonl").since(None)
     try:
@@ -70,7 +71,12 @@ def recap(run_dir: Path, ex: lookups.Extracted, ledger: RunLedger, narrations: i
     for e in reversed(notes):
         if e["data"].get("topic"):
             newest.setdefault(e["data"]["topic"], e)
-    nb = lookups.next_boss(ex, ledger, None, load_rules(run_dir))
+    # the owned badge numbers (a free gym order, D-539), only while state.json is level with the log's count
+    owned = (st or {}).get("badge_numbers")
+    owned = SimpleNamespace(badges=owned, boss_teams=st.get("boss_teams") or {}) if isinstance(owned, list) and len(owned) == ledger.badges else None
+    # the log holds no badge yet but the game reads some: unknown, not 0
+    unconfirmed = bool(getattr(state, "badges", None)) and lookups.badge_count(state, ledger) is None
+    nb = lookups.next_boss(ex, ledger, state if unconfirmed else owned, load_rules(run_dir))
     boss = nb.get("boss")
     won = [t for _, t, o, _ in ledger.trainer_battles if o == "won"]
     names = [t for t in won if t]
@@ -97,6 +103,8 @@ def recap(run_dir: Path, ex: lookups.Extracted, ledger: RunLedger, narrations: i
             holders.setdefault(shown(e["data"].get("nickname"), e["data"].get("species")), set()).add(ledger.key(e["data"]))
 
     def flags(i, m) -> dict:
+        if team and isinstance(team[i], dict) and team[i].get("partner"):
+            return {"partner": True}
         name, slot = m.get("nickname"), team[i] if team and isinstance(team[i], dict) and "dead" in team[i] else None
         out = {}
         if slot is not None:
@@ -126,8 +134,10 @@ def recap(run_dir: Path, ex: lookups.Extracted, ledger: RunLedger, narrations: i
         "pc": pc and {"boxes": {k: n for k, n in (pc.get("counts") or {}).items() if n},
                       "graveyard": (pc.get("graveyard") or {}).get("count")},
         "badges": nb.get("badges"),
+        **({"badges_note": nb["error"]} if unconfirmed else {}),
         "level_cap": nb.get("cap"),
         **({"level_cap_lifted": nb["cap_lifted"]} if nb.get("cap_lifted") else {}),
+        **({"level_cap_unsure": nb["cap_unsure"]} if nb.get("cap_unsure") else {}),
         "next_boss": boss and {"id": boss.get("id") or [s["id"] for s in boss["sheets"]], "name": boss["name"]},
         "dead": [_death(ex, e, faints) for e in evs if e["type"] == "death"],
         "areas_used": [_area(ex, k) for k in ledger.areas_used],

@@ -27,6 +27,8 @@ KEYS: dict[str, tuple[str | None, str]] = {
     "change_pokemon": ("STRINGID_ENEMYABOUTTOSWITCHPKMN", "change pok"),
     "give_a_nickname": ("STRINGID_GIVENICKNAMECAPTURED", "give a nickname"),
     "nickname_to_the": ("STRINGID_GIVENICKNAMECAPTURED", "nickname to the"),
+    # a catch with a full party (expansion, GEN_7 on); no extraction carries STRINGID_SENDCAUGHTMONPARTYORBOX yet
+    "add_to_party": (None, r"^add .+? to your party\?"),
     # level-up, Pokédex page, learning, evolution
     "grew_to": ("STRINGID_PKMNGREWTOLV", r"^(.+?) grew to lv\. ?(\d+)"),
     "dex_added": ("STRINGID_PKMNDATAADDEDTODEX", r"^.+? data was added to the pok[eé]dex"),
@@ -56,6 +58,7 @@ KEYS: dict[str, tuple[str | None, str]] = {
     # switch refusals: party-menu strings, outside the battle strings
     "cant_be_switched_out": (None, "can't be switched out"),
     "prevents_switching": (None, "prevents switching"),
+    "is_preventing_switching": (None, "is preventing switching"),   # 1.15.2 (hns src/battle_message.c:75)
     "cant_switch": (None, "can't switch"),
     "already_in_battle": (None, "already in battle"),
     "already_selected": (None, "already been selected"),
@@ -64,6 +67,7 @@ KEYS: dict[str, tuple[str | None, str]] = {
     "lost_blacked_out": (None, "blacked out"),
     "lost_whited_out": ("STRINGID_PLAYERPAIDPRIZEMONEY", "whited out"),
     "lost_panicked": ("STRINGID_PLAYERWHITEOUT2", "panicked and lost"),
+    "run_failed": (None, "couldn't get away"),
     "got_away": ("STRINGID_GOTAWAYSAFELY", "got away safely"),
     "foe_fled": ("STRINGID_WILDPKMNFLED", r"^(?=.*fled!)(?=.*wild)|wild [^!?.]* fled from"),
     "fled_from": ("STRINGID_PKMNFLEDFROMBATTLE", "fled from"),
@@ -90,10 +94,11 @@ KEYS: dict[str, tuple[str | None, str]] = {
 
 PROMPTS = (("delete_a_move", "learn_move"), ("make_room_for", "learn_move"), ("stop_learning", "stop_learning"),
            ("use_next", "use_next"), ("change_pokemon", "shift"), ("give_a_nickname", "nickname"),
-           ("nickname_to_the", "nickname"))
+           ("nickname_to_the", "nickname"), ("add_to_party", "add_to_party"))
 MOVE_REFUSALS = ("no_pp", "no_moves", "disabled", "gravity", "throat_chop", "cannot_use", "cant_select", "taunt",
                  "torment", "imprison", "encore", "choice", "belch", "cannot_be_used")
-SWITCH_REFUSALS = ("cant_be_switched_out", "prevents_switching", "cant_switch", "already_in_battle", "already_selected")
+SWITCH_REFUSALS = ("cant_be_switched_out", "prevents_switching", "is_preventing_switching", "cant_switch",
+                   "already_in_battle", "already_selected")
 LOST = ("lost_out_of_usable", "lost_blacked_out", "lost_whited_out", "lost_panicked")
 WON = ("defeated", "two_defeated", "referee_defeated", "prize_money")
 PLAYER_FLED = ("fled_from", "fled_using_its", "fled_using")

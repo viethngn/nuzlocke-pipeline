@@ -1,6 +1,8 @@
 from dataclasses import replace
 from types import SimpleNamespace as NS
 
+import pytest
+
 from pipeline.battle.preview_doubles import doubles_preview
 from pipeline.calc.service import CalcError
 from pipeline.battle.seats import MOVE_TARGET as T
@@ -230,6 +232,23 @@ def test_screens_against_us_at_doubles_value():
     assert abs(_vs(out, "foe_left", "Rock Slide", "left")["maxPct"] - 100) < 1e-6        # 150 x 2/3, not x 1/2
     tackle = next(r for r in out["switch_ins"][0]["theirs"]["foe_right"] if r["move"] == "Tackle")
     assert abs(tackle["maxPct"] - 80 * 2 / 3) < 1e-6
+
+
+def test_a_screen_that_may_be_over_is_over_for_us_and_up_for_the_foes_in_doubles():
+    from pipeline.battle.field import FieldTracker
+    t = FieldTracker()
+    t.feed("Reflect made your team stronger against physical moves!")
+    t.feed("Reflect made the opposing team stronger against physical moves!")
+
+    def shown(turns):
+        for _ in range(turns):
+            t.end_turn()
+        out = doubles_preview(replace(field_state(), field=t.export()), TB, SpreadCalc(), screens={"picker"})
+        return (round(_row(out, "left", "Tackle")["vs"]["foe_left"]["maxPct"], 1),
+                round(_vs(out, "foe_left", "Tackle", "left")["maxPct"], 1), out["field"].get("screens_may_be_over"))
+    assert shown(4) == (53.3, 53.3, None)
+    assert shown(1) == (53.3, 80, {"you": ["reflect"], "foe": ["reflect"]})
+    assert shown(3) == (80, 80, None)
 
 
 class ErrCalc(SpreadCalc):
@@ -478,6 +497,9 @@ def test_facts_per_position_with_item_notes_and_on_switch_ins():
     assert set(out["facts"]) == {"left", "right", "foe_left", "foe_right"}
     assert out["facts"]["foe_left"] == {"types": ["Water", "Dark"], "ability": "Simple", "item": None}
     assert out["item_notes"] == {"foe_left": ["Simple: stat changes doubled"]}
+    foe.volatile = {"gastro_acid": True}       # its ability is still shown, the note on it is not
+    off = preview(field_state(foe_left=foe))
+    assert off["facts"]["foe_left"]["ability"] == "Simple" and "item_notes" not in off
     assert out["switch_ins"][0]["facts"]["types"] == ["Fire"]      # species 1, Torchic
     assert out["field"]["source"] == "text"
 
@@ -585,3 +607,98 @@ def test_a_self_ko_warning_names_the_move_once_for_both_foes(monkeypatch):
     out = doubles_preview(field_state(left=mon("Gale", (7,), hp=1)), TB, Recoil(), screens={"picker", "show_targets"})
     warns = [w for w in out["warnings"] if "can faint it" in w]
     assert len(warns) == 1 and "own Double-Edge" in warns[0], out["warnings"]
+
+
+@pytest.mark.parametrize("pp, volatile, threat", [
+    (0, {}, False), (5, {}, True), (None, {}, True), (0, {"lock_confuse_turns": 2}, True)])
+def test_a_doubles_foe_move_at_0_pp_is_a_threat_only_while_locked_in(pp, volatile, threat):
+    foe = replace(mon("FoeA", (2, 6)), volatile=volatile)                    # Earthquake 200%, Scratch 44%
+    foe.moves[0]["pp"] = pp
+    out = preview(field_state(left=mon("Gale"), foe_left=foe))
+    assert any("Earthquake" in w for w in out["warnings"]) is threat
+
+
+def test_a_doubles_foe_with_no_pp_left_struggles():
+    MOVES.setdefault(165, Move(165, "Struggle", NORMAL, PHYS, 50, 0, 1, effect_name="EFFECT_RECOIL_HP_25",
+                               target=T["selected"]))
+
+    class Struggles(Tables):
+        def move_id(self, name): return 165 if name.lower() == "struggle" else None
+    foe = mon("FoeA", (2, 6))
+    for m in foe.moves:
+        m["pp"] = 0
+    out = doubles_preview(field_state(left=mon("Gale", hp=4), foe_left=foe), Struggles(), FakeCalc(), screens={"picker"})
+    assert any("Struggle" in w for w in out["warnings"]) or any(r["move"] == "Struggle" for r in out["theirs"]["foe_left"])
+
+
+def test_a_foes_pursuit_and_ghosts_curse_warn_per_battler_of_ours_and_never_for_an_ally():
+    MOVES.setdefault(96, Move(96, "Pursuit", 18, PHYS, 40, 100, 20, effect_name="EFFECT_PURSUIT", target=T["selected"]))
+    MOVES.setdefault(108, Move(108, "Curse", 8, STAT, 0, 0, 10, effect_name="EFFECT_CURSE", target=T["selected"]))
+
+    def ghost(name):
+        return replace(mon(name, (108,)), types=["Ghost"])
+    told = lambda out: [w for w in out["warnings"] if "switches out" in w]      # noqa: E731
+    out = preview(field_state(foe_left=mon("FoeA", (96,)), foe_right=ghost("FoeB")), bench=[(2, _party(2, "Tide"))])
+    assert [(n, k) for n in ("Gale", "Knot") for k in ("Pursuit", "Curse")] == [
+        (n, k) for n in ("Gale", "Knot") for k in ("Pursuit", "Curse") if sum(n in w and k in w for w in told(out)) == 1]
+    assert len(told(out)) == 4
+    for seat in ("left", "right"):
+        assert out["theirs"]["foe_left"][0]["vs"][seat]["if_you_switch"]["maxPct"] == 160
+        assert "if_used" not in out["theirs"]["foe_right"][0]["vs"][seat]
+    assert "if_you_switch" not in str(out["switch_ins"])
+    ours = preview(field_state(left=ghost("Gale"), right=mon("Knot", (96,))))
+    assert told(ours) == [] and "if_you_switch" not in str(ours["mine"])
+
+
+def test_the_partners_pokemon_gets_no_word_on_switching_out():
+    """We cannot switch it; ours still gets the Pursuit warning, and its plain numbers stay."""
+    MOVES.setdefault(96, Move(96, "Pursuit", 18, PHYS, 40, 100, 20, effect_name="EFFECT_PURSUIT", target=T["selected"]))
+    for fmt, told in (("partner", ["Gale"]), ("double", ["Gale", "Knot"])):
+        out = preview(field_state(foe_left=mon("FoeA", (96,)), fmt=fmt))
+        vs = out["theirs"]["foe_left"][0]["vs"]
+        assert [n for n in ("Gale", "Knot") if any(f"{n} switches out" in w for w in out["warnings"])] == told
+        assert "if_you_switch" in vs["left"] and ("if_you_switch" in vs["right"]) == (fmt == "double")
+        assert vs["right"]["maxPct"] == 80
+
+
+def test_a_trap_is_told_per_position_and_a_fainted_foe_holds_nobody(monkeypatch):
+    from pipeline.battle import preview_doubles
+    monkeypatch.setattr(preview_doubles, "_switch_ins", lambda *a: [])
+
+    def out(foe_hp=40, fmt="double", **left):
+        me, tag, others = mon("Gale"), mon("FoeB", hp=foe_hp), [mon("FoeA"), mon("Knot")]
+        for m, ab in ((me, "Blaze"), (tag, "Magnet Pull"), *((m, "Blaze") for m in others)):
+            m.ability = ab
+        others[1].types, me.volatile = ["Steel"], left
+        q = preview(field_state(me, others[0], others[1], tag, fmt=fmt), bench=[(2, None)])
+        return q.get("switch_blocked"), [w for w in q["warnings"] if "switch out" in w]
+    blocked, warned = out()
+    assert set(blocked) == {"right"} and "Magnet Pull" in blocked["right"] and len(warned) == 1 and "Knot" in warned[0]
+    assert set(out(wrapped=True)[0]) == {"left", "right"}
+    assert out(foe_hp=0) == (None, []) == out(fmt="partner")             # the partner's Pokemon is not ours to switch
+
+
+def test_an_allys_sweet_veil_and_any_uproar_stop_rest():
+    MOVES.setdefault(191, Move(191, "Rest", 14, STAT, 0, 0, 10, effect_name="EFFECT_REST", target=T["user"]))
+    from pipeline.battle.mechanics import rules_for
+
+    def works(seat=None, sweet=True, ability="", hp=40, **vol):
+        fs = field_state(left=mon("Gale", (191,), hp=20))
+        for m in fs.battlers:
+            m.ability, m.volatile = "Blaze", {}
+        if seat is not None:
+            fs.battlers[seat].ability, fs.battlers[seat].volatile, fs.battlers[seat].hp = ability or "Blaze", vol, hp
+        rules = {**rules_for({"gen": 9}), "sweet_veil_stops_rest": sweet}
+        (r,) = _row(preview(fs, rules=rules), "left", "Rest")["vs"].values()
+        return r["works"]
+    assert works() is True and works(2, ability="Sweet Veil") is False
+    assert works(2, sweet=False, ability="Sweet Veil") is True           # 1.9.3
+    assert works(1, ability="Sweet Veil") is works(3, ability="Sweet Veil") is works(2, ability="Sweet Veil", hp=0) is True
+    assert [works(s, uproar_turns=2) for s in (1, 2, 3)] == [False] * 3
+    assert works(3, uproar_turns=2, hp=0) is True
+
+
+def test_a_double_battle_says_a_one_hit_ko_once_per_foe():
+    out = preview(field_state(left=mon("Gale", hp=10)))
+    lines = [w for w in out["warnings"] if "Gale in one hit" in w]
+    assert len(lines) == len(set(lines)) == 2, out["warnings"]

@@ -12,7 +12,7 @@
     <div class="slot" class:fainted={dead}>
       <div class="top">
         <span class="name">{m.nickname}</span>
-        {#if m.status && !dead}<span class="px status">{m.status}</span>{/if}
+        {#if m.status && !dead}<span class="px status {m.status}">{m.status}</span>{/if}
       </div>
       <div class="row">
         <Sprite icon={m.icon} size={64} alt={m.species} {dead} />
@@ -37,6 +37,12 @@
   .name { flex: 1; min-width: 0; }
   .status { flex: none; font-weight: 700; font-size: 24px; line-height: 26px; background: var(--sand); color: var(--ink);
     padding: 0 4px; }
+  /* the game's own status badge colours */
+  .status.psn, .status.tox { background: #c562c5; }
+  .status.par { background: #bdbd18; }
+  .status.slp { background: #a4a48b; }
+  .status.frz, .status.frb { background: #8bb4e6; }
+  .status.brn { background: #e67352; }
   .row { display: flex; gap: 10px; align-items: center; margin-top: 2px; }
   .info { flex: 1; min-width: 0; }
   .nums { display: flex; justify-content: space-between; margin-top: 8px; font-size: 24px; line-height: 26px; }

@@ -1,7 +1,13 @@
 import json
 from pathlib import Path
+from types import SimpleNamespace as NS
 
-from pipeline.run.context import story_title
+import pytest
+
+from pipeline.run.context import story_narrator, story_title
+from pipeline.run.state import snapshot_from
+from pipeline.state.pokemon import Mon
+from pipeline.state.reader import GameState
 from pipeline.ui.view import apply, new_view, species_lookup, with_state
 
 FIX = Path(__file__).parent / "fixtures" / "ui"
@@ -39,6 +45,12 @@ def test_header_story_is_title_with_id_fallback(tmp_path):
     assert new_view(run, SP, story_title(tmp_path, "testsea"))["header"]["story"] == "The Sea Road Story"
     assert new_view(run, SP, story_title(tmp_path, "other"))["header"]["story"] == "testsea"
     assert new_view(run, SP, story_title(tmp_path / "none", "testsea"))["header"]["story"] == "testsea"
+
+
+def test_header_narrator_from_stories_with_default(tmp_path):
+    (tmp_path / "stories.yaml").write_text("stories:\n  - id: testsea\n    narrator: Pebble\n  - id: other\n")
+    for story, shown in (("testsea", "Pebble"), ("other", "Claude")):
+        assert new_view({}, SP, narrator=story_narrator(tmp_path, story))["header"]["narrator"] == shown
 
 
 def test_stream_unsafe_event_dropped():
@@ -232,3 +244,20 @@ def test_goal_leaves_out_a_buildings_door():
                           ("building (door at 32,14)", None)):
         view = apply(fresh(), ev("goal_start", {"tool": "travel_to", "args": {"place": target}}), SP)
         assert view["header"]["goal"] == shown
+
+
+@pytest.mark.parametrize("fmt, ours", [("partner", 2), ("double", 5)])
+def test_a_partners_pokemon_never_join_the_overlays_team(fmt, ours):
+    """Both sources: state.json as the recorder writes it, and a decision's state summary."""
+    mons = [Mon(personality=i, ot_id=1, nickname=f"N{i}", species=258, held_item=0, exp=0, moves=[], pp=[], evs={}, ivs={},
+                ability_slot=0, is_egg=False, level=5, hp=9, max_hp=20, stats={}, status=0, shiny=False, nature=0)
+            for i in range(5)]
+    for m, slot in zip(mons, (0, 1, 3, 4, 5)):
+        m.slot = slot
+    st = GameState(frame=1, mode="battle", map_group=0, map_num=1, x=2, y=3, party=mons, battle_format=fmt)
+    snap = snapshot_from(st, None, NS(species=lambda i: NS(name="Mudkip")), {}, None, "e1")
+    assert [i for i, r in enumerate(snap["party"]) if r.get("partner")] == list(range(ours, 5))
+    want = [f"N{i}" for i in range(ours)]
+    assert [m["nickname"] for m in with_state(fresh(), snap, SP)["team"]] == want
+    view = apply(fresh(), ev("decision", {"kind": "battle_turn", "context": {"state": st.summary()}}), SP)
+    assert [m["nickname"] for m in view["team"]] == want

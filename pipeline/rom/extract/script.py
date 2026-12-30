@@ -9,8 +9,9 @@ that is not in the table stops that path and is reported as `(addr, op)`.
 
 Byte-level notes (see D-notes in the Task 4 report):
   * `giveitem`/`finditem`/`msgbox` are macros over `setorcopyvar`/`loadword` + `callstd`.
-  * `givemon`/`createmon` are `callnative ScrCmd_createmon` followed by inline data that
-    is NOT part of the callnative command; `walk(native_extra=...)` skips it.
+  * `givemon`/`createmon` are `callnative ScrCmd_createmon` followed by inline data, `setspeakername` (1.15.2) one
+    followed by the name's pointer: `cmds_for` puts both natives of the profile in the table, and `decode_at` steps
+    over the data (`walk(native_extra=...)` does it for a table without them).
 """
 
 from __future__ import annotations
@@ -191,8 +192,14 @@ def generate_cmds(event_inc: str, table_inc: str | None = None) -> dict:
 def cmds_for(profile) -> dict[int, dict]:
     """The opcode table of the profile's engine with its ROM's patch (layout "vanilla" -> pret pokeemerald's)."""
     from pipeline.rom.engine import load_engine_data
+    from pipeline.rom.tables import _addr
     d = load_engine_data("script_cmds", profile if hasattr(profile, "layout") else None)
-    return {int(k, 16): v for k, v in d["cmds"].items()}
+    cmds = {int(k, 16): v for k, v in d["cmds"].items()}
+    rt = getattr(profile, "rom_tables", None) or {}
+    inline = {_addr(rt[k]["addr"]): v for k, v in INLINE_NATIVES.items() if k in rt}
+    if inline:
+        cmds[CALLNATIVE] = {**cmds[CALLNATIVE], "inline": inline}
+    return cmds
 
 
 def load_cmds(path: Path = CMDS_JSON) -> dict[int, dict]:
@@ -258,6 +265,11 @@ def decode_at(rom: RomImage, addr: int, cmds: dict[int, dict]) -> Cmd | None:
             v = _read(rom, pos, w)
             args.append(untag(v) if t == "tptr" else v)
             pos += w
+        if args and args[0] in spec.get("inline", ()):
+            own, extra = spec["inline"][args[0]]
+            if own:
+                name, args = own, [rom.u32(pos)]
+            pos += extra(rom, pos)
         return Cmd(addr, op, name, args, pos - addr)
     except RomError:
         return None
@@ -296,6 +308,17 @@ def createmon_extra_len(rom: RomImage, addr: int) -> int:
     """
     flags = rom.u32(addr + 6)
     return 10 + 2 * bin(flags & 0x1FFFFFF).count("1")
+
+
+CALLNATIVE = 0x23
+# profile.rom_tables key of a native that reads data after its callnative -> (the name its Cmd gets, args [the pointer];
+# None: it stays a callnative, args [native]), the data's length)
+# stat_boost_native: ScrCmd_settotemboost (asm/macros/event.inc), u16 battler then a u16 stage per stat (BOOST_KEYS order);
+# wild_moves_native: twice u16 species, u8 level, u16 item, u16 moves[4]
+INLINE_NATIVES = {"createmon_native": (None, createmon_extra_len),
+                  "speakername_native": ("setspeakername", lambda _rom, _addr: 4),
+                  "stat_boost_native": (None, lambda _rom, _addr: 16),
+                  "wild_moves_native": (None, lambda _rom, _addr: 26)}
 
 
 # -- walking ---------------------------------------------------------------------------
